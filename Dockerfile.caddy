@@ -1,4 +1,6 @@
-FROM node:20-alpine AS frontend-build
+# Debian (glibc), not Alpine: on Alpine the Vite 8 build failed with "Cannot find native binding" for rolldown's musl package.
+# The same lockfile installs and builds cleanly on glibc.
+FROM node:20-bookworm-slim AS frontend-build
 WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci
