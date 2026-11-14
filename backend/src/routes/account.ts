@@ -394,6 +394,8 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
         links: true,
         isGhost: true,
         createdAt: true,
+        // The collaborator this member is linked to (public profile data only): the profile shows that page on top.
+        collaboratorProfile: { select: { slug: true, name: true, role: true, pictureUrl: true } },
       },
     });
     if (!user) return reply.code(404).send({ error: "no such user" });

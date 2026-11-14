@@ -30,6 +30,7 @@ import { uploadedFileUrls } from "../lib/studyFiles";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { useToastStore } from "../lib/toastStore";
 import { LogLinks } from "../components/LogLinks";
+import { StudyCredits, type CreditEntry } from "../components/ArticleCredits";
 import type { Cite } from "../components/CiteRef";
 import { buildGlossary, useGlossaryData } from "../lib/glossary";
 import { StudyChartView, ChartAccentContext } from "../components/StudyChartView";
@@ -66,6 +67,7 @@ interface StudyDetail {
   status: "IN_PROGRESS" | "COMPLETE";
   backgroundUrl?: string | null;
   backgroundOpacity?: number | null;
+  credits?: CreditEntry[];
   ogTitle?: string | null;
   ogDescription?: string | null;
   ogImageUrl?: string | null;
@@ -475,6 +477,7 @@ export function StudyPage() {
       </p>
 
       <StudyBranches studySlug={study.slug} linked={study.branches ?? []} canEdit={isOwner} onChange={reload} />
+      <StudyCredits studySlug={study.slug} credits={study.credits} canEdit={isOwner} onChange={reload} />
       {(isOwner || user?.isAdmin) && <StudySeo study={study} onSaved={reload} />}
       {isOwner && <StudyBackground studySlug={study.slug} current={study.backgroundUrl ?? null} opacity={study.backgroundOpacity ?? null} branches={study.branches ?? []} onChange={reload} onPreview={setBgPreview} />}
 

@@ -172,6 +172,25 @@ export function sniffImage(b: Uint8Array): "image/png" | "image/jpeg" | "image/w
 export const newImageKey = (): string => randomBytes(12).toString("base64url");
 
 /** The time window of a listing: `from` and `to` as ISO strings, either optional. Null when neither is given. */
+/** Several events at once (idea 11, fix421): one to BATCH_MAX events, each checked as a single one is, and none with a picture (a picture
+ *  is added once its event is in). The repeat's last day is read in the calendar's own zone, as a single event's is. */
+export const BATCH_MAX = 50;
+export function checkBatch(body: unknown, timezone: string): Checked<EventInput[]> {
+  const list = body && typeof body === "object" ? (body as Record<string, unknown>).events : undefined;
+  if (!Array.isArray(list) || list.length === 0) return { ok: false, error: "No events sent." };
+  if (list.length > BATCH_MAX) return { ok: false, error: `At most ${BATCH_MAX} events at a time.` };
+  const out: EventInput[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const c = checkEvent(list[i]);
+    if (!c.ok) return { ok: false, error: `Event ${i + 1}: ${c.error}` };
+    const v = c.value;
+    if (v.recurUntil && v.recurUntil < dayKeyIn(v.startsAt, timezone)) return { ok: false, error: `Event ${i + 1}: The repeat ends before it starts.` };
+    if (v.imageId !== null) return { ok: false, error: `Event ${i + 1}: A picture is added once the event is in.` };
+    out.push(v);
+  }
+  return { ok: true, value: out };
+}
+
 export function checkWindow(from: unknown, to: unknown): Checked<{ from: Date | null; to: Date | null }> {
   const f = from == null || from === "" ? null : parseWhen(from);
   const t = to == null || to === "" ? null : parseWhen(to);

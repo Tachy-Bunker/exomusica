@@ -119,8 +119,8 @@ const FR: Record<string, string> = {
   // the event form
   "Change the event": "Modifier l'événement",
   "Add an event": "Ajouter un événement",
-  "Quick add: “Ambient set at Le Trianon, 2 Nov 20:00”, “Live samedi de 20h à 23h au Glazart”, or paste a link":
-    "Ajout rapide : « Ambient set at Le Trianon, 2 Nov 20:00 », « Live samedi de 20h à 23h au Glazart », ou collez un lien",
+  "Quick add: “Ambient set at Le Trianon, 2 Nov 20:00”, “Live samedi de 20h à 23h au Glazart”, paste a link, or paste a list of lines":
+    "Ajout rapide : « Ambient set at Le Trianon, 2 Nov 20:00 », « Live samedi de 20h à 23h au Glazart », collez un lien ou une liste de lignes",
   "Type a line, then Enter": "Tapez une ligne, puis Entrée",
   "Read": "Lire",
   "Reading the link…": "Lecture du lien…",
@@ -276,6 +276,15 @@ const FR: Record<string, string> = {
   "Google Calendar on a computer: next to Other calendars, click +, then From URL. Paste the second link and click Add calendar. Google checks the link on its own schedule, so a change can take hours to show.": "Google Agenda sur un ordinateur : à côté d'Autres agendas, cliquez sur +, puis Depuis l'URL. Collez le second lien et cliquez sur Ajouter un agenda. Google vérifie le lien à son rythme : une modification peut mettre des heures à apparaître.",
   "Android: add the calendar with Google Calendar on a computer, as above. It then shows up on the phone.": "Android : ajoutez le calendrier avec Google Agenda sur un ordinateur, comme ci-dessus. Il apparaît ensuite sur le téléphone.",
   "Only the creator, the site's admin or a member can renew the link.": "Seuls le créateur, l'administrateur du site ou un membre peuvent renouveler le lien.",
+  "Back": "Retour",
+  "Add several events": "Ajouter plusieurs événements",
+  "One event a line. Check each one, change what is wrong, then add them together. A line with no day takes the day of the form.": "Un événement par ligne. Vérifiez chacun, corrigez ce qui ne va pas, puis ajoutez-les ensemble. Une ligne sans jour prend le jour du formulaire.",
+  "Nothing was read from that text.": "Rien n'a été lu dans ce texte.",
+  "Add this event": "Ajouter cet événement",
+  "Remove this line": "Retirer cette ligne",
+  "Give it a title, or leave it out.": "Donnez-lui un titre, ou retirez-la.",
+  "Add 1 event": "Ajouter 1 événement",
+  "Add {n} events": "Ajouter {n} événements",
   "Type the password. The link then opens the calendar without asking for it. It is not kept anywhere.": "Tapez le mot de passe. Le lien ouvre alors le calendrier sans le demander. Il n'est gardé nulle part.",
   "The link with the password": "Le lien avec le mot de passe",
   "Whoever has that link can change events too, if the calendar lets guests change them.": "Quiconque a ce lien peut aussi modifier les événements, si le calendrier laisse les invités les modifier.",

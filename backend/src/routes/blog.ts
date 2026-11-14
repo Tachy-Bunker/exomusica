@@ -88,7 +88,10 @@ export async function blogRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get<{ Params: { slug: string } }>("/api/blog/:slug", async (req, reply) => {
-    const post = await prisma.blogPost.findUnique({ where: { slug: req.params.slug }, include: { font: true } });
+    const post = await prisma.blogPost.findUnique({
+      where: { slug: req.params.slug },
+      include: { font: true, credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } } },
+    });
     if (!post || !post.publishedAt) return reply.code(404).send({ error: "no such post" });
     if (![post.title, post.contentMarkdown, post.ogTitle, post.ogDescription].some(hasTokens)) return post;
     const stats = await getTokenStats();
@@ -96,7 +99,10 @@ export async function blogRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get("/api/admin/blog", { preHandler: requireAdmin }, async () => {
-    return prisma.blogPost.findMany({ orderBy: { createdAt: "desc" } });
+    return prisma.blogPost.findMany({
+      orderBy: { createdAt: "desc" },
+      include: { credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } } },
+    });
   });
 
   app.post<{
@@ -133,6 +139,28 @@ export async function blogRoutes(app: FastifyInstance): Promise<void> {
       data: { ...rest, ...(publish !== undefined ? { publishedAt: publish ? new Date() : null } : {}) },
     });
   });
+
+  // Collaborators credited in this news post, in order, each with a role for this post only.
+  app.put<{ Params: { id: string }; Body: { credits: { collaboratorId: number; role?: string }[] } }>(
+    "/api/admin/blog/:id/credits",
+    { preHandler: requireAdmin },
+    async (req, reply) => {
+      const id = Number(req.params.id);
+      if (!(await prisma.blogPost.findUnique({ where: { id }, select: { id: true } }))) return reply.code(404).send({ error: "no such post" });
+      const seen = new Set<number>();
+      const data = (Array.isArray(req.body?.credits) ? req.body.credits : []).slice(0, 40).flatMap((c) => {
+        const collaboratorId = Number(c.collaboratorId);
+        if (!Number.isInteger(collaboratorId) || seen.has(collaboratorId)) return [];
+        seen.add(collaboratorId);
+        return [{ blogPostId: id, collaboratorId, role: String(c.role ?? "").trim().slice(0, 120), position: seen.size - 1 }];
+      });
+      await prisma.$transaction([
+        prisma.blogPostCollaborator.deleteMany({ where: { blogPostId: id } }),
+        prisma.blogPostCollaborator.createMany({ data }),
+      ]);
+      return reply.code(204).send();
+    },
+  );
 
   app.delete<{ Params: { id: string } }>("/api/admin/blog/:id", { preHandler: requireAdmin }, async (req, reply) => {
     await prisma.blogPost.delete({ where: { id: Number(req.params.id) } });

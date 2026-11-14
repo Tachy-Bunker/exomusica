@@ -66,6 +66,7 @@ export async function studiesRoutes(app: FastifyInstance): Promise<void> {
         annotations: { orderBy: { position: "asc" } },
         charts: { orderBy: { position: "asc" } },
         files: { select: { id: true, filename: true, mimeType: true, sizeBytes: true, storagePath: true }, orderBy: { id: "asc" } },
+        credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } },
       },
     });
     if (!study) return reply.code(404).send({ error: "no such study" });
@@ -129,6 +130,29 @@ export async function studiesRoutes(app: FastifyInstance): Promise<void> {
     try { await recordStudyRevision(prisma, study.id, { authorId: req.user!.id, title: updated.title, body: updated.body }); } catch (err) { req.log.warn({ err, studyId: study.id }, "failed to record study revision"); }
     return { slug: updated.slug };
   });
+
+  // Collaborators credited in this study: the owner or an admin, in order, each with a role for this study only.
+  app.put<{ Params: { slug: string }; Body: { credits: { collaboratorId: number; role?: string }[] } }>(
+    "/api/studies/:slug/credits",
+    { preHandler: requireAuth },
+    async (req, reply) => {
+      const study = await prisma.study.findUnique({ where: { slug: req.params.slug }, select: { id: true, ownerId: true } });
+      if (!study) return reply.code(404).send({ error: "no such study" });
+      if (study.ownerId !== req.user!.id && !req.user!.isAdmin) return reply.code(403).send({ error: "not your study" });
+      const seen = new Set<number>();
+      const data = (Array.isArray(req.body?.credits) ? req.body.credits : []).slice(0, 40).flatMap((c) => {
+        const collaboratorId = Number(c.collaboratorId);
+        if (!Number.isInteger(collaboratorId) || seen.has(collaboratorId)) return [];
+        seen.add(collaboratorId);
+        return [{ studyId: study.id, collaboratorId, role: String(c.role ?? "").trim().slice(0, 120), position: seen.size - 1 }];
+      });
+      await prisma.$transaction([
+        prisma.studyCollaborator.deleteMany({ where: { studyId: study.id } }),
+        prisma.studyCollaborator.createMany({ data }),
+      ]);
+      return reply.code(204).send();
+    },
+  );
 
   app.patch<{ Params: { slug: string }; Body: Partial<{ title: string; body: string; status: "IN_PROGRESS" | "COMPLETE"; channelSlug: string | null; newChat: boolean; branchSlugs: string[]; backgroundUrl: string | null; backgroundOpacity: number | null; ogTitle: string | null; ogDescription: string | null; ogImageUrl: string | null }> }>(
     "/api/studies/:slug",

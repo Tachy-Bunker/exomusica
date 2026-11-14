@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { isTypingTarget } from "../lib/isTypingTarget";
+import { GAME_RELEASED } from "../lib/roomFirst";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { MailIcon } from "../components/Icons";
+import { CollaboratorBody, type CollaboratorDetail } from "../components/CollaboratorBody";
 
 interface Profile {
   id: number;
@@ -15,6 +17,7 @@ interface Profile {
   links: { label: string; url: string }[] | null;
   isGhost: boolean;
   createdAt: string;
+  collaboratorProfile?: { slug: string; name: string; role: string; pictureUrl: string | null } | null;
 }
 
 interface Stats { signals: number; trace: number[]; studies: { slug: string; title: string; status: string }[] }
@@ -27,12 +30,13 @@ function FindInRoom({ username }: { username: string }) {
   const [busy, setBusy] = useState(false);
   const path = `/api/users/${encodeURIComponent(username)}/room`;
   useEffect(() => {
+    if (!GAME_RELEASED) return;
     let alive = true;
     setNow(null); setShown(false);
     api<RoomFind>(path).then((r) => { if (alive) setNow(r); }).catch(() => { if (alive) setNow({ state: "out" }); });
     return () => { alive = false; };
   }, [path]);
-  if (!now || now.state === "hidden") return null;
+  if (!GAME_RELEASED || !now || now.state === "hidden") return null;
   const find = () => {
     setBusy(true);
     api<RoomFind>(path).then((r) => setNow(r)).catch(() => setNow({ state: "out" })).finally(() => { setBusy(false); setShown(true); });
@@ -75,6 +79,17 @@ export function ProfilePage() {
     api<Profile>(`/api/users/${username}`).then(setProfile);
   }, [username]);
 
+  // A member linked to a collaborator shows that collaborator's whole page above their own info.
+  const [collab, setCollab] = useState<CollaboratorDetail | null>(null);
+  const collabSlug = profile?.collaboratorProfile?.slug ?? null;
+  useEffect(() => {
+    setCollab(null);
+    if (!collabSlug) return;
+    let alive = true;
+    api<CollaboratorDetail>(`/api/collaborators/${encodeURIComponent(collabSlug)}`).then((c) => { if (alive) setCollab(c); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [collabSlug]);
+
   useEffect(() => {
     if (!username) return;
     setStats(null);
@@ -94,8 +109,14 @@ export function ProfilePage() {
   if (!profile) return <p>Loading…</p>;
 
   return (
-    <div className="page-column" style={{ maxWidth: 480 }}>
+    <div className="page-column" style={{ maxWidth: collab ? 720 : 480 }}>
       <Link to="/members" className="profile-back" data-testid="profile-back">← Members{isDesktop && <kbd>R</kbd>}</Link>
+      {collab && (
+        <section className="profile-collab" data-testid="profile-collab" aria-label="Collaborator page">
+          <CollaboratorBody collaborator={collab} />
+          <hr className="profile-divider" />
+        </section>
+      )}
       <div
         className={profile.frame ? `avatar-${profile.frame}` : undefined}
         data-testid="profile-avatar"

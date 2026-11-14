@@ -25,6 +25,12 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/package*.json ./
 COPY prisma ./prisma
 COPY seed-assets ./seed-assets
+# The Prisma CLI is a devDependency, so the prune above removes it. Install the exact version from the lockfile beside the app, so the
+# entrypoint can run `migrate deploy` at every start without downloading anything at boot. A deploy that ships a migration then never
+# runs the new code against the old schema (that mismatch is what produced the Internal Server Errors on calendars and data displays).
+RUN PV=$(node -p "require('./package-lock.json').packages['node_modules/prisma'].version") \
+ && mkdir -p /opt/prisma-cli && cd /opt/prisma-cli && npm init -y >/dev/null \
+ && npm install --omit=dev --no-audit --no-fund "prisma@$PV"
 # The named volume mounted here inherits this owner on first use. A volume made before that line existed stays root-owned, so the
 # entrypoint fixes the owner at start (one stat call once it is right) and then drops to the node user with su-exec.
 RUN mkdir -p /app/uploads && chown -R node:node /app/uploads

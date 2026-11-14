@@ -14,6 +14,7 @@ import { Username } from "../components/Username";
 import { timeAgo } from "../lib/relativeTime";
 import { TourGuide } from "../components/TourGuide";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
+import { GAME_RELEASED } from "../lib/roomFirst";
 
 interface MyStudy { slug: string; title: string; status: string; updatedAt: string; owner: string }
 
@@ -35,7 +36,7 @@ function ActivityRow({ a }: { a: HomeActivity }) {
   );
 }
 
-/** The community at a glance: chats, members and member music each have a box (the same ones Telemetry is built from); everything else lands in "Other". */
+/** The community at a glance: conversations, members, Exo-Events and Releases. Everything that is not a chat or a member lands in Releases. */
 function HappeningNow({ activity, members }: { activity: HomeActivity[]; members: number }) {
   const chats = activity.filter((a) => a.kind === "chat").slice(0, 4);
   const newcomers = activity.filter((a) => a.kind === "member").slice(0, 3);
@@ -46,17 +47,18 @@ function HappeningNow({ activity, members }: { activity: HomeActivity[]; members
         <h3 id="hb-conv" className="hb-title"><Link to="/telemetry">Conversations</Link></h3>
         {chats.length ? <ul className="hb-list">{chats.map((a, i) => <ActivityRow key={`${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">It's quiet right now. Be the first to start something.</p>}
       </section>
-      <section className="hb" aria-labelledby="hb-mem" data-testid="hb-members">
-        <h3 id="hb-mem" className="hb-title"><Link to="/members">Members</Link> <span className="home-dim hb-count">{members.toLocaleString()}</span></h3>
+      <section className="hb hb--members" aria-labelledby="hb-mem" data-testid="hb-members">
+        <h3 id="hb-mem" className="hb-title"><span className="hb-glyph" aria-hidden="true">◉</span><Link to="/members">Members</Link> <span className="home-dim hb-count">{members.toLocaleString()}</span></h3>
+        <p className="home-dim hb-sub">Who is aboard, and who just arrived.</p>
         {newcomers.length ? <ul className="hb-list">{newcomers.map((a, i) => <ActivityRow key={`${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">Everyone aboard, and how to reach them.</p>}
       </section>
-      <section className="hb" aria-labelledby="hb-cult" data-testid="hb-cult">
-        <h3 id="hb-cult" className="hb-title"><Link to="/cult">Cult activities</Link></h3>
+      <section className="hb hb--events" aria-labelledby="hb-cult" data-testid="hb-cult">
+        <h3 id="hb-cult" className="hb-title"><span className="hb-glyph" aria-hidden="true">✦</span><Link to="/cult">Exo-Events</Link></h3>
         <p className="home-dim">Community playlists and members' own music.</p>
       </section>
-      <section className="hb" aria-labelledby="hb-other" data-testid="hb-other">
-        <h3 id="hb-other" className="hb-title">Other</h3>
-        {other.length ? <ul className="hb-list">{other.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">No other news yet.</p>}
+      <section className="hb hb--releases" aria-labelledby="hb-other" data-testid="hb-other">
+        <h3 id="hb-other" className="hb-title"><span className="hb-glyph" aria-hidden="true">◆</span>Releases</h3>
+        {other.length ? <ul className="hb-list">{other.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">Nothing new released yet.</p>}
       </section>
     </div>
   );
@@ -66,6 +68,7 @@ function HappeningNow({ activity, members }: { activity: HomeActivity[]; members
 function RoomsWeather() {
   const [n, setN] = useState<number | null>(null);
   useEffect(() => {
+    if (!GAME_RELEASED) return;
     let alive = true;
     const pull = () => {
       if (document.hidden) return;
@@ -82,7 +85,7 @@ function RoomsWeather() {
 }
 
 /** Hidden for now. Set to true to show the "Enter the game" block again. */
-const SHOW_CORE_CARD = false;
+const SHOW_CORE_CARD = GAME_RELEASED;
 
 /** The Core room as a picture: the way into the game from the front page. The picture is a static file (public/img/core-room.jpg). The card is left out when the Core is not on the map. */
 function CoreRoomCard({ branches }: { branches: HomeBranch[] }) {

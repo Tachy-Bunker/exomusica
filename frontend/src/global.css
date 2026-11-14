@@ -727,7 +727,32 @@ th {
   padding: 0.3rem 0.5rem;
 }
 
+html.player-open { overscroll-behavior-y: none; }
+.hb--members { border-top: 3px solid var(--accent-audio); }
+.hb--events { border-top: 3px solid var(--accent-forum); }
+.hb--releases { border-top: 3px solid var(--visor, #5fd6c6); }
+.hb-glyph { margin-right: 0.4em; color: var(--accent-forum); }
+.hb--members .hb-glyph { color: var(--accent-audio); }
+.hb--releases .hb-glyph { color: var(--visor, #5fd6c6); }
+.hb-sub { margin: 0 0 0.4rem; font-size: 0.85rem; }
+.article-credits { margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 0.6rem; }
+.article-credits-title { font-size: 0.95rem; margin: 0 0 0.3rem; }
+.article-credits ul { list-style: none; padding: 0; margin: 0; }
+.article-credits li { padding: 0.1rem 0; }
+.article-credits-edit { margin-top: 1rem; }
+.credits-editor { display: grid; gap: 0.5rem; }
+.credits-rows { list-style: none; padding: 0; margin: 0; }
+.credits-rows li { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; padding: 0.2rem 0; }
+.credits-rows input { flex: 1 1 10rem; min-width: 0; }
+.credits-name { font-family: var(--font-display); min-width: 8rem; }
+.credits-add { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.collab-account { display: inline-flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; text-decoration: none; color: inherit; }
+.collab-account-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--bg-elevated) center/cover; border: 1px solid var(--border); }
+.collab-account b { display: block; }
+.profile-divider { border: 0; border-top: 1px solid var(--border); margin: 1.2rem 0; }
+.album-release { border-top: 1px solid var(--border); margin-top: 1.5rem; padding-top: 0.4rem; }
 .player-expanded-overlay {
+  overscroll-behavior: contain;
   position: fixed;
   left: 0;
   right: var(--dock-offset, 0px);

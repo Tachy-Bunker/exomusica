@@ -77,7 +77,8 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       where: { slug: req.params.slug },
       include: {
         branch: { select: { id: true, slug: true, name: true } },
-        collaborators: { include: { collaborator: true } },
+        collaborators: { orderBy: { position: "asc" }, include: { collaborator: true } },
+        releasePage: { select: { id: true, slug: true, title: true, contentMarkdown: true, updatedAt: true, credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } } } },
         links: { orderBy: { position: "asc" }, include: { linkIcon: true } },
         galleryImages: { orderBy: { position: "asc" } },
         tracks: {
@@ -92,6 +93,8 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       },
     });
     if (!album) return reply.code(404).send({ error: "no such album" });
+    // The album's credit order is the order the player names a multi-collaborator track's authors in.
+    const creditOrder = new Map(album.collaborators.map((c, i) => [c.collaboratorId, i]));
     return {
       id: album.id,
       slug: album.slug,
@@ -109,11 +112,21 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       links: album.links,
       gallery: album.galleryImages,
       collaborators: album.collaborators.map((c) => c.collaborator),
+      releasePage: album.releasePage,
       tracks: album.tracks.map((t) => ({
         ...trackToDTO(t),
+        // The authors named in the album's credit order (the player and the track list show this string).
+        composer: t.collaborators.length
+          ? [...t.collaborators]
+              .sort((a, b) => (creditOrder.get(a.collaboratorId) ?? 1e6) - (creditOrder.get(b.collaboratorId) ?? 1e6))
+              .map((tc) => tc.collaborator.name)
+              .join(", ")
+          : t.album.composer,
         fromStudySlug: t.fromStudy?.slug ?? null,
         fromSketchId: t.fromSketchId,
-        composers: t.collaborators.map((tc) => ({ id: tc.collaborator.id, name: tc.collaborator.name, slug: tc.collaborator.slug, roles: tc.roles })),
+        composers: t.collaborators
+          .map((tc) => ({ id: tc.collaborator.id, name: tc.collaborator.name, slug: tc.collaborator.slug, roles: tc.roles }))
+          .sort((a, b) => (creditOrder.get(a.id) ?? 1e6) - (creditOrder.get(b.id) ?? 1e6)),
       })),
     };
   });
@@ -458,12 +471,43 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       if (!collaboratorId) return reply.code(400).send({ error: "collaboratorId is required" });
       await prisma.albumCollaborator.upsert({
         where: { albumId_collaboratorId: { albumId, collaboratorId } },
-        create: { albumId, collaboratorId },
+        create: { albumId, collaboratorId, position: await prisma.albumCollaborator.count({ where: { albumId } }) },
         update: {},
       });
       return reply.code(204).send();
     },
   );
+
+  // Credit order for the album: the album page and the player name collaborators in this order.
+  app.put<{ Params: { id: string }; Body: { collaboratorIds: number[] } }>(
+    "/api/admin/albums/:id/collaborators/order",
+    { preHandler: requireAdmin },
+    async (req, reply) => {
+      const albumId = Number(req.params.id);
+      const ids = Array.isArray(req.body?.collaboratorIds) ? req.body.collaboratorIds.map(Number).filter(Number.isInteger) : [];
+      if (!ids.length) return reply.code(400).send({ error: "collaboratorIds is required" });
+      await prisma.$transaction(ids.map((collaboratorId, position) =>
+        prisma.albumCollaborator.updateMany({ where: { albumId, collaboratorId }, data: { position } }),
+      ));
+      return reply.code(204).send();
+    },
+  );
+
+  // The Album Release article: a wiki page the album owns. Created on first use; edited afterwards through the wiki editor.
+  app.post<{ Params: { id: string } }>("/api/admin/albums/:id/release", { preHandler: requireAdmin }, async (req, reply) => {
+    const album = await prisma.album.findUnique({ where: { id: Number(req.params.id) }, select: { id: true, slug: true, title: true, releasePage: { select: { id: true, slug: true, title: true, contentMarkdown: true, updatedAt: true } } } });
+    if (!album) return reply.code(404).send({ error: "no such album" });
+    if (album.releasePage) return album.releasePage;
+    const slug = `release-${album.slug}`;
+    if (await prisma.wikiPage.findUnique({ where: { slug }, select: { id: true } })) {
+      return reply.code(409).send({ error: "a wiki page already uses the slug " + slug });
+    }
+    const page = await prisma.wikiPage.create({
+      data: { slug, title: `${album.title} — Album Release`, contentMarkdown: "", updatedById: req.user!.id },
+    });
+    await prisma.album.update({ where: { id: album.id }, data: { releasePageId: page.id } });
+    return reply.code(201).send(page);
+  });
 
   app.delete<{ Params: { id: string; collaboratorId: string } }>(
     "/api/admin/albums/:id/collaborators/:collaboratorId",

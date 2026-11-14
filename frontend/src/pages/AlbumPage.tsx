@@ -18,6 +18,8 @@ import { ShareAutoplay } from "../components/ShareAutoplay";
 import { OfflineButton } from "../components/OfflineButton";
 import { ShareModal } from "../components/ShareModal";
 import { parseAutoplay } from "../lib/shareState";
+import { AlbumRelease, type ReleasePage } from "../components/AlbumRelease";
+import { useAuth } from "../lib/auth";
 
 interface TrackWithComposers extends PlayableTrackDTO {
   composers: { id: number; name: string; slug: string | null; roles?: string[] }[];
@@ -36,6 +38,7 @@ interface AlbumDetail {
   branch: { slug: string; name: string };
   collaborators: { id: number; slug: string | null; name: string; role: string; bio: string | null; pictureUrl: string | null }[];
   tracks: TrackWithComposers[];
+  releasePage?: ReleasePage | null;
 }
 
 export function AlbumPage() {
@@ -44,6 +47,7 @@ export function AlbumPage() {
   const isDesktop = useIsDesktop();
   const lightbox = useLightbox();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
+  const { user } = useAuth();
   useHeaderTheme(album?.branch?.slug);
   const play = useAudioStore((s) => s.play);
   const playAt = useAudioStore((s) => s.playAt);
@@ -286,6 +290,14 @@ export function AlbumPage() {
             })}
           </div>
         </>
+      )}
+      {album.id && (
+        <AlbumRelease
+          albumId={album.id}
+          page={album.releasePage ?? null}
+          isAdmin={!!user?.isAdmin}
+          onChanged={() => { void api<AlbumDetail>(`/api/albums/${slug}`).then(setAlbum); }}
+        />
       )}
     </div>
   );

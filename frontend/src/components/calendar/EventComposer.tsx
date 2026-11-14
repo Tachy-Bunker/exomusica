@@ -3,6 +3,8 @@
 // A repeat has an end and days left out. Changing one day of a repeat makes that day its own event and leaves the day out of the series.
 import { useEffect, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { parseQuickAdd } from "../../lib/calendarQuickAdd";
+import { isList } from "../../lib/calendarPaste";
+import { PasteList } from "./PasteList";
 import { venueNamed, type VenueMemo } from "../../lib/calendarToday";
 import { addDays, dayLabel, dayStartIso, parseKey, timeOf, todayKey, dayKey, zonedToUtc } from "../../lib/calendarTime";
 import { parseCoordinates, shortPlace } from "../../lib/calendarPlace";
@@ -54,6 +56,8 @@ export function EventComposer({ slug, tz, event, scope = "all", occurrenceDay, d
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // Several lines pasted at once: the list to check, shown instead of this form (idea 11). A new event only.
+  const [several, setSeveral] = useState<string | null>(null);
 
   /** A link: read the page, and fill what is still empty. */
   async function readLink(link: string, fill: { title: string; text: string }) {
@@ -92,7 +96,9 @@ export function EventComposer({ slug, tz, event, scope = "all", occurrenceDay, d
   }
   /** Pasting a link into the line reads it straight away. */
   function onLinePaste(e: ClipboardEvent<HTMLInputElement>) {
-    const pasted = e.clipboardData.getData("text").trim();
+    const raw = e.clipboardData.getData("text");
+    const pasted = raw.trim();
+    if (!event && isList(raw)) { e.preventDefault(); setLine(""); setSeveral(raw); return; }
     if (/^https?:\/\/\S+$/i.test(pasted)) { e.preventDefault(); setLine(""); void readLink(pasted, { title, text }); }
   }
 
@@ -212,12 +218,13 @@ export function EventComposer({ slug, tz, event, scope = "all", occurrenceDay, d
   }
 
   const skippedWords = skipped.slice().sort();
+  if (several !== null) return <PasteList slug={slug} tz={tz} lines={several} day={date} venues={venues} onBack={() => setSeveral(null)} onDone={() => onDone(null)} onRefresh={onRefresh} />;
   return (
     <form className="cal-form" onSubmit={save} aria-busy={busy}>
       <h2>{one ? t("Change this day") : event ? t("Change the event") : t("Add an event")}</h2>
       {one ? <p className="cal-dim cal-small">{t("Only this day of the repeat changes. The other days stay as they are.")}</p> : null}
       <label className="cal-line">
-        <span>{t("Quick add: “Ambient set at Le Trianon, 2 Nov 20:00”, “Live samedi de 20h à 23h au Glazart”, or paste a link")}</span>
+        <span>{t("Quick add: “Ambient set at Le Trianon, 2 Nov 20:00”, “Live samedi de 20h à 23h au Glazart”, paste a link, or paste a list of lines")}</span>
         <span className="cal-line-row">
           <input value={line} onChange={(e) => setLine(e.target.value)} onKeyDown={onLineKey} onPaste={onLinePaste} placeholder={t("Type a line, then Enter")} maxLength={300} />
           <button type="button" className="cal-quiet" onClick={readLine} disabled={!line.trim()}>{t("Read")}</button>

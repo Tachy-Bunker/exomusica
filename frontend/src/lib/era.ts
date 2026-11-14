@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { fromHsl, toHsl } from "./hsl";
+import { applySiteColors } from "./siteColors";
 // Season shift: every 90 days of the site's age is an "era". Once the community unlocks it, the four accent colours turn by a fixed step per era (saturation is kept and lightness is adjusted so each colour is as bright as before, so contrast stays as it was) and the optional hum changes its root note. Chosen skins win over the era.
 export const ERA_DAYS = 90;
 export const ERAS = ["Ember", "Lichen", "Moss", "Tide", "Dusk", "Orchid"] as const;
@@ -40,9 +41,10 @@ export function applyEra(era: number | null, skinned: boolean, root: HTMLElement
   if (era === null || skinned || era === 0) {
     if (!skinned) for (const v of Object.values(VARS)) root.style.removeProperty(v);
     delete root.dataset.era;
-    return;
+  } else {
+    const a = eraAccents(era);
+    for (const [k, v] of Object.entries(VARS)) root.style.setProperty(v, a[k as keyof typeof VARS]);
+    root.dataset.era = ERAS[era].toLowerCase();
   }
-  const a = eraAccents(era);
-  for (const [k, v] of Object.entries(VARS)) root.style.setProperty(v, a[k as keyof typeof VARS]);
-  root.dataset.era = ERAS[era].toLowerCase();
+  applySiteColors(root); // the admin's saved colours always go back on top
 }

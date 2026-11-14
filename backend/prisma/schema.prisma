@@ -383,6 +383,8 @@ model Album {
   collaborators AlbumCollaborator[]
   links         AlbumLink[]
   galleryImages AlbumGalleryImage[]
+  releasePageId Int?      @unique // the Album Release article (a wiki page the album owns), once one has been written
+  releasePage   WikiPage? @relation("AlbumReleasePage", fields: [releasePageId], references: [id], onDelete: SetNull)
 }
 
 // Replaces the old fixed streamUrl/downloadUrl pair - named, unlimited,
@@ -535,6 +537,9 @@ model Collaborator {
   albums        AlbumCollaborator[]
   tracks        TrackCollaborator[]
   aboutFeatures AboutFeature[]
+  wikiCredits   WikiPageCollaborator[]
+  studyCredits  StudyCollaborator[]
+  blogCredits   BlogPostCollaborator[]
   galleryImages CollaboratorGalleryImage[]
 }
 
@@ -563,7 +568,33 @@ model AlbumCollaborator {
   album          Album        @relation(fields: [albumId], references: [id], onDelete: Cascade)
   collaborator   Collaborator @relation(fields: [collaboratorId], references: [id])
 
+  position       Int          @default(0) // the album's credit order: the album page and the player list collaborators in this order
+
   @@id([albumId, collaboratorId])
+}
+
+// A collaborator credited in a wiki article or an Album Release, with a role written for that article only.
+model WikiPageCollaborator {
+  wikiPageId     Int
+  collaboratorId Int
+  wikiPage       WikiPage     @relation(fields: [wikiPageId], references: [id], onDelete: Cascade)
+  collaborator   Collaborator @relation(fields: [collaboratorId], references: [id], onDelete: Cascade)
+  role           String       @default("")
+  position       Int          @default(0)
+
+  @@id([wikiPageId, collaboratorId])
+}
+
+// The same for studies.
+model StudyCollaborator {
+  studyId        Int
+  collaboratorId Int
+  study          Study        @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  collaborator   Collaborator @relation(fields: [collaboratorId], references: [id], onDelete: Cascade)
+  role           String       @default("")
+  position       Int          @default(0)
+
+  @@id([studyId, collaboratorId])
 }
 
 model WikiPage {
@@ -581,9 +612,23 @@ model WikiPage {
   font            CustomFont? @relation(fields: [fontId], references: [id])
   updatedById     Int
   updatedBy       User       @relation("WikiEditor", fields: [updatedById], references: [id])
+  albumRelease    Album?     @relation("AlbumReleasePage")
+  credits         WikiPageCollaborator[]
   updatedAt       DateTime   @updatedAt
 
   siteSettings SiteSettings[]
+}
+
+// A collaborator credited in a news post, with a role for that post only.
+model BlogPostCollaborator {
+  blogPostId     Int
+  collaboratorId Int
+  blogPost       BlogPost     @relation(fields: [blogPostId], references: [id], onDelete: Cascade)
+  collaborator   Collaborator @relation(fields: [collaboratorId], references: [id], onDelete: Cascade)
+  role           String       @default("")
+  position       Int          @default(0)
+
+  @@id([blogPostId, collaboratorId])
 }
 
 model BlogPost {
@@ -601,6 +646,7 @@ model BlogPost {
   author          User      @relation(fields: [authorId], references: [id])
   publishedAt     DateTime?
   createdAt       DateTime  @default(now())
+  credits         BlogPostCollaborator[]
 }
 
 model NewsletterSubscription {
@@ -902,6 +948,7 @@ model Study {
   branches    Branch[]          @relation("StudyBranches") // none, one or several
   hypotheses  Hypothesis[]
   tracksMade  Track[]           @relation("TrackFromStudy")
+  credits     StudyCollaborator[]
 }
 
 // A snapshot of a study's title and body taken on save, so earlier drafts

@@ -10,7 +10,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { bearerOf, verifyToken } from "../lib/auth.js";
 import { slugify } from "../lib/outreachScope.js";
-import { checkCap, checkDay, checkEditMode, checkEvent, checkMembers, checkName, checkPassword, checkSlug, checkTimezone, checkUrl, checkWindow, dayKeyIn, sniffImage, newImageKey, type Checked, DEFAULT_PICTURE_CAP, IMAGE_MAX_BYTES, MAX_EVENTS, MAX_SKIPS } from "../lib/calendarRules.js";
+import { checkBatch, checkCap, checkDay, checkEditMode, checkEvent, checkMembers, checkName, checkPassword, checkSlug, checkTimezone, checkUrl, checkWindow, dayKeyIn, sniffImage, newImageKey, type Checked, DEFAULT_PICTURE_CAP, IMAGE_MAX_BYTES, MAX_EVENTS, MAX_SKIPS } from "../lib/calendarRules.js";
 import { enterPerIp, enterPerSlug, previewPerIp, previewPerKey, readCalendarToken, signCalendarToken, writePerKey } from "../lib/calendarScope.js";
 import { feedOf, keyMatches, newFeedKey, type FeedEvent } from "../lib/calendarFeed.js";
 import { readBody, safeGet } from "../lib/netGuard.js";
@@ -364,6 +364,26 @@ export async function calendarRoutes(app: FastifyInstance): Promise<void> {
     const ev = await prisma.calendarEvent.create({ data: { calendarId: cal.id, title: c.value.title, text: c.value.text, url: c.value.url, location: c.value.location, startsAt: c.value.startsAt, endsAt: c.value.endsAt, allDay: c.value.allDay, addedBy: c.value.addedBy, imageId: c.value.imageId, lat: c.value.lat, lng: c.value.lng, recurrence: c.value.recurrence, recurUntil: c.value.recurUntil }, select: EVENT });
     await noteChange(cal.id, "added", ev.title, whoOf(req, c.value.addedBy));
     return reply.code(201).send(toEvent(ev));
+  });
+
+  // Several events at once (idea 11, fix421): the list pasted into the add form. All of them are checked first, then added together or
+  // not at all. Each one goes on the change tape, as a single add does.
+  app.post<{ Params: { slug: string } }>("/api/calendars/:slug/events/batch", async (req, reply) => {
+    const cal = await calendarBySlug(req.params.slug);
+    if (!cal) return fail(reply, 404, "No calendar at this address.");
+    if (!allowed(req, cal)) return fail(reply, 401, LOCKED);
+    if (!editsCal(req, cal)) return fail(reply, 403, NOT_EDITOR);
+    const wkey = `${req.ip}:${cal.id}`;
+    if (writePerKey.blocked(wkey) > 0) return fail(reply, 429, "Too many changes in a short time. Wait a moment.");
+    writePerKey.fail(wkey);
+    const c = checkBatch(req.body, cal.timezone); if (!c.ok) return fail(reply, 400, c.error);
+    if (await prisma.calendarEvent.count({ where: { calendarId: cal.id } }) + c.value.length > MAX_EVENTS) return fail(reply, 409, "This calendar is full.");
+    const rows = await prisma.$transaction(c.value.map((v) => prisma.calendarEvent.create({
+      data: { calendarId: cal.id, title: v.title, text: v.text, url: v.url, location: v.location, startsAt: v.startsAt, endsAt: v.endsAt, allDay: v.allDay, addedBy: v.addedBy, imageId: null, lat: v.lat, lng: v.lng, recurrence: v.recurrence, recurUntil: v.recurUntil },
+      select: EVENT,
+    })));
+    for (let i = 0; i < rows.length; i++) await noteChange(cal.id, "added", rows[i].title, whoOf(req, c.value[i].addedBy));
+    return reply.code(201).send({ events: rows.map(toEvent) });
   });
 
   app.put<{ Params: { slug: string; id: string } }>("/api/calendars/:slug/events/:id", async (req, reply) => {

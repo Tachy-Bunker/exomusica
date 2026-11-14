@@ -84,6 +84,9 @@ export function listEvents(slug: string, range: { from?: string; to?: string; q?
   return api<{ events: CalEvent[]; truncated: boolean; calendar: CalInfo; canEdit: boolean }>(`${base(slug)}/events?${p}`, { headers: headers(slug) });
 }
 export const addEvent = (slug: string, body: EventInput) => api<CalEvent>(`${base(slug)}/events`, { method: "POST", body: JSON.stringify(body), headers: headers(slug) });
+/** Several events at once (idea 11, fix421): all of them are added, or none is. */
+export const addEvents = (slug: string, events: EventInput[]) =>
+  api<{ events: CalEvent[] }>(`${base(slug)}/events/batch`, { method: "POST", body: JSON.stringify({ events }), headers: headers(slug) });
 export const editEvent = (slug: string, id: number, body: EventInput) => api<CalEvent>(`${base(slug)}/events/${id}`, { method: "PUT", body: JSON.stringify(body), headers: headers(slug) });
 export const removeEvent = (slug: string, id: number) => api<void>(`${base(slug)}/events/${id}`, { method: "DELETE", headers: headers(slug) });
 /** One line of the change tape: what changed, the title, who did it (empty when unknown) and when. */

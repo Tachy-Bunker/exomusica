@@ -1,4 +1,4 @@
-import { roomHref, roomsFirst } from "../lib/roomFirst";
+import { GAME_RELEASED, roomHref, roomsFirst } from "../lib/roomFirst";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { clampCam, defaultCam, focalOf, isTopView, panBy, walkBy, pick, project, upsideDown, wrapAngle, type Cam } from "../lib/hullCamera";
@@ -306,8 +306,8 @@ export function BranchExplorer({ hull, states, lastSlug, playingSlug, pulses, on
           {(selState === "visited" || selState === "heard") ? (
             roomsFirst()
               ? <span className="hx-actions"><Link className="btn" to={roomHref(sel.slug)} data-testid="explorer-room">Enter</Link></span>
-              : <span className="hx-actions"><Link className="btn" to={`/branch/${sel.slug}`} data-testid="explorer-open">Open</Link><Link className="btn" to={roomHref(sel.slug)} data-testid="explorer-room">Walk in</Link><Link className="btn" to={`/soundbay?open=${sel.slug}`} data-testid="explorer-soundbay">In Soundbay</Link></span>
-          ) : <span className="hx-dim">{selState === "sealed" ? "Somewhere there is a way in." : "Walk toward it: go to a room next to it first."}</span>}
+              : <span className="hx-actions"><Link className="btn" to={`/branch/${sel.slug}`} data-testid="explorer-open">Open</Link>{GAME_RELEASED && <Link className="btn" to={roomHref(sel.slug)} data-testid="explorer-room">Walk in</Link>}<Link className="btn" to={`/soundbay?open=${sel.slug}`} data-testid="explorer-soundbay">In Soundbay</Link></span>
+          ) : <span className="hx-dim">{selState === "sealed" ? "Somewhere there is a way in." : (GAME_RELEASED ? "Walk toward it: go to a room next to it first." : "Reach it through a neighbouring branch first.")}</span>}
         </aside>
       )}
       <div className="hx-bar" ref={barRef} role="toolbar" aria-label="Map controls">

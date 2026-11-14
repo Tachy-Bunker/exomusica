@@ -27,7 +27,10 @@ export async function wikiRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get<{ Params: { slug: string } }>("/api/wiki/:slug", async (req, reply) => {
-    const page = await prisma.wikiPage.findUnique({ where: { slug: req.params.slug }, include: { font: true } });
+    const page = await prisma.wikiPage.findUnique({
+      where: { slug: req.params.slug },
+      include: { font: true, credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } } },
+    });
     if (!page) return reply.code(404).send({ error: "no such page" });
     return page;
   });
@@ -64,6 +67,28 @@ export async function wikiRoutes(app: FastifyInstance): Promise<void> {
         where: { id },
         data: { ...body, updatedById: req.user!.id },
       });
+    },
+  );
+
+  // Collaborators credited in this article, in order, each with a role for this article only.
+  app.put<{ Params: { id: string }; Body: { credits: { collaboratorId: number; role?: string }[] } }>(
+    "/api/admin/wiki/:id/credits",
+    { preHandler: requireAdmin },
+    async (req, reply) => {
+      const id = Number(req.params.id);
+      if (!(await prisma.wikiPage.findUnique({ where: { id }, select: { id: true } }))) return reply.code(404).send({ error: "no such page" });
+      const seen = new Set<number>();
+      const data = (Array.isArray(req.body?.credits) ? req.body.credits : []).slice(0, 40).flatMap((c) => {
+        const collaboratorId = Number(c.collaboratorId);
+        if (!Number.isInteger(collaboratorId) || seen.has(collaboratorId)) return [];
+        seen.add(collaboratorId);
+        return [{ wikiPageId: id, collaboratorId, role: String(c.role ?? "").trim().slice(0, 120), position: seen.size - 1 }];
+      });
+      await prisma.$transaction([
+        prisma.wikiPageCollaborator.deleteMany({ where: { wikiPageId: id } }),
+        prisma.wikiPageCollaborator.createMany({ data }),
+      ]);
+      return reply.code(204).send();
     },
   );
 

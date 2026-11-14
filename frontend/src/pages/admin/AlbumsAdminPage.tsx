@@ -319,6 +319,17 @@ export function AlbumsAdminPage() {
     loadDetail(detail.slug);
   }
 
+  // The order here is the order on the album page and the order a multi-collaborator track names its authors in the player.
+  async function moveAlbumCollaborator(index: number, dir: number) {
+    if (!detail) return;
+    const ids = detail.collaborators.map((c) => c.id);
+    const j = index + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[index], ids[j]] = [ids[j], ids[index]];
+    await api(`/api/admin/albums/${detail.id}/collaborators/order`, { method: "PUT", body: JSON.stringify({ collaboratorIds: ids }) });
+    loadDetail(detail.slug);
+  }
+
   async function removeAlbumCollaborator(collaboratorId: number) {
     if (!detail) return;
     if (!confirm("Remove this collaborator from the album entirely? This also clears any per-track composer credits for them.")) return;
@@ -659,11 +670,13 @@ export function AlbumsAdminPage() {
             <>
               <h3 style={{ fontSize: "0.9rem", marginTop: "1rem" }}>Album collaborators</h3>
               <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", marginBottom: "0.6rem" }}>
-                {detail.collaborators.map((c) => (
+                {detail.collaborators.map((c, i, all) => (
                   <div
                     key={c.id}
                     style={{ display: "flex", alignItems: "center", gap: "0.4rem", border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "0.2rem 0.5rem" }}
                   >
+                    <button className="btn" style={{ fontSize: "0.7rem", padding: "0 0.4rem" }} disabled={i === 0} onClick={() => moveAlbumCollaborator(i, -1)} aria-label={`Move ${c.name} up`}>↑</button>
+                    <button className="btn" style={{ fontSize: "0.7rem", padding: "0 0.4rem" }} disabled={i === all.length - 1} onClick={() => moveAlbumCollaborator(i, 1)} aria-label={`Move ${c.name} down`}>↓</button>
                     <span style={{ fontSize: "0.85rem" }}>{c.name}</span>
                     <button className="btn btn-danger" style={{ fontSize: "0.7rem", padding: "0 0.4rem" }} onClick={() => removeAlbumCollaborator(c.id)}>
                       Remove

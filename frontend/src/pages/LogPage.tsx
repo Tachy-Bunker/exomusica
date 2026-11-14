@@ -14,9 +14,12 @@ import { useCustomFont, type FontInfo } from "../lib/useCustomFont";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { buildGlossary, useGlossaryData } from "../lib/glossary";
+import { useTrailStore } from "../lib/trailStore";
+import { hrefOf } from "../lib/atlas";
+import { ArticleCredits, type CreditEntry } from "../components/ArticleCredits";
 
-interface WikiFull { id: number; slug: string; title: string; contentMarkdown: string; font: FontInfo | null }
-interface PostFull { id: number; slug: string; title: string; publishedAt: string; contentMarkdown: string; font: FontInfo | null }
+interface WikiFull { id: number; slug: string; title: string; contentMarkdown: string; font: FontInfo | null; credits?: CreditEntry[] }
+interface PostFull { id: number; slug: string; title: string; publishedAt: string; contentMarkdown: string; font: FontInfo | null; credits?: CreditEntry[] }
 const AUTO_OPEN_LIMIT = 40; // a small wiki opens fully; a big one opens only along the path to the page you are reading
 
 function NewsletterForm() {
@@ -62,6 +65,14 @@ export function LogPage() {
   const [post, setPost] = useState<PostFull | null>(null);
   const font = useCustomFont((isNews ? post : page)?.font);
   useDocumentTitle(isNews ? (post?.title ?? "News") : (page?.title ?? "Log"));
+
+  // The Log records the page itself as soon as it loads, so a study opened from here always knows where it came from.
+  // (AtlasShell records visits too, but only after an async lookup, which can miss child articles.)
+  const visit = useTrailStore((s) => s.visit);
+  useEffect(() => {
+    if (isNews && post) visit({ type: "news", id: post.slug, title: post.title, href: hrefOf("news", post.slug), image: null });
+    else if (!isNews && page) visit({ type: "wiki", id: page.slug, title: page.title, href: hrefOf("wiki", page.slug), image: null });
+  }, [isNews, post, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { // /wiki on its own opens the site's default page, as it always has
     if (isNews || slug) return;
@@ -177,7 +188,7 @@ export function LogPage() {
               <h1>{post.title}</h1>
               <p className="mono home-dim">{new Date(post.publishedAt).toLocaleDateString()}</p>
               {user?.isAdmin && <p><Link className="home-dim" to={`/admin/blog?edit=${post.slug}`} data-testid="log-edit">Edit this post</Link></p>}
-              {renderArticle(post.contentMarkdown, navigate, glossary)}
+              {renderArticle(post.contentMarkdown, navigate, glossary)}<ArticleCredits credits={post.credits} />
             </>
           )}
         </>
@@ -205,7 +216,7 @@ export function LogPage() {
         !page ? <p>Loading…</p>
         : page.contentMarkdown.trim() === "@branch-index" ? <BranchIndexList />
         : page.contentMarkdown.trim() === "@collaborator-index" ? <CollaboratorIndexList />
-        : <>{user?.isAdmin && <p><Link className="home-dim" to={`/admin/wiki?edit=${page.slug}`} data-testid="log-edit">Edit this page</Link></p>}{renderArticle(page.contentMarkdown, navigate, glossary)}</>
+        : <>{user?.isAdmin && <p><Link className="home-dim" to={`/admin/wiki?edit=${page.slug}`} data-testid="log-edit">Edit this page</Link></p>}{renderArticle(page.contentMarkdown, navigate, glossary)}<ArticleCredits credits={page.credits} /></>
       )}
     </div>
   );

@@ -38,7 +38,7 @@ export async function collaboratorRoutes(app: FastifyInstance): Promise<void> {
       where: { slug: req.params.slug },
       include: {
         galleryImages: { orderBy: { position: "asc" } },
-        linkedUser: { select: { username: true } },
+        linkedUser: { select: { username: true, avatarUrl: true } },
         links: { orderBy: { position: "asc" }, include: { linkIcon: true } },
         tracks: {
           include: {
@@ -78,6 +78,7 @@ export async function collaboratorRoutes(app: FastifyInstance): Promise<void> {
       pictureUrl: collaborator.pictureUrl,
       links: collaborator.links,
       linkedUsername: collaborator.linkedUser?.username ?? null,
+      linkedAvatarUrl: collaborator.linkedUser?.avatarUrl ?? null,
       gallery: collaborator.galleryImages.map((g) => ({ id: g.id, url: g.url })),
       discography: [...albumMap.values()],
       credits: roleSummary(collaborator.tracks),

@@ -85,7 +85,7 @@ export function TourGuide() {
     const last = i === stops.length - 1;
     return (
       <div className="tour-card" role="dialog" aria-label="Guided tour" data-testid="tour-card">
-        <div className="tour-step">Scan the core · {i + 1}/{stops.length}</div>
+        <div className="tour-step">Tour · {i + 1}/{stops.length}</div>
         <b>{cur.title}</b>
         <p>{cur.text}</p>
         <p className="home-dim tour-hint">{classic ? "Press Next when you have read it." : "Rest on (or tap) the highlighted bracket to scan it, or press Next."}</p>
@@ -100,7 +100,7 @@ export function TourGuide() {
   if (invite) {
     return (
       <div className="tour-invite" role="region" aria-label="Guided tour" data-testid="tour-invite">
-        <span><b>New here?</b> Scan the core: a 30-second look around.</span>
+        <span><b>New here?</b> Take the tour: a 30-second look around.</span>
         <button type="button" className="btn btn-primary" onClick={start} data-testid="tour-start">Start</button>
         <button type="button" className="btn" onClick={() => { writeTour("skipped"); setInvite(false); }} data-testid="tour-no">No thanks</button>
       </div>

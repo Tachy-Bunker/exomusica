@@ -2,6 +2,7 @@ import { branchHref } from "../lib/branchLinks";
 import { useClassicMode } from "../lib/classicMode";
 import { useProbeStore } from "../lib/probeStore";
 import { DEFAULT_COLORS, type ProbeColors } from "../lib/probeCore";
+import { setSiteColors } from "../lib/siteColors";
 import { writeLastPlay } from "../lib/visits";
 import { applyTint, loadChoice } from "../lib/suit";
 import { installJingles, syncJingles, useJingles } from "../lib/jingles";
@@ -317,16 +318,18 @@ export function Layout() {
         link.href = s.faviconUrl;
       }
       const root = document.documentElement.style;
-      if (s.textColorPrimary) root.setProperty("--text", s.textColorPrimary);
-      if (s.textColorSecondary) root.setProperty("--text-dim", s.textColorSecondary);
-      if (s.chatTitleColor) root.setProperty("--chat-title-color", s.chatTitleColor);
-      if (s.usernameColor) root.setProperty("--username-color", s.usernameColor);
+      const hex = (v: string | null | undefined) => (v && /^#[0-9a-fA-F]{6}$/.test(v) ? v : null);
+      setSiteColors({
+        "--text": hex(s.textColorPrimary),
+        "--text-dim": hex(s.textColorSecondary),
+        "--chat-title-color": hex(s.chatTitleColor),
+        "--username-color": hex(s.usernameColor),
+        "--accent-forum": hex(s.accentPrimaryColor),
+        "--accent-forum-dim": s.accentPrimaryColor ? darkenHex(s.accentPrimaryColor, 0.45) : null,
+        "--visor": hex(s.visorColor),
+        "--visor-mine": hex(s.visorMineColor),
+      });
       useSiteEffectsStore.getState().setEffects({ playHighlightColor: s.playHighlightColor === "off" ? null : (s.playHighlightColor ?? "#8fd8ff") });
-      if (s.accentPrimaryColor) {
-        root.setProperty("--accent-forum", s.accentPrimaryColor);
-        root.setProperty("--accent-forum-dim", darkenHex(s.accentPrimaryColor, 0.45));
-      }
-      for (const [prop, v] of [["--visor", s.visorColor], ["--visor-mine", s.visorMineColor]] as const) { if (v && /^#[0-9a-fA-F]{6}$/.test(v)) root.setProperty(prop, v); else root.removeProperty(prop); }
       setProbeColors({ ...DEFAULT_COLORS, ...(s.probeColors ?? {}) });
       useJingles.getState().setUrls(s.jingleUrls);
       root.setProperty("--content-scale-desktop", String(s.contentTextScaleDesktop));

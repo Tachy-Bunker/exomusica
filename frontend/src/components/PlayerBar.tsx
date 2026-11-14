@@ -143,6 +143,10 @@ export function PlayerBar() {
   function handleOverlayDragStart(e: React.MouseEvent | React.TouchEvent) {
     const target = e.target as HTMLElement;
     if (target.closest("button, a, input")) return;
+    // A touch inside a list that is already scrolled belongs to the list, not to a dismiss gesture.
+    for (let n: HTMLElement | null = target; n && n !== e.currentTarget; n = n.parentElement) {
+      if (n.scrollTop > 0) return;
+    }
     const startY = "touches" in e ? e.touches[0].clientY : e.clientY;
     setDragging(true);
 
@@ -177,6 +181,14 @@ export function PlayerBar() {
 
   useEffect(() => {
     setDragOffset(0);
+  }, [expanded]);
+
+  // While the expanded player is open the page must not take the downward gesture:
+  // overscroll-behavior-y:none on <html> is what stops Chrome/Samsung pull-to-refresh.
+  useEffect(() => {
+    if (!expanded) return;
+    document.documentElement.classList.add("player-open");
+    return () => document.documentElement.classList.remove("player-open");
   }, [expanded]);
 
   // Click/swipe-to-expand: any part of the docked row that isn't a button

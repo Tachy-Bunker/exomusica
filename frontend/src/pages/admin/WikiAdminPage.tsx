@@ -4,6 +4,7 @@ import { api, ApiError } from "../../lib/api";
 import { forgetHubs } from "../../lib/hubs";
 import { ArticleEditor } from "../../components/ArticleEditor";
 import { SeoFieldsEditor } from "../../components/SeoFieldsEditor";
+import { CreditsEditor, draftsFrom, saveCredits, type CreditDraft, type CreditEntry } from "../../components/ArticleCredits";
 
 interface WikiSummary {
   id: number;
@@ -15,6 +16,7 @@ interface WikiSummary {
 interface WikiFull extends WikiSummary {
   contentMarkdown: string;
   fontId: number | null;
+  credits?: CreditEntry[];
   ogTitle?: string | null;
   ogDescription?: string | null;
   ogImageUrl?: string | null;
@@ -36,6 +38,7 @@ export function WikiAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [defaultWikiSlug, setDefaultWikiSlug] = useState<string | null>(null);
+  const [credits, setCredits] = useState<CreditDraft[]>([]);
 
   // Not offered as a parent: the page itself and everything beneath it.
   const blocked = new Set<number>();
@@ -61,6 +64,7 @@ export function WikiAdminPage() {
 
   async function startEdit(p: WikiSummary) {
     const full = await api<WikiFull>(`/api/wiki/${p.slug}`);
+    setCredits(draftsFrom(full.credits));
     setEditingId(p.id);
     setForm({
       slug: full.slug,
@@ -75,8 +79,8 @@ export function WikiAdminPage() {
     setWriting(true); setSaved(false); setError(null);
     window.scrollTo({ top: 0 });
   }
-  function startNew() { setEditingId(null); setForm(EMPTY_FORM); setWriting(true); setSaved(false); setError(null); }
-  function close() { setWriting(false); setEditingId(null); setForm(EMPTY_FORM); if (params.get("edit")) setParams({}, { replace: true }); }
+  function startNew() { setEditingId(null); setCredits([]); setForm(EMPTY_FORM); setWriting(true); setSaved(false); setError(null); }
+  function close() { setWriting(false); setEditingId(null); setCredits([]); setForm(EMPTY_FORM); if (params.get("edit")) setParams({}, { replace: true }); }
 
   // /admin/wiki?edit=<slug> (the Edit link on a page in the Log) opens that page
   const wanted = params.get("edit");
@@ -95,9 +99,11 @@ export function WikiAdminPage() {
       const seo = { ogTitle: form.ogTitle || null, ogDescription: form.ogDescription || null, ogImageUrl: form.ogImageUrl || null };
       if (editingId) {
         await api(`/api/admin/wiki/${editingId}`, { method: "PATCH", body: JSON.stringify({ title: form.title, contentMarkdown: form.contentMarkdown, parentId, fontId, ...seo }) });
+        await saveCredits(`/api/admin/wiki/${editingId}/credits`, credits);
         setSaved(true);
       } else {
-        await api("/api/admin/wiki", { method: "POST", body: JSON.stringify({ slug: form.slug, title: form.title, contentMarkdown: form.contentMarkdown, parentId, fontId, ...seo }) });
+        const created = await api<{ id: number }>("/api/admin/wiki", { method: "POST", body: JSON.stringify({ slug: form.slug, title: form.title, contentMarkdown: form.contentMarkdown, parentId, fontId, ...seo }) });
+        if (credits.length) await saveCredits(`/api/admin/wiki/${created.id}/credits`, credits);
         close();
       }
       forgetHubs();
@@ -153,6 +159,8 @@ export function WikiAdminPage() {
           </div>
           <p className="home-dim" style={{ fontSize: "0.75rem" }}>A page whose whole text is <code>@branch-index</code> or <code>@collaborator-index</code> shows that live listing.</p>
           <ArticleEditor body={form.contentMarkdown} onBodyChange={(next) => setForm((f) => ({ ...f, contentMarkdown: next }))} onNavigate={(path) => navigate(path)} />
+          <h3 style={{ fontSize: "0.95rem" }}>Credits</h3>
+          <CreditsEditor value={credits} onChange={setCredits} />
           <SeoFieldsEditor
             value={{ ogTitle: form.ogTitle, ogDescription: form.ogDescription, ogImageUrl: form.ogImageUrl }}
             onChange={(patch) => setForm((f) => ({ ...f, ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v ?? ""])) }))}

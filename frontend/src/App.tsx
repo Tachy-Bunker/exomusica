@@ -8,8 +8,14 @@ import { AuthProvider } from "./lib/auth";
 import { Layout } from "./components/Layout";
 import { RequireAdmin } from "./components/RequireAdmin";
 import { HomePage } from "./pages/HomePage";
+import { GAME_RELEASED } from "./lib/roomFirst";
 const MiniChatWindowPage = lazy(() => import("./pages/MiniChatWindowPage").then((m) => ({ default: m.MiniChatWindowPage })));
 const SoundbayPage = lazy(() => import("./pages/SoundbayPage").then((m) => ({ default: m.SoundbayPage })));
+/** The 3D room is gated by GAME_RELEASED; until then its address lands on the branch page. */
+function RoomGate() {
+  const { slug } = useParams();
+  return GAME_RELEASED ? <BranchRoomPage /> : <Navigate to={`/branch/${encodeURIComponent(slug ?? "")}`} replace />;
+}
 const ConversationsPage = lazy(() => import("./pages/ConversationsPage").then((m) => ({ default: m.ConversationsPage })));
 const MembersPage = lazy(() => import("./pages/MembersPage").then((m) => ({ default: m.MembersPage })));
 const LogPage = lazy(() => import("./pages/LogPage").then((m) => ({ default: m.LogPage })));
@@ -175,7 +181,7 @@ export default function App() {
             <Route path="discussion" element={<DiscussionIndexPage />} />
             <Route path="discussion/map" element={<ForumMapPage />} />
             <Route path="branch/:slug" element={<BranchPage />} />
-            <Route path="branch/:slug/room" element={<BranchRoomPage />} />
+            <Route path="branch/:slug/room" element={<RoomGate />} />
             <Route path="album/:slug" element={<AlbumPage />} />
             <Route path="offline" element={<OfflinePage />} />
             <Route path="community-album/:slug" element={<CommunityAlbumPage />} />

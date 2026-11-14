@@ -7,7 +7,7 @@ import { setArrival } from "../lib/arrive";
 export function LogLinks({ studySlug }: { studySlug: string }) {
   const trail = useTrailStore((s) => s.trail);
   const { around } = useAround({ type: "study", id: studySlug });
-  const from = trail.find((t) => t.type === "wiki");
+  const from = trail.find((t) => t.type === "wiki" || t.type === "news");
   const mentions = (around?.context ?? []).filter((c) => c.type === "wiki" && c.id !== from?.id);
   if (!from && mentions.length === 0) return null;
   return (

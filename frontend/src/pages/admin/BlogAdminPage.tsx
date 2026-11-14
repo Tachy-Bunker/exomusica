@@ -3,9 +3,11 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../../lib/api";
 import { ArticleEditor } from "../../components/ArticleEditor";
 import { SeoFieldsEditor } from "../../components/SeoFieldsEditor";
+import { CreditsEditor, draftsFrom, saveCredits, type CreditDraft, type CreditEntry } from "../../components/ArticleCredits";
 
 interface Post {
   id: number;
+  credits?: CreditEntry[];
   slug: string;
   title: string;
   contentMarkdown: string;
@@ -45,20 +47,22 @@ export function BlogAdminPage() {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [credits, setCredits] = useState<CreditDraft[]>([]);
 
   function load() {
     return api<Post[]>("/api/admin/blog").then((p) => { setPosts(p); return p; });
   }
   useEffect(() => { load(); api<Font[]>("/api/fonts").then(setFonts); }, []);
 
-  function startNew() { setEditingId(null); setForm(EMPTY); setWriting(true); setSaved(false); setError(null); }
+  function startNew() { setEditingId(null); setCredits([]); setForm(EMPTY); setWriting(true); setSaved(false); setError(null); }
   function startEdit(p: Post) {
     setEditingId(p.id);
+    setCredits(draftsFrom(p.credits));
     setForm({ slug: p.slug, title: p.title, contentMarkdown: p.contentMarkdown, publish: !!p.publishedAt, fontId: p.fontId ? String(p.fontId) : "", ogTitle: p.ogTitle ?? "", ogDescription: p.ogDescription ?? "", ogImageUrl: p.ogImageUrl ?? "" });
     setWriting(true); setSaved(false); setError(null);
     window.scrollTo({ top: 0 });
   }
-  function close() { setWriting(false); setEditingId(null); setForm(EMPTY); if (params.get("edit")) setParams({}, { replace: true }); }
+  function close() { setWriting(false); setEditingId(null); setCredits([]); setForm(EMPTY); if (params.get("edit")) setParams({}, { replace: true }); }
 
   // /admin/blog?edit=<slug> (the Edit link on a news post in the Log) opens that post
   const wanted = params.get("edit");
@@ -77,8 +81,10 @@ export function BlogAdminPage() {
       if (editingId) {
         const existing = posts.find((p) => p.id === editingId);
         await api(`/api/admin/blog/${editingId}`, { method: "PATCH", body: JSON.stringify({ title: form.title, contentMarkdown: form.contentMarkdown, fontId, ...seo, ...(!!existing?.publishedAt !== form.publish ? { publish: form.publish } : {}) }) });
+        await saveCredits(`/api/admin/blog/${editingId}/credits`, credits);
       } else {
-        await api("/api/admin/blog", { method: "POST", body: JSON.stringify({ slug: form.slug, title: form.title, contentMarkdown: form.contentMarkdown, publish: form.publish, fontId, ...seo }) });
+        const created = await api<{ id: number }>("/api/admin/blog", { method: "POST", body: JSON.stringify({ slug: form.slug, title: form.title, contentMarkdown: form.contentMarkdown, publish: form.publish, fontId, ...seo }) });
+        if (credits.length) await saveCredits(`/api/admin/blog/${created.id}/credits`, credits);
       }
       await load();
       if (editingId) setSaved(true); else close();
@@ -125,6 +131,8 @@ export function BlogAdminPage() {
           </div>
           <TokenHelp />
           <ArticleEditor body={form.contentMarkdown} onBodyChange={(next) => setForm((f) => ({ ...f, contentMarkdown: next }))} onNavigate={(path) => navigate(path)} />
+          <h3 style={{ fontSize: "0.95rem" }}>Credits</h3>
+          <CreditsEditor value={credits} onChange={setCredits} />
           <SeoFieldsEditor
             value={{ ogTitle: form.ogTitle, ogDescription: form.ogDescription, ogImageUrl: form.ogImageUrl }}
             onChange={(patch) => setForm((f) => ({ ...f, ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v ?? ""])) }))}
