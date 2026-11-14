@@ -5121,6 +5121,15 @@ html.player-open { overscroll-behavior-y: none; }
 .play-fly { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--hl); box-shadow: 0 0 8px 3px color-mix(in srgb, var(--hl) 85%, transparent); pointer-events: none; will-change: transform, opacity; }
 @keyframes play-breathe { 0%, 100% { transform: scale(1); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--hl) 50%, transparent), 0 0 18px 2px color-mix(in srgb, var(--hl) 22%, transparent); } 50% { transform: scale(1.06); box-shadow: 0 0 14px 3px color-mix(in srgb, var(--hl) 75%, transparent), 0 0 30px 6px color-mix(in srgb, var(--hl) 34%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .play-hl-on > :first-child { animation: none; } }
+/* With the fireflies (orbs) showing, the glow and its breathing go: the orbs carry the highlight on their own. */
+.play-hl-on > :first-child { box-shadow: none; animation: none; transform: none; }
+
+/* Zoom menu (faceplate magnifier): the text-size slider and +/- */
+.zoom-menu { position: relative; display: inline-flex; }
+.zoom-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: 220px; padding: 12px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.zoom-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.zoom-pct { min-width: 4.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.zoom-slider { width: 100%; }
 
 /* Soundbay: with albums open, the branch shuffle steps aside (and returns when the row closes) */
 .sb-play { transition: opacity 0.25s; }
@@ -6781,3 +6790,72 @@ label.re-b{display:inline-block;cursor:pointer}
 .pt-transport button { background: transparent; color: inherit; border: 1px solid rgba(255, 255, 255, 0.25); padding: 0.2rem 0.6rem; cursor: pointer; font: inherit; }
 /* fix400: a link inside a logbook inscription; it opens that page in the room's terminal */
 .scan-link { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; padding: 0 0.35rem; margin: 0 0.15rem; cursor: pointer; text-decoration: underline; }
+
+/* ---- Video embeds in articles and chat (VideoEmbed.tsx) ---- */
+.vx-embed { max-width: 100%; margin: 12px 0; }
+.vx-media, .vx-yt { display: block; width: 100%; height: auto; border: 0; border-radius: var(--radius); background: #000; }
+.vx-yt { aspect-ratio: 16 / 9; }
+.vx-preview { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden; background: #000; cursor: zoom-in; }
+.vx-preview img, .vx-preview video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.vx-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 20px; line-height: 1; padding-left: 4px; pointer-events: none; }
+.vx-consent { margin-top: 8px; padding: 12px 14px; border: 1px solid rgba(127, 127, 127, 0.3); border-radius: var(--radius); background: rgba(127, 127, 127, 0.08); font-size: 0.9rem; }
+.vx-consent p { margin: 0 0 8px; }
+.vx-consent-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.vx-overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); background: rgba(6, 6, 10, 0.86); cursor: zoom-out; }
+.vx-frame { display: flex; justify-content: center; width: min(100%, 1280px); max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); cursor: default; }
+.vx-frame video, .vx-frame img { display: block; max-width: 100%; max-height: calc(100dvh - 64px); width: auto; height: auto; }
+.vx-yt-big { display: block; width: min(100vw - 32px, 1280px, calc((100dvh - 64px) * 16 / 9)); aspect-ratio: 16 / 9; height: auto; border: 0; }
+.vx-hint { color: rgba(255, 255, 255, 0.7); font-size: 0.8rem; }
+.md-ui { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* The "g" of the Log title carries an overline on desktop; an underline would hit its descender. */
+@media (min-width: 900px) {
+  .fp-og { text-decoration: overline; text-decoration-thickness: 2px; text-underline-offset: 0.12em; }
+}
+
+/* Article credits: the album collaborator chip (picture, name, role). */
+.credit-chips { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.credit-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 200px; min-width: 0; color: inherit; text-decoration: none; }
+.credit-avatar { width: 48px; height: 48px; border-radius: 50%; flex: none; }
+.credit-name { font-family: var(--font-display); font-size: 0.9rem; overflow-wrap: break-word; min-width: 0; }
+.credit-role { font-size: 0.8rem; color: var(--accent-forum); overflow-wrap: break-word; min-width: 0; }
+
+/* Admin drag-and-drop in the Log tree (LogTree.tsx): a line above or below a row places it beside that row, a tint nests it. */
+.log-row[draggable="true"] { cursor: grab; }
+.log-row-dragging { opacity: 0.4; }
+.log-drop-before { box-shadow: inset 0 2px 0 var(--accent-forum, currentColor); }
+.log-drop-after { box-shadow: inset 0 -2px 0 var(--accent-forum, currentColor); }
+.log-drop-inside { background: color-mix(in srgb, var(--accent-forum, currentColor) 14%, transparent); }
+
+/* ---- Homepage: Members as a crew strip, Exo-Events as ticket stubs, Releases as a sleeve wall ---- */
+.crew-strip { list-style: none; margin: 8px 0 0; padding: 6px 4px 12px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; }
+.crew-item { position: relative; flex: none; scroll-snap-align: start; }
+.crew-face { position: relative; display: block; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.crew-portrait { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--bg-elevated, rgba(127, 127, 127, 0.25)) center/cover; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.4); font-family: var(--font-display); font-size: 1.2rem; text-transform: uppercase; overflow: hidden; }
+.crew-glyph { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--bg, #111); color: var(--accent-forum, currentColor); font-size: 12px; line-height: 1; box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.45); }
+.crew-glyph svg { width: 12px; height: 12px; display: block; }
+.crew-card { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; min-width: 170px; display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius, 8px); background: var(--bg, #111); border: 1px solid rgba(127, 127, 127, 0.35); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); font-size: 0.9rem; }
+.ticket-row { list-style: none; margin: 8px 0 0; padding: 4px 2px 12px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; }
+.ticket { flex: none; width: min(78vw, 260px); display: grid; grid-template-columns: minmax(0, 1fr) 76px; border-radius: 10px; border: 1px solid rgba(127, 127, 127, 0.3); background: rgba(127, 127, 127, 0.08); scroll-snap-align: start; }
+.ticket-main { display: grid; gap: 3px; align-content: start; padding: 12px 12px 12px 14px; min-width: 0; color: inherit; text-decoration: none; }
+.ticket-tag { justify-self: start; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; }
+.ticket-title { font-family: var(--font-display); font-size: 0.95rem; overflow-wrap: anywhere; }
+.ticket-place, .ticket-cal { font-size: 0.8rem; color: var(--text-dim, #888); overflow-wrap: anywhere; }
+.ticket-stub { position: relative; display: grid; place-content: center; justify-items: center; gap: 0; padding: 10px 4px; border-left: 2px dashed rgba(127, 127, 127, 0.5); background: rgba(127, 127, 127, 0.14); text-align: center; }
+.ticket-stub::before, .ticket-stub::after { content: ""; position: absolute; left: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg, #111); }
+.ticket-stub::before { top: -8px; }
+.ticket-stub::after { bottom: -8px; }
+.ticket-day { font-family: var(--font-display); font-size: 1.5rem; line-height: 1; }
+.ticket-mon { font-size: 0.7rem; letter-spacing: 0.08em; }
+.ticket-time { font-size: 0.68rem; color: var(--text-dim, #888); }
+.sleeve-wall { list-style: none; margin: 8px 0 0; padding: 4px 2px 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 16px 14px; }
+.sleeve { display: grid; gap: 6px; min-width: 0; color: inherit; text-decoration: none; }
+.sleeve-art { position: relative; display: block; aspect-ratio: 1 / 1; }
+.sleeve-disc { position: absolute; inset: 3%; border-radius: 50%; background: repeating-radial-gradient(circle, #1b1b22 0 1px, #0b0b0f 1px 2px); box-shadow: inset 0 0 0 1px #2a2a34; }
+.sleeve-disc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 34%; height: 34%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent-forum, #c9a86a); }
+.sleeve-cover { position: absolute; inset: 0; z-index: 1; border-radius: 3px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); transition: transform 0.28s ease; }
+.sleeve:hover .sleeve-cover, .sleeve:focus-visible .sleeve-cover { transform: translateX(24%); }
+.sleeve-chip { position: absolute; left: 6px; top: 6px; font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; }
+.sleeve-title { font-size: 0.82rem; line-height: 1.2; overflow-wrap: anywhere; }
+.sleeve-by { font-size: 0.75rem; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .sleeve-cover { transition: none; } }

@@ -9,6 +9,9 @@ import { StudyImage } from "../components/StudyImage";
 import type { ReactNode } from "react";
 import { ClipButton } from "../components/ClipButton";
 import { parseClip, stripClip } from "./clips";
+import { VideoEmbed } from "../components/VideoEmbed";
+import { UiEmbed, isUiName } from "../components/UiEmbed";
+import { parseVideoAttrs } from "./videoEmbed";
 
 function internalPathOf(url: string): string | null {
   if (url.startsWith("/") && !url.startsWith("//")) return url;
@@ -49,13 +52,14 @@ export interface MarkdownOptions {
 
 const FIGURE_LABEL = { fig: "Figure", tab: "Table" } as const;
 
-const BASE_INLINE = /\*\*(?<bold>.+?)\*\*|\*(?<italic>.+?)\*|\[(?<linkText>.+?)\]\((?<linkUrl>https?:\/\/[^\s)]+)\)/g;
+const BASE_INLINE = /\*\*(?<bold>.+?)\*\*|\*(?<italic>.+?)\*|\[(?<linkText>.+?)\]\((?<linkUrl>https?:\/\/[^\s)]+)\)|\{ui:(?<uiName>[a-z]{2,20})\}/g;
 // code first, so asterisks and brackets inside `code` stay literal; [n] last,
 // so [1](https://...) is still a link.
 const EXTENDED_INLINE =
-  /`(?<code>[^`\n]+)`|\*\*(?<bold>.+?)\*\*|\*(?<italic>.+?)\*|\[(?<linkText>.+?)\]\((?<linkUrl>https?:\/\/[^\s)]+)\)|\[(?<note>\d+)\]|\{(?<figKind>fig|tab):(?<figNum>\d+)\}|\{scan (?<scanWords>[^|{}\n]{1,80})\|(?<scanNote>[^{}\n]{1,300})\}|\{clip:(?<clipStart>\d+(?:\.\d+)?)-(?<clipEnd>\d+(?:\.\d+)?) (?<clipUrl>\S+?)(?: img=(?<clipImg>\S+?))?\}/g;
+  /`(?<code>[^`\n]+)`|\*\*(?<bold>.+?)\*\*|\*(?<italic>.+?)\*|\[(?<linkText>.+?)\]\((?<linkUrl>https?:\/\/[^\s)]+)\)|\[(?<note>\d+)\]|\{(?<figKind>fig|tab):(?<figNum>\d+)\}|\{scan (?<scanWords>[^|{}\n]{1,80})\|(?<scanNote>[^{}\n]{1,300})\}|\{clip:(?<clipStart>\d+(?:\.\d+)?)-(?<clipEnd>\d+(?:\.\d+)?) (?<clipUrl>\S+?)(?: img=(?<clipImg>\S+?))?\}|\{ui:(?<uiName>[a-z]{2,20})\}/g;
 
-function renderInline(text: string, onLinkClick?: (path: string) => void, options?: MarkdownOptions): ReactNode[] {
+/** Inline text. Bold, italic and link text are themselves rendered inline, so a link can sit inside bold and the reverse. */
+function renderInline(text: string, onLinkClick?: (path: string) => void, options?: MarkdownOptions, inLink = false): ReactNode[] {
   const ext = !!options?.extended;
   const spaced = (t: string) => (ext ? t.replace(/\t/g, "\u2003\u2003") : t); // a tab in the middle of a line is a visible gap (two em spaces)
   const g = options?.glossary;
@@ -71,7 +75,7 @@ function renderInline(text: string, onLinkClick?: (path: string) => void, option
   for (const match of text.matchAll(ext ? EXTENDED_INLINE : BASE_INLINE)) {
     if (match.index === undefined) continue;
     if (match.index > lastIndex) nodes.push(gap(text.slice(lastIndex, match.index)));
-    const { code, bold, italic, linkText, linkUrl, note: noteNumber, figKind, figNum, clipStart, clipEnd, clipUrl, clipImg, scanWords, scanNote } = match.groups ?? {};
+    const { code, bold, italic, linkText, linkUrl, note: noteNumber, figKind, figNum, clipStart, clipEnd, clipUrl, clipImg, scanWords, scanNote, uiName } = match.groups ?? {};
     const key = `i-${i++}`;
     if (scanWords !== undefined) {
       // A scan point reads as plain words; it only shows up in Probe mode, which is what keeps the page clean for everyone else.
@@ -102,9 +106,11 @@ function renderInline(text: string, onLinkClick?: (path: string) => void, option
             {FIGURE_LABEL[kind]} {n}
           </a>,
         );
+    } else if (uiName !== undefined) {
+      nodes.push(isUiName(uiName) ? <UiEmbed key={key} name={uiName} /> : match[0]);
     } else if (code !== undefined) nodes.push(<code key={key}>{code}</code>);
-    else if (bold !== undefined) nodes.push(<strong key={key}>{bold}</strong>);
-    else if (italic !== undefined) nodes.push(<em key={key}>{italic}</em>);
+    else if (bold !== undefined) nodes.push(<strong key={key}>{renderInline(bold, onLinkClick, options, inLink)}</strong>);
+    else if (italic !== undefined) nodes.push(<em key={key}>{renderInline(italic, onLinkClick, options, inLink)}</em>);
     else if (noteNumber !== undefined) {
       const n = Number(noteNumber);
       const noteText = options?.notes?.[n - 1];
@@ -124,10 +130,15 @@ function renderInline(text: string, onLinkClick?: (path: string) => void, option
               onLinkClick(internalPath);
             }
           : undefined;
+      const inner = renderInline(linkText, onLinkClick, options, true);
       nodes.push(
-        <a key={key} href={linkUrl} target="_blank" rel="noreferrer" onClick={clickHandler}>
-          {linkText}
-        </a>,
+        inLink ? (
+          <span key={key}>{inner}</span>
+        ) : (
+          <a key={key} href={linkUrl} target="_blank" rel="noreferrer" onClick={clickHandler}>
+            {inner}
+          </a>
+        ),
       );
     }
     lastIndex = match.index + match[0].length;
@@ -140,7 +151,8 @@ function renderInline(text: string, onLinkClick?: (path: string) => void, option
 // standard markdown syntax; audio/video/generic-file have no standard
 // markdown equivalent, so they get simple custom tags instead.
 const AUDIO_LINE = /^@audio\((\S+)\)$/;
-const VIDEO_LINE = /^@video\((\S+)\)$/;
+const VIDEO_LINE = /^@video\((\S+)\)(?:\{([^{}]*)\})?$/;
+const UI_LINE = /^\{ui:([a-z]{2,20})\}$/;
 const FILE_LINE = /^@file\((\S+)\)(?:\[(.*?)\])?$/;
 const ORDERED_LINE = /^\d+[.)]\s(.*)$/;
 const RULE_LINE = /^(-{3,}|\*{3,})$/;
@@ -260,6 +272,7 @@ export function renderMarkdown(markdown: string, onLinkClick?: (path: string) =>
     const image = line.match(IMAGE_LINE);
     const audio = line.match(AUDIO_LINE);
     const video = line.match(VIDEO_LINE);
+    const uiLine = line.match(UI_LINE);
     const file = line.match(FILE_LINE);
     const ordered = ext ? line.match(ORDERED_LINE) : null;
     const figureLine = ext ? line.match(FIGURE_LINE) : null;
@@ -350,7 +363,14 @@ export function renderMarkdown(markdown: string, onLinkClick?: (path: string) =>
       }
     } else if (video) {
       flushList();
-      blocks.push(<video key={key++} controls src={video[1]} style={{ display: "block", maxWidth: 480, borderRadius: "var(--radius)" }} />);
+      blocks.push(<VideoEmbed key={stableKey(`video:${video[1]}`)} src={video[1]} attrs={parseVideoAttrs(video[2])} />);
+    } else if (uiLine && isUiName(uiLine[1])) {
+      flushList();
+      blocks.push(
+        <div key={key++} className="md-ui" data-nocite="">
+          <UiEmbed name={uiLine[1]} />
+        </div>,
+      );
     } else if (file) {
       flushList();
       const [, url, label] = file;

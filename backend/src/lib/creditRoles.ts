@@ -1,12 +1,21 @@
 /** What a person can be credited for on a track. An empty list means the plain, default credit: composer. */
 export const CREDIT_ROLES = ["composer", "lyrics", "vocals", "instrument", "field recording", "mixing", "mastering", "artwork"] as const;
-export type CreditRole = (typeof CREDIT_ROLES)[number];
+export type CreditRole = string;
 
+/** A custom tag: letters, digits, spaces and . ' & - only, starting with a letter or digit, up to 24 characters. */
+const CUSTOM_TAG = /^[\p{L}\p{N}][\p{L}\p{N} .'&-]{0,23}$/u;
+
+/** The standard roles and any custom tag an admin types, trimmed, lower-cased, de-duplicated; at most 8 per person. */
 export function cleanRoles(v: unknown): CreditRole[] {
   if (!Array.isArray(v)) return [];
   const out: CreditRole[] = [];
-  for (const r of v) if (typeof r === "string" && (CREDIT_ROLES as readonly string[]).includes(r) && !out.includes(r as CreditRole)) out.push(r as CreditRole);
-  return out.slice(0, 6);
+  for (const r of v) {
+    if (typeof r !== "string") continue;
+    const t = r.trim().replace(/\s+/g, " ").toLowerCase();
+    if (!CUSTOM_TAG.test(t) || out.includes(t)) continue;
+    out.push(t);
+  }
+  return out.slice(0, 8);
 }
 
 /** How often someone is credited in each role, most frequent first. A credit with no roles counts as composer. */

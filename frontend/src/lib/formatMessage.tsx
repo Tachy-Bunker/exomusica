@@ -4,6 +4,8 @@ import { useEmojiStore } from "./emojiStore";
 import { entityOfPath } from "./chatEntities";
 import { EntityChip } from "../components/EntityChip";
 import { parseBlocks, isAudioUrl, isLocalImage } from "./messageBlocks";
+import { VideoEmbed } from "../components/VideoEmbed";
+import { youTubeId } from "./videoEmbed";
 
 function Spoiler({ children }: { children: ReactNode }) {
   const [revealed, setRevealed] = useState(false);
@@ -155,6 +157,8 @@ export function renderMessageContent(
 ): ReactNode {
   const blocks = parseBlocks(text);
   const inl = (t: string, k: string) => renderInline(t, k, onLinkClick, mentionCache);
+  // A YouTube link in the message gets its player under the text; the link itself stays visible above it. Two at most per message.
+  const videos = [...new Set([...text.matchAll(/https?:\/\/[^\s<>()"']+/g)].map((m) => m[0]).filter((u) => youTubeId(u)))].slice(0, 2);
   return (
     <>
       {blocks.map((b, idx) => {
@@ -176,6 +180,7 @@ export function renderMessageContent(
           default: return <p key={idx} style={{ margin: "0.2em 0" }}>{inl(b.text, `p${idx}`)}</p>;
         }
       })}
+      {videos.map((url) => <VideoEmbed key={`yt-${url}`} src={url} attrs={{ width: 100, expand: false }} />)}
     </>
   );
 }

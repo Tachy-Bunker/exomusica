@@ -21,6 +21,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
         ambienceUrl: true,
         scanSfxUrl: true,
         defaultWikiPage: { select: { slug: true } },
+        albumReleaseParent: { select: { slug: true } },
         textColorPrimary: true,
         textColorSecondary: true,
         chatTitleColor: true,
@@ -101,6 +102,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
         ambienceUrl: null,
         scanSfxUrl: null,
         defaultWikiPage: null,
+        albumReleaseParent: null,
         textColorPrimary: null,
         textColorSecondary: null,
         chatTitleColor: null,
@@ -282,6 +284,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
       forumMapFireflySpeed: number;
       spotlightCommunityTrackId: number | null;
       cultActivitiesChannelId: number | null;
+      albumReleaseParentId: number | null;
     }>;
   }>("/api/admin/site-settings", { preHandler: requireAdmin }, async (req, reply) => {
     const data: Record<string, unknown> = {};
@@ -305,6 +308,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
       "probeColors",
       "defaultFontId",
       "defaultWikiPageId",
+      "albumReleaseParentId",
       "textColorPrimary",
       "textColorSecondary",
       "chatTitleColor",
@@ -354,6 +358,13 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
       "cultActivitiesChannelId",
     ] as const) {
       if (key in body) data[key] = key === "probeColors" && body[key] === null ? Prisma.DbNull : body[key]; // a Json column is cleared with DbNull, not a bare null
+    }
+    if ("albumReleaseParentId" in data) {
+      // Existing album release pages move under the new parent (or out of any, when it is cleared). A release page can't be its own parent.
+      const releasePageIds = (await prisma.album.findMany({ where: { releasePageId: { not: null } }, select: { releasePageId: true } })).map((a) => a.releasePageId as number);
+      const parentId = (data.albumReleaseParentId as number | null) ?? null;
+      if (parentId !== null && releasePageIds.includes(parentId)) return reply.code(400).send({ error: "an album release page can't be the parent of album releases" });
+      if (releasePageIds.length) await prisma.wikiPage.updateMany({ where: { id: { in: releasePageIds } }, data: { parentId } });
     }
     return prisma.siteSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
   });

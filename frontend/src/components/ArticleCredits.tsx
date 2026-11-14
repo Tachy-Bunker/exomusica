@@ -26,23 +26,33 @@ export async function saveCredits(path: string, value: CreditDraft[]): Promise<v
   await api(path, { method: "PUT", body: JSON.stringify({ credits: value.map((v) => ({ collaboratorId: v.collaboratorId, role: v.role.trim() })) }) });
 }
 
-/** Shown to readers under the text. Renders nothing when nobody is credited. */
+/** Shown to readers under the text, in the same chip as the album collaborators: picture, name, role. Renders nothing when nobody is credited. */
 export function ArticleCredits({ credits }: { credits?: CreditEntry[] }) {
   if (!credits || credits.length === 0) return null;
   return (
     <section className="article-credits" aria-label="Credits" data-testid="article-credits">
       <h2 className="article-credits-title">Credits</h2>
-      <ul>
+      <div className="credit-chips">
         {credits.map((c) => {
           const role = c.role || c.collaborator.role;
-          return (
-            <li key={c.collaborator.id}>
-              {c.collaborator.slug ? <Link to={`/collaborator/${c.collaborator.slug}`}>{c.collaborator.name}</Link> : <span>{c.collaborator.name}</span>}
-              {role && <span className="home-dim"> — {role}</span>}
-            </li>
+          const card = (
+            <>
+              <span className="credit-avatar" style={{ background: c.collaborator.pictureUrl ? `url(${c.collaborator.pictureUrl}) center/cover` : "var(--bg-elevated)" }} aria-hidden="true" />
+              <span className="credit-name">{c.collaborator.name}</span>
+              {role && <span className="credit-role">{role}</span>}
+            </>
+          );
+          return c.collaborator.slug ? (
+            <Link key={c.collaborator.id} to={`/collaborator/${c.collaborator.slug}`} className="credit-chip">
+              {card}
+            </Link>
+          ) : (
+            <span key={c.collaborator.id} className="credit-chip">
+              {card}
+            </span>
           );
         })}
-      </ul>
+      </div>
     </section>
   );
 }

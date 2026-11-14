@@ -601,6 +601,7 @@ model WikiPage {
   id              Int        @id @default(autoincrement())
   slug            String     @unique
   parentId        Int?
+  position        Int        @default(0)
   ogTitle       String?
   ogDescription String?
   ogImageUrl    String?
@@ -616,7 +617,8 @@ model WikiPage {
   credits         WikiPageCollaborator[]
   updatedAt       DateTime   @updatedAt
 
-  siteSettings SiteSettings[]
+  siteSettings SiteSettings[] @relation("DefaultWikiPage")
+  releaseParentOf SiteSettings[] @relation("ReleaseParent")
 }
 
 // A collaborator credited in a news post, with a role for that post only.
@@ -791,7 +793,9 @@ model SiteSettings {
   ambienceUrl    String? // idle-landing ambient loop, plays when nothing else is
   scanSfxUrl     String? // spacemap text-reveal loop (branch lock-on + F/E/T hint)
   defaultWikiPageId Int?
-  defaultWikiPage   WikiPage? @relation(fields: [defaultWikiPageId], references: [id])
+  defaultWikiPage   WikiPage? @relation("DefaultWikiPage", fields: [defaultWikiPageId], references: [id], onDelete: SetNull)
+  albumReleaseParentId Int?
+  albumReleaseParent   WikiPage? @relation("ReleaseParent", fields: [albumReleaseParentId], references: [id], onDelete: SetNull)
   playHighlightColor String? // glow + drifting firefly on the Play buttons visitors should reach for; null = icy blue (#8fd8ff, the default); "off" = no highlight
   usernameColor      String? // the colour every username is shown in outside chat (and the link to their page)
   jingleUrls         Json? // pickup sounds the admin uploaded, { firstScan, firstListen, firstReply, sectionDone } -> url

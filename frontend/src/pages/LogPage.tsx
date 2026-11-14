@@ -7,8 +7,7 @@ import { loadPosts, loadStudies, loadWikiPages, useLoaded } from "../lib/hubs";
 import { useAuth } from "../lib/auth";
 import { renderArticle } from "../components/ArticleView";
 import { RandomFragment } from "../components/Resurface";
-import { isTypingTarget } from "../lib/isTypingTarget";
-import { ancestorIds, buildTree, folderIds, visibleRows, type Row } from "../lib/logTree";
+import { LogTree } from "../components/LogTree";
 import { useContentScaleStore } from "../lib/contentScaleStore";
 import { useCustomFont, type FontInfo } from "../lib/useCustomFont";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
@@ -20,7 +19,6 @@ import { ArticleCredits, type CreditEntry } from "../components/ArticleCredits";
 
 interface WikiFull { id: number; slug: string; title: string; contentMarkdown: string; font: FontInfo | null; credits?: CreditEntry[] }
 interface PostFull { id: number; slug: string; title: string; publishedAt: string; contentMarkdown: string; font: FontInfo | null; credits?: CreditEntry[] }
-const AUTO_OPEN_LIMIT = 40; // a small wiki opens fully; a big one opens only along the path to the page you are reading
 
 function NewsletterForm() {
   const [email, setEmail] = useState("");
@@ -87,80 +85,8 @@ export function LogPage() {
     if (isNews && slug) api<PostFull>(`/api/blog/${slug}`).then(setPost).catch(() => {});
   }, [isNews, slug]);
 
-  // ---- the tree
-  const nodes = useMemo(() => buildTree(pages ?? []), [pages]);
-  const [open, setOpen] = useState<Set<number>>(new Set());
-  const [newsOpen, setNewsOpen] = useState(true);
-  const [studiesOpen, setStudiesOpen] = useState(true);
-  const [query, setQuery] = useState("");
-  const [initialised, setInitialised] = useState(false);
-  useEffect(() => {
-    if (!pages || initialised) return;
-    setOpen(new Set(pages.length <= AUTO_OPEN_LIMIT ? folderIds(nodes) : []));
-    setInitialised(true);
-  }, [pages, nodes, initialised]);
-  useEffect(() => { // reading a page opens the way to it
-    if (!pages || isNews || !slug) return;
-    const above = ancestorIds(pages, slug);
-    if (above.length) setOpen((o) => (above.every((id) => o.has(id)) ? o : new Set([...o, ...above])));
-  }, [pages, isNews, slug]);
-
-  const rows = useMemo(() => visibleRows({ nodes, posts: posts ?? [], open, newsOpen, query, studies: studies ?? [], studiesOpen }), [nodes, posts, open, newsOpen, query, studies, studiesOpen]);
-  const currentKey = isNews ? (slug ? `post-${posts?.find((p) => p.slug === slug)?.id}` : "news") : slug ? `page-${pages?.find((p) => p.slug === slug)?.id}` : "";
-  const [selectedKey, setSelectedKey] = useState("");
-  useEffect(() => { if (currentKey) setSelectedKey(currentKey); }, [currentKey]);
-
-  useEffect(() => { // ↑ ↓ move through what's drawn; Enter (or T) opens it - as the Wiki and News lists always did
-    if (!isDesktop) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
-      const i = rows.findIndex((r) => r.key === selectedKey);
-      if (e.code === "ArrowUp") { e.preventDefault(); setSelectedKey(rows[Math.max(0, i - 1)]?.key ?? ""); }
-      else if (e.code === "ArrowDown") { e.preventDefault(); setSelectedKey(rows[Math.min(rows.length - 1, i + 1)]?.key ?? ""); }
-      else if (e.code === "Enter" || e.key.toLowerCase() === "t") { const r = rows[i]; if (r) navigate(r.to); }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isDesktop, rows, selectedKey, navigate]);
-
-  const toggle = (r: Row) => (r.kind === "news-folder" ? setNewsOpen((v) => !v) : r.kind === "studies" ? setStudiesOpen((v) => !v) : setOpen((o) => { const n = new Set(o); if (n.has(r.id!)) n.delete(r.id!); else n.add(r.id!); return n; }));
-  const searching = query.trim().length > 0;
   const total = (pages?.length ?? 0) + (posts?.length ?? 0) + (studies?.length ?? 0);
-
-  const tree = (
-    <nav className="log-tree" aria-label="Log contents">
-      <div className="log-tree-tools">
-        <input type="search" className="log-tree-search" placeholder="Search the Log" aria-label="Search the Log" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="log-search" />
-        <span className="log-tree-buttons">
-          <button type="button" className="btn" onClick={() => { setOpen(new Set(folderIds(nodes))); setNewsOpen(true); setStudiesOpen(true); }} disabled={searching} data-testid="log-expand">Open all</button>
-          <button type="button" className="btn" onClick={() => { setOpen(new Set()); setNewsOpen(false); setStudiesOpen(false); }} disabled={searching} data-testid="log-collapse">Close all</button>
-          <a className="btn" href="/api/log/export.zip" download data-testid="log-export" title="Every wiki page, news post and study as Markdown files, plus one Exomusica Log.md with all of it">Download the Log (.zip)</a>
-        </span>
-      </div>
-      {rows.length === 0 ? (
-        <p className="home-dim" data-testid="log-empty">Nothing in the Log matches. Try fewer words.</p>
-      ) : (
-        <ul className="log-rows" role="tree" data-testid="log-tree">
-          {rows.map((r) => {
-            const current = r.key === currentKey;
-            return (
-              <li key={r.key} role="treeitem" aria-level={r.depth + 1} aria-expanded={r.hasChildren && !searching ? r.open : undefined} aria-selected={current}
-                  className={`log-row${current ? " current" : ""}${isDesktop && r.key === selectedKey ? " selected" : ""}${r.kind === "news-folder" || r.kind === "studies" ? " log-row-top" : ""}`} style={{ paddingLeft: `${r.depth * 0.9}rem` }} data-kind={r.kind}>
-                {r.hasChildren && !searching ? (
-                  <button type="button" className="log-chev" aria-label={`${r.open ? "Close" : "Open"} ${r.label}`} aria-expanded={r.open} onClick={() => toggle(r)} data-testid={`toggle-${r.key}`}>{r.open ? "▾" : "▸"}</button>
-                ) : (
-                  <span className="log-chev log-chev-none" aria-hidden="true" />
-                )}
-                <Link to={r.to} aria-current={current ? "page" : undefined}>{r.label}</Link>
-                {r.kind === "studies" && <span className="home-dim log-hint"> {studies ? `${studies.length} · ` : ""}<Link to="/xenolab?tab=studies" data-testid="log-xenolab-link">from XenoLab</Link></span>}
-                {r.kind === "news-folder" && posts && <span className="home-dim log-hint"> {posts.length}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </nav>
-  );
+  const logCurrent = { kind: isNews ? "news" as const : "page" as const, slug };
 
   const latest = (posts ?? []).slice(0, 3);
   const content = (
@@ -226,7 +152,7 @@ export function LogPage() {
       <div data-testid="log-page">
         <details className="log-browse" open={!slug}>
           <summary>Browse the Log <span className="home-dim">({total} pages and posts)</span></summary>
-          {tree}
+          <LogTree current={logCurrent} />
         </details>
         {content}
       </div>
@@ -234,7 +160,7 @@ export function LogPage() {
   }
   return (
     <div className="log-layout" data-testid="log-page">
-      <aside><h2 className="log-tree-title">Log</h2>{tree}</aside>
+      <aside><h2 className="log-tree-title">Log</h2><LogTree current={logCurrent} /></aside>
       <div className="log-main">{content}</div>
     </div>
   );

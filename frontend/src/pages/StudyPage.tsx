@@ -34,6 +34,7 @@ import { StudyCredits, type CreditEntry } from "../components/ArticleCredits";
 import type { Cite } from "../components/CiteRef";
 import { buildGlossary, useGlossaryData } from "../lib/glossary";
 import { StudyChartView, ChartAccentContext } from "../components/StudyChartView";
+import { LogFrame } from "../components/LogTree";
 import { coverColor } from "../lib/specStrip";
 
 interface Annotation {
@@ -79,7 +80,7 @@ interface StudyDetail {
   charts: Chart[];
 }
 
-export function StudyPage() {
+function StudyPageBody() {
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -792,5 +793,15 @@ export function StudyPage() {
       )}
     </div>
     </ChartAccentContext.Provider>
+  );
+}
+
+/** Every study sits beside the Log, so the rest of the Log is one click away from any study. */
+export function StudyPage() {
+  const { slug } = useParams<{ slug: string }>();
+  return (
+    <LogFrame current={{ kind: "study", slug }}>
+      <StudyPageBody />
+    </LogFrame>
   );
 }

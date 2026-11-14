@@ -502,8 +502,9 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
     if (await prisma.wikiPage.findUnique({ where: { slug }, select: { id: true } })) {
       return reply.code(409).send({ error: "a wiki page already uses the slug " + slug });
     }
+    const parentId = (await prisma.siteSettings.findUnique({ where: { id: 1 }, select: { albumReleaseParentId: true } }))?.albumReleaseParentId ?? null;
     const page = await prisma.wikiPage.create({
-      data: { slug, title: `${album.title} — Album Release`, contentMarkdown: "", updatedById: req.user!.id },
+      data: { slug, title: `${album.title} — Album Release`, contentMarkdown: "", updatedById: req.user!.id, parentId },
     });
     await prisma.album.update({ where: { id: album.id }, data: { releasePageId: page.id } });
     return reply.code(201).send(page);

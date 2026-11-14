@@ -215,6 +215,8 @@ const ALLOWED_MEDIA_TYPES: Record<string, string> = {
   "audio/flac": ".flac",
   "video/mp4": ".mp4",
   "video/webm": ".webm",
+  "video/quicktime": ".mov",
+  "video/x-matroska": ".mkv",
   "text/plain": ".txt",
 };
 

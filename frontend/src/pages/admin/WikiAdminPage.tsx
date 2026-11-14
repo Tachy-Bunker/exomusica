@@ -38,6 +38,8 @@ export function WikiAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [defaultWikiSlug, setDefaultWikiSlug] = useState<string | null>(null);
+  const [releaseParentSlug, setReleaseParentSlug] = useState<string | null>(null);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const [credits, setCredits] = useState<CreditDraft[]>([]);
 
   // Not offered as a parent: the page itself and everything beneath it.
@@ -53,12 +55,25 @@ export function WikiAdminPage() {
   function load() {
     api<WikiSummary[]>("/api/wiki").then(setPages);
     api<Font[]>("/api/fonts").then(setFonts);
-    api<{ defaultWikiPage: { slug: string } | null }>("/api/site-settings").then((s) => setDefaultWikiSlug(s.defaultWikiPage?.slug ?? null));
+    api<{ defaultWikiPage: { slug: string } | null; albumReleaseParent: { slug: string } | null }>("/api/site-settings").then((s) => {
+      setDefaultWikiSlug(s.defaultWikiPage?.slug ?? null);
+      setReleaseParentSlug(s.albumReleaseParent?.slug ?? null);
+    });
   }
   useEffect(load, []);
 
   async function setDefaultWikiPage(pageId: number | null) {
     await api("/api/admin/site-settings", { method: "PATCH", body: JSON.stringify({ defaultWikiPageId: pageId }) });
+    load();
+  }
+
+  async function setReleaseParent(pageId: number | null) {
+    setReleaseError(null);
+    try {
+      await api("/api/admin/site-settings", { method: "PATCH", body: JSON.stringify({ albumReleaseParentId: pageId }) });
+    } catch (e) {
+      setReleaseError(e instanceof Error ? e.message : "Could not save");
+    }
     load();
   }
 
@@ -131,6 +146,15 @@ export function WikiAdminPage() {
           <option value="">- none, show the page list -</option>
           {pages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
         </select>
+      </div>
+
+      <div className="field" style={{ maxWidth: 360 }}>
+        <label>Album release pages are filed under (existing ones move too)</label>
+        <select value={releaseParentSlug ? pages.find((p) => p.slug === releaseParentSlug)?.id ?? "" : ""} onChange={(e) => setReleaseParent(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">- none, release pages stand alone -</option>
+          {pages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+        </select>
+        {releaseError && <p className="home-dim" role="alert">{releaseError}</p>}
       </div>
 
       {!writing && <p><button className="btn btn-primary" onClick={startNew} data-testid="wiki-new">New page</button></p>}

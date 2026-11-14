@@ -3,13 +3,13 @@ import { prisma } from "../lib/prisma.js";
 import { PUBLIC_CHANNEL_FILTER, isPublicChannel, plainExcerpt, attachmentOnlyLabel } from "../lib/publicChannels.js";
 import { fillTokens, hasTokens } from "../lib/newsTokens.js";
 import { getTokenStats } from "../lib/milestones.js";
-import { mergeActivity, onePerChannel, studyLabel, lastActiveAt, type ActivityItem } from "../lib/homeFeed.js";
+import { mergeActivity, onePerChannel, studyLabel, lastActiveAt, releaseFormat, type ActivityItem } from "../lib/homeFeed.js";
 
 const CACHE_MS = 30_000;
 const NOT_HIDDEN = { visibility: { not: "HIDDEN" as const } };
 
 async function buildHome() {
-  const [branchRows, recentMessages, albums, studies, post, challenge, newMembers, members, tracks, studyCount, albumTracks] = await Promise.all([
+  const [branchRows, recentMessages, albums, studies, post, challenge, newMembers, members, tracks, studyCount, albumTracks, memberReleases, playlists, eventRows, crewRows] = await Promise.all([
     prisma.branch.findMany({
       where: NOT_HIDDEN,
       select: {
@@ -37,7 +37,7 @@ async function buildHome() {
       where: { branch: NOT_HIDDEN },
       orderBy: { createdAt: "desc" },
       take: 3,
-      select: { slug: true, title: true, createdAt: true, branch: { select: { name: true } }, _count: { select: { tracks: true } } },
+      select: { slug: true, title: true, createdAt: true, coverArtUrl: true, branch: { select: { name: true } }, _count: { select: { tracks: true } } },
     }),
     prisma.study.findMany({ orderBy: { updatedAt: "desc" }, take: 3, select: { slug: true, title: true, createdAt: true, updatedAt: true, owner: { select: { username: true } } } }),
     prisma.blogPost.findFirst({ where: { publishedAt: { not: null } }, orderBy: { publishedAt: "desc" }, select: { slug: true, title: true, publishedAt: true } }),
@@ -47,6 +47,30 @@ async function buildHome() {
     prisma.track.count({ where: { album: { branch: NOT_HIDDEN } } }),
     prisma.study.count(),
     prisma.album.findMany({ where: { branch: NOT_HIDDEN }, select: { branchId: true, _count: { select: { tracks: true } } } }),
+    // Members' own releases (no pending submission), the community playlists, the Exo-Events on public calendars, and the crew
+    prisma.communityAlbum.findMany({
+      where: { submissionStatus: null },
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: { slug: true, title: true, coverArtUrl: true, createdAt: true, owner: { select: { username: true } }, _count: { select: { tracks: true } } },
+    }),
+    prisma.playlist.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 2,
+      select: { slug: true, title: true, previewImageUrl: true, createdAt: true, owner: { select: { username: true } } },
+    }),
+    prisma.calendarEvent.findMany({
+      where: { startsAt: { gte: new Date(Date.now() - 6 * 3600_000) }, calendar: { passwordHash: null } },
+      orderBy: { startsAt: "asc" },
+      take: 8,
+      select: { title: true, startsAt: true, endsAt: true, allDay: true, location: true, calendar: { select: { slug: true, name: true } } },
+    }),
+    prisma.user.findMany({
+      where: { isGhost: false, deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 16,
+      select: { username: true, avatarUrl: true, isAdmin: true, collaboratorProfile: { select: { id: true } } },
+    }),
   ]);
 
   // When each branch's chat last had a message (one query for all of them).
@@ -107,7 +131,9 @@ async function buildHome() {
   const none = { by: null, text: "" } as const;
   const items: ActivityItem[] = [
     ...chatItems,
-    ...albums.map<ActivityItem>((a) => ({ ...none, kind: "album", label: "New album", title: a.title, detail: `${a.branch.name} · ${a._count.tracks} track${a._count.tracks === 1 ? "" : "s"}`, href: `/album/${a.slug}`, at: a.createdAt.getTime() })),
+    ...albums.map<ActivityItem>((a) => ({ ...none, kind: "album", label: "New album", title: a.title, detail: `${a.branch.name} · ${a._count.tracks} track${a._count.tracks === 1 ? "" : "s"}`, href: `/album/${a.slug}`, at: a.createdAt.getTime(), image: a.coverArtUrl, format: releaseFormat(a._count.tracks) })),
+    ...memberReleases.map<ActivityItem>((a) => ({ ...none, kind: "album", label: "Member release", title: a.title, by: a.owner.username, detail: `${a._count.tracks} track${a._count.tracks === 1 ? "" : "s"}`, href: `/community-album/${a.slug}`, at: a.createdAt.getTime(), image: a.coverArtUrl, format: releaseFormat(a._count.tracks) })),
+    ...playlists.map<ActivityItem>((p) => ({ ...none, kind: "mix", label: "Community playlist", title: p.title, by: p.owner.username, detail: "", href: `/playlist/${p.slug}`, at: p.createdAt.getTime(), image: p.previewImageUrl, format: "Mix" })),
     ...studies.map<ActivityItem>((s) => ({ kind: "study", label: studyLabel(s.createdAt.getTime(), s.updatedAt.getTime()), title: s.title, by: s.owner.username, text: "", detail: "", href: `/study/${s.slug}`, at: s.updatedAt.getTime() })),
     ...(post?.publishedAt ? [{ ...none, kind: "update" as const, label: "Update", title: hasTokens(post.title) ? fillTokens(post.title, await getTokenStats()) : post.title, detail: "", href: `/news/${post.slug}`, at: post.publishedAt.getTime() }] : []),
     ...(challenge ? [{ ...none, kind: "challenge" as const, label: "Challenge", title: challenge.title, detail: `${challenge._count.submissions} ${challenge._count.submissions === 1 ? "entry" : "entries"}`, href: "/challenges", at: challenge.createdAt.getTime() }] : []),
@@ -118,6 +144,8 @@ async function buildHome() {
     stats: { members, tracks, studies: studyCount, branches: branches.length },
     branches,
     activity: mergeActivity(items),
+    events: eventRows.map((e) => ({ title: e.title, at: e.startsAt.getTime(), endAt: e.endsAt?.getTime() ?? null, allDay: e.allDay, place: e.location, calendar: e.calendar.name, href: `/calendar/${e.calendar.slug}` })),
+    crew: crewRows.map((u) => ({ username: u.username, avatarUrl: u.avatarUrl, organiser: u.isAdmin, performer: !!u.collaboratorProfile })),
     generatedAt: Date.now(),
   };
 }

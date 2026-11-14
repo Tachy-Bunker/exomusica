@@ -24,7 +24,7 @@ export interface HomeBranch {
   lastActiveAt: number | null;
 }
 export interface HomeActivity {
-  kind: "chat" | "album" | "study" | "update" | "challenge" | "member";
+  kind: "chat" | "album" | "mix" | "study" | "update" | "challenge" | "member";
   label: string; // what kind of thing it is: read by screen readers (the card shows an icon)
   title: string; // the thing itself: the chat's name, the album, the study...
   by: string | null; // a username, shown in the members' colour and linking to their page
@@ -32,11 +32,32 @@ export interface HomeActivity {
   detail: string; // the dimmed preview line
   href: string;
   at: number;
+  image: string | null; // a cover for the Releases sleeve wall
+  format: string | null; // LP, EP, Single or Mix
+}
+/** An upcoming event on a public calendar (Exo-Events). */
+export interface HomeEvent {
+  title: string;
+  at: number;
+  endAt: number | null;
+  allDay: boolean;
+  place: string;
+  calendar: string;
+  href: string;
+}
+/** One member of the crew strip: organiser (isAdmin) and performer (a linked collaborator) are the two glyphs. */
+export interface HomeCrew {
+  username: string;
+  avatarUrl: string | null;
+  organiser: boolean;
+  performer: boolean;
 }
 export interface HomeData {
   stats: { members: number; tracks: number; studies: number; branches: number };
   branches: HomeBranch[];
   activity: HomeActivity[];
+  events: HomeEvent[];
+  crew: HomeCrew[];
   generatedAt: number;
 }
 

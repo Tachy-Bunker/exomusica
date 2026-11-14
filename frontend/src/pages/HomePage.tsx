@@ -8,7 +8,7 @@ import { FeaturedArticles } from "../components/FeaturedArticles";
 import { EchoCard, StormBanner } from "../components/Resurface";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { useHome, type HomeActivity, type HomeBranch } from "../lib/home";
+import { useHome, type HomeActivity, type HomeBranch, type HomeCrew, type HomeEvent } from "../lib/home";
 import { useProfileStore } from "../lib/profileStore";
 import { Username } from "../components/Username";
 import { timeAgo } from "../lib/relativeTime";
@@ -36,29 +36,137 @@ function ActivityRow({ a }: { a: HomeActivity }) {
   );
 }
 
-/** The community at a glance: conversations, members, Exo-Events and Releases. Everything that is not a chat or a member lands in Releases. */
-function HappeningNow({ activity, members }: { activity: HomeActivity[]; members: number }) {
+/** Members as a crew strip: round portraits, a note for performers and a dial for organisers. Name and role appear on tap. */
+function CrewStrip({ crew }: { crew: HomeCrew[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (crew.length === 0) return <p className="home-dim">Everyone aboard, and how to reach them.</p>;
+  return (
+    <ul className="crew-strip" aria-label="The crew">
+      {crew.map((m) => {
+        const role = m.organiser && m.performer ? "Organiser and performer" : m.organiser ? "Organiser" : m.performer ? "Performer" : "Member";
+        const shown = open === m.username;
+        return (
+          <li key={m.username} className="crew-item">
+            <button type="button" className="crew-face" aria-expanded={shown} aria-label={`${m.username}, ${role}`} onClick={() => setOpen(shown ? null : m.username)}>
+              <span className="crew-portrait" style={m.avatarUrl ? { backgroundImage: `url(${m.avatarUrl})` } : undefined} aria-hidden="true">{m.avatarUrl ? "" : m.username.slice(0, 1)}</span>
+              {m.performer && <span className="crew-glyph" aria-hidden="true">♪</span>}
+              {m.organiser && (
+                <span className="crew-glyph crew-dial" aria-hidden="true">
+                  <svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 6 L6 3.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+                </span>
+              )}
+            </button>
+            {shown && (
+              <div className="crew-card">
+                <Username name={m.username} />
+                <span className="home-dim">{role}</span>
+                <Link to={`/u/${encodeURIComponent(m.username)}`}>Profile</Link>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** When an event is: "Tonight", "Tomorrow" or "in N days", and the day and month for its stub. */
+function whenOf(e: HomeEvent) {
+  const start = new Date(e.at);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const day0 = new Date(start);
+  day0.setHours(0, 0, 0, 0);
+  const days = Math.round((day0.getTime() - today.getTime()) / 86_400_000);
+  const tag = days <= 0 ? "Tonight" : days === 1 ? "Tomorrow" : `in ${days} days`;
+  return {
+    tag,
+    day: String(start.getDate()),
+    mon: start.toLocaleDateString(undefined, { month: "short" }).toUpperCase(),
+    time: e.allDay ? "All day" : start.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+  };
+}
+
+/** Exo-Events as ticket stubs in a row that scrolls sideways: the date sits on a perforated stub. */
+function TicketStubs({ events }: { events: HomeEvent[] }) {
+  if (events.length === 0) return <p className="home-dim">No events on the calendars yet.</p>;
+  return (
+    <ul className="ticket-row" aria-label="Upcoming events">
+      {events.map((e) => {
+        const w = whenOf(e);
+        return (
+          <li key={`${e.href}-${e.at}-${e.title}`} className="ticket">
+            <Link to={e.href} className="ticket-main">
+              <span className="ticket-tag">{w.tag}</span>
+              <span className="ticket-title">{e.title}</span>
+              {e.place && <span className="ticket-place">{e.place}</span>}
+              <span className="ticket-cal">{e.calendar}</span>
+            </Link>
+            <span className="ticket-stub" aria-hidden="true">
+              <span className="ticket-day">{w.day}</span>
+              <span className="ticket-mon">{w.mon}</span>
+              <span className="ticket-time">{w.time}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A cover with no picture still gets a colour of its own, from its title. */
+const coverColour = (title: string) => {
+  let h = 0;
+  for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 42% 36%)`;
+};
+
+/** Releases as a sleeve wall: square covers, a LP / EP / Single / Mix chip, and the cover slides out to show the record on hover. */
+function SleeveWall({ items }: { items: HomeActivity[] }) {
+  return (
+    <ul className="sleeve-wall" aria-label="Releases">
+      {items.map((a) => (
+        <li key={`${a.kind}-${a.href}`}>
+          <Link to={a.href} className="sleeve">
+            <span className="sleeve-art" aria-hidden="true">
+              <span className="sleeve-disc" />
+              <span className="sleeve-cover" style={{ background: a.image ? `url(${a.image}) center/cover` : coverColour(a.title) }}>
+                {a.format && <span className="sleeve-chip">{a.format}</span>}
+              </span>
+            </span>
+            <span className="sleeve-title">{a.title}</span>
+            {a.by && <span className="sleeve-by home-dim">{a.by}</span>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The community at a glance: conversations, members, Exo-Events and Releases. Playlists and members' own music are Releases. */
+function HappeningNow({ activity, members, events, crew }: { activity: HomeActivity[]; members: number; events: HomeEvent[]; crew: HomeCrew[] }) {
   const chats = activity.filter((a) => a.kind === "chat").slice(0, 4);
-  const newcomers = activity.filter((a) => a.kind === "member").slice(0, 3);
-  const other = activity.filter((a) => a.kind !== "chat" && a.kind !== "member").slice(0, 6);
+  const releases = activity.filter((a) => a.kind === "album" || a.kind === "mix").slice(0, 9);
+  const other = activity.filter((a) => !["chat", "member", "album", "mix"].includes(a.kind)).slice(0, 6);
   return (
     <div className="hb-grid" data-testid="activity">
       <section className="hb" aria-labelledby="hb-conv" data-testid="hb-conversations">
-        <h3 id="hb-conv" className="hb-title"><Link to="/telemetry">Conversations</Link></h3>
+        <h3 id="hb-conv" className="hb-title"><Link to="/telemetry">Telemetry</Link></h3>
         {chats.length ? <ul className="hb-list">{chats.map((a, i) => <ActivityRow key={`${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">It's quiet right now. Be the first to start something.</p>}
       </section>
       <section className="hb hb--members" aria-labelledby="hb-mem" data-testid="hb-members">
         <h3 id="hb-mem" className="hb-title"><span className="hb-glyph" aria-hidden="true">◉</span><Link to="/members">Members</Link> <span className="home-dim hb-count">{members.toLocaleString()}</span></h3>
-        <p className="home-dim hb-sub">Who is aboard, and who just arrived.</p>
-        {newcomers.length ? <ul className="hb-list">{newcomers.map((a, i) => <ActivityRow key={`${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">Everyone aboard, and how to reach them.</p>}
+        <p className="home-dim hb-sub">Who is aboard. Tap a face.</p>
+        <CrewStrip crew={crew} />
       </section>
       <section className="hb hb--events" aria-labelledby="hb-cult" data-testid="hb-cult">
         <h3 id="hb-cult" className="hb-title"><span className="hb-glyph" aria-hidden="true">✦</span><Link to="/cult">Exo-Events</Link></h3>
-        <p className="home-dim">Community playlists and members' own music.</p>
+        <TicketStubs events={events} />
       </section>
       <section className="hb hb--releases" aria-labelledby="hb-other" data-testid="hb-other">
         <h3 id="hb-other" className="hb-title"><span className="hb-glyph" aria-hidden="true">◆</span>Releases</h3>
-        {other.length ? <ul className="hb-list">{other.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">Nothing new released yet.</p>}
+        {releases.length ? <SleeveWall items={releases} /> : <p className="home-dim">Nothing new released yet.</p>}
+        {other.length > 0 && <ul className="hb-list">{other.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul>}
       </section>
     </div>
   );
@@ -183,7 +291,7 @@ export function HomePage() {
       <section className="home-section" aria-labelledby="home-now-h" data-tour="now">
         <h2 id="home-now-h" className="sr-only">Happening now</h2>
         <RoomsWeather />
-        {home ? <HappeningNow activity={home.activity} members={home.stats.members} /> : <div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the latest activity." : "Loading…"}</div>}
+        {home ? <HappeningNow activity={home.activity} members={home.stats.members} events={home.events} crew={home.crew} /> : <div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the latest activity." : "Loading…"}</div>}
       </section>
 
       {home && <StormBanner />}

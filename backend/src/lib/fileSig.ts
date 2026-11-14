@@ -49,6 +49,7 @@ const RULES: Record<string, (b: Uint8Array) => boolean> = {
   ".mov": isMp4,
   ".m4v": isMp4,
   ".webm": isWebm,
+  ".mkv": isWebm,
   ".woff": isWoff,
   ".woff2": isWoff2,
   ".ttf": isTtf,

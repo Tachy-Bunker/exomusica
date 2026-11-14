@@ -12,6 +12,8 @@ import { doorTexture } from "../lib/doorTexture";
 import { BLADES, blade, cornerMask, frameOctagon, isPortrait } from "../lib/doorShape";
 import { useIsDesktop } from "../lib/useIsDesktop";
 
+/** Off for now: the door no longer plays when a page changes. Set to true to bring it back. */
+export const DOOR_WIPE_ON = false;
 type Phase = "idle" | "closing" | "closed" | "opening";
 /** The site's main colour right now (it follows the era and the chosen skin). */
 const sitePrimary = (): string => { try { const v = getComputedStyle(document.documentElement).getPropertyValue("--accent-forum").trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : "#e2703f"; } catch { return "#e2703f"; } };

@@ -1,4 +1,4 @@
-import { CREDIT_ROLES } from "../../lib/creditRoles";
+import { CREDIT_ROLES, CUSTOM_TAG_RE } from "../../lib/creditRoles";
 import { TrackSource } from "../../components/admin/TrackSource";
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from "react";
 import { api, ApiError } from "../../lib/api";
@@ -720,6 +720,10 @@ export function AlbumsAdminPage() {
                       {CREDIT_ROLES.map((r) => (
                         <button key={r} type="button" className={`btn${(tc.roles ?? []).includes(r) ? " btn-primary" : ""}`} style={{ fontSize: "0.7rem", padding: "0 0.4rem" }} aria-pressed={(tc.roles ?? []).includes(r)} onClick={() => toggleRole(t.id, tc.id, r, t.composers)}>{r}</button>
                       ))}
+                      {(tc.roles ?? []).filter((r) => !(CREDIT_ROLES as readonly string[]).includes(r)).map((r) => (
+                        <button key={`custom-${r}`} type="button" className="btn btn-primary" style={{ fontSize: "0.7rem", padding: "0 0.4rem" }} aria-pressed title="Remove this tag" onClick={() => toggleRole(t.id, tc.id, r, t.composers)}>{r} ×</button>
+                      ))}
+                      <CustomTagField onAdd={(tag) => { if (!(tc.roles ?? []).includes(tag)) toggleRole(t.id, tc.id, tag, t.composers); }} />
                     </div>
                   ))}
                 </div>
@@ -825,5 +829,18 @@ export function AlbumsAdminPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+/** A free-text tag for one person on one track: lower-cased, spaces collapsed, validated before it is sent. */
+function CustomTagField({ onAdd }: { onAdd: (tag: string) => void }) {
+  const [draft, setDraft] = useState("");
+  const tag = draft.trim().replace(/\s+/g, " ").toLowerCase();
+  const ok = CUSTOM_TAG_RE.test(tag);
+  return (
+    <form style={{ display: "inline-flex", gap: "0.3rem", alignItems: "center" }} onSubmit={(e) => { e.preventDefault(); if (!ok) return; onAdd(tag); setDraft(""); }}>
+      <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={24} placeholder="custom tag" aria-label="Custom tag" style={{ fontSize: "0.72rem", width: 120 }} />
+      <button type="submit" className="btn" disabled={!ok} style={{ fontSize: "0.7rem", padding: "0 0.4rem" }}>+ tag</button>
+    </form>
   );
 }

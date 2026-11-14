@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useProbeStore } from "../lib/probeStore";
+import { ZoomMenu } from "./ZoomMenu";
 import { useClassicMode } from "../lib/classicMode";
 import { useProfileStore } from "../lib/profileStore";
 import { allowDrop, dropToPocket, useDragStore } from "./PocketPad";
@@ -50,7 +51,7 @@ export function Faceplate({ focus, section, around, onAround, aroundCount, cente
       <span className="fp-readout" data-testid="fp-readout" aria-label={focus ? `Frequency ${readout}` : "No frequency"}>{readout}<i aria-hidden="true">MHz</i></span>
       <span className="fp-name" data-testid="fp-name">
         {focus && <span className="fp-kind"><TypeGlyph type={focus.type} size={13} /> {TYPE_LABEL[focus.type]}</span>}
-        <b>{name}</b>
+        <b>{name === "Log" ? <>Lo<span className="fp-og">g</span></> : name}</b>
       </span>
       {around && around.context.length > 0 && (
         <nav className="fp-up" aria-label="This belongs to">
@@ -67,7 +68,8 @@ export function Faceplate({ focus, section, around, onAround, aroundCount, cente
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg>
         <span className="fp-btn-label">Around</span>{aroundCount > 0 && <em>{aroundCount}</em>}
       </button>
-      {!classicMode && <span className="fp-tipwrap">
+      {!lens.allowed && <ZoomMenu />}
+      {lens.allowed && !classicMode && <span className="fp-tipwrap">
         <button type="button" className={`fp-btn${lens.on ? " fp-on" : ""}`} onClick={lens.toggle} aria-pressed={lens.on} aria-label="Probe mode: examine things and see what travellers left here" aria-describedby="fp-lens-tip" data-testid="fp-lens">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" opacity=".6" /><g className={lens.on ? "lens-pulse" : undefined}><path d="M12 12L12 3" /></g><circle cx="16.5" cy="8" r="1.1" fill="currentColor" stroke="none" /></svg>
           <span className="fp-btn-label">Probe</span>{lens.on && <i className="fp-state">on</i>}

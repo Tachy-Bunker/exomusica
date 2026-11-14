@@ -6,7 +6,7 @@ import { setSiteColors } from "../lib/siteColors";
 import { writeLastPlay } from "../lib/visits";
 import { applyTint, loadChoice } from "../lib/suit";
 import { installJingles, syncJingles, useJingles } from "../lib/jingles";
-import { DoorWipe } from "./DoorWipe";
+import { DoorWipe, DOOR_WIPE_ON } from "./DoorWipe";
 import { AccessTags } from "./AccessTags";
 import { ProbeLayer } from "./ProbeLayer";
 import { useHeaderThemeStore } from "../lib/headerTheme";
@@ -22,6 +22,8 @@ import { useAmbienceStore } from "../lib/ambienceStore";
 import { useProfileStore } from "../lib/profileStore";
 import { useVolumeMixerStore, playLinkClickSound } from "../lib/volumeMixerStore";
 import { useContentScaleStore } from "../lib/contentScaleStore";
+import { loadZoom } from "../lib/zoomPref";
+import { openDonate as openSiteDonate } from "../lib/siteActions";
 import { useSiteEffectsStore } from "../lib/siteEffectsStore";
 
 /** Darkens a #rrggbb hex color by mixing it toward black by `amount`
@@ -81,6 +83,7 @@ const NAV_SECTIONS: { section: Section; label: string; to: string; letter: strin
 
 export function Layout() {
   const { user } = useAuth();
+  useEffect(() => { useProbeStore.getState().setAllowed(!!user?.isAdmin); }, [user?.isAdmin]);
   useEffect(() => { if (user) void loadChoice(); else applyTint(null); }, [user?.id]);
   useEffect(() => { if (user) void syncJingles(); }, [user?.id]); // each pickup jingle plays once per account, on any device
   const pathname = useLocation().pathname;
@@ -107,9 +110,7 @@ export function Layout() {
   const navigate = useNavigate();
   const activeSection = sectionOf(location.pathname);
 
-  function openDonate() {
-    window.open("https://paypal.me/tachybunker", "_blank", "popup=1,width=460,height=640");
-  }
+  const openDonate = openSiteDonate;
 
   const dockOpenChannelSlug = useChatDockStore((s) => s.openChannelSlug);
   const dockPageChannel = useChatDockStore((s) => s.pageChannel);
@@ -332,9 +333,11 @@ export function Layout() {
       useSiteEffectsStore.getState().setEffects({ playHighlightColor: s.playHighlightColor === "off" ? null : (s.playHighlightColor ?? "#8fd8ff") });
       setProbeColors({ ...DEFAULT_COLORS, ...(s.probeColors ?? {}) });
       useJingles.getState().setUrls(s.jingleUrls);
-      root.setProperty("--content-scale-desktop", String(s.contentTextScaleDesktop));
-      root.setProperty("--content-scale-mobile", String(s.contentTextScaleMobile));
-      useContentScaleStore.getState().setScale(s.contentTextScaleDesktop, s.contentTextScaleMobile);
+      const zoom = loadZoom();
+      const zd = zoom.desktop ?? s.contentTextScaleDesktop, zm = zoom.mobile ?? s.contentTextScaleMobile;
+      root.setProperty("--content-scale-desktop", String(zd));
+      root.setProperty("--content-scale-mobile", String(zm));
+      useContentScaleStore.getState().setScale(zd, zm);
       useSiteEffectsStore.getState().setEffects({
         caInitial: s.caInitial,
         chatOpenSfxUrl: s.chatOpenSfxUrl,
@@ -461,7 +464,7 @@ export function Layout() {
 
       <main className="main-content" ref={mainRef} style={{ marginRight: dockOffset }}>
         <Outlet />
-        <DoorWipe />
+        {DOOR_WIPE_ON && <DoorWipe />}
         <AccessTags />
         <ProbeLayer colors={probeColors} />
       </main>

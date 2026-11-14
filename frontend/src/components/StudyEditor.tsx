@@ -271,7 +271,9 @@ export function StudyEditor({ body, onBodyChange, notes, charts, renderAudio, up
   async function attach(files: File[]) {
     const list = files.slice(0, 20);
     if (list.length === 0) return;
-    const items = list.map((f) => ({ f, id: ++uploadSeq.current, image: isImageFile(f) }));
+    // A GIF or a video file becomes a @video line (a player, scalable, optionally expandable); other pictures stay images.
+    const videoLike = (f: File) => /\.(mov|mp4|mkv|webm|m4v|gif)$/i.test(f.name) || f.type.startsWith("video/");
+    const items = list.map((f) => ({ f, id: ++uploadSeq.current, image: isImageFile(f) && !/\.gif$/i.test(f.name), video: videoLike(f) }));
     const standIn = (it: (typeof items)[number]) => (it.image ? uploadingLine(it.id) : uploadingFileLine(it.id, it.f.name || "file"));
     insertBlock(items.map(standIn).join("\n\n"));
     setUploads((n) => n + items.length);
@@ -279,7 +281,7 @@ export function StudyEditor({ body, onBodyChange, notes, charts, renderAudio, up
       items.map(async (it) => {
         try {
           const info = await uploadFileInfo(it.f, it.f.name || (it.image ? "pasted-image.png" : "file"));
-          commit(replaceLine(bodyRef.current, standIn(it), it.image ? imageLine(altFor(it.f), info.url) : `@file(${info.url})`));
+          commit(replaceLine(bodyRef.current, standIn(it), it.image ? imageLine(altFor(it.f), info.url) : it.video ? `@video(${info.url})` : `@file(${info.url})`));
         } catch (e) {
           commit(replaceLine(bodyRef.current, standIn(it), null));
           toast(`${it.f.name || "That file"} couldn't be added: ${e instanceof Error ? e.message : "upload failed"}`);

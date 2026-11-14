@@ -65,7 +65,7 @@ function hiddenRanges(source: string): Range2[] {
       else fenceInner.push([fenceInnerStart, offset]);
       inFence = !inFence;
     } else if (!inFence) {
-      if (/^(!\[.*?\]\(\S+\)(?:\{[^{}]*\})?|@audio\(\S+\)|@video\(\S+\)|@file\(\S+\)(?:\[.*?\])?|:::(?:left|center|right)?|\{(?:fig|tab):\d+\})$/.test(line)) {
+      if (/^(!\[.*?\]\(\S+\)(?:\{[^{}]*\})?|@audio\(\S+\)|@video\(\S+\)(?:\{[^{}]*\})?|\{ui:[a-z]{2,20}\}|@file\(\S+\)(?:\[.*?\])?|:::(?:left|center|right)?|\{(?:fig|tab):\d+\})$/.test(line)) {
         ranges.push([offset, end]); // image/audio/video/file/figure embeds and :::alignment markers render no word-text we can cite
       } else {
         const ordered = line.match(/^\d+[.)]\s/);

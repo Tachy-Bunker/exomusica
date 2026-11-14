@@ -186,7 +186,7 @@ function Slideshow({ items }: { items: FeaturedItem[] }) {
         {old && layer(old, "out")}
         {layer(cur, "in")}
         <div className="feat-stage-top">
-          <span className="feat-label">Featured articles</span>
+          
           <span className="feat-count" aria-label={`${sel + 1} of ${n}`}>{sel + 1} / {n}</span>
         </div>
         <div className="feat-body" key={cur.id}>

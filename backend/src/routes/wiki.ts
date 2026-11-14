@@ -21,8 +21,8 @@ export async function parentProblem(id: number | null, parentId: number | null):
 export async function wikiRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/wiki", async () => {
     return prisma.wikiPage.findMany({
-      select: { id: true, slug: true, title: true, parentId: true },
-      orderBy: { title: "asc" },
+      select: { id: true, slug: true, title: true, parentId: true, position: true },
+      orderBy: [{ position: "asc" }, { title: "asc" }],
     });
   });
 
@@ -91,6 +91,33 @@ export async function wikiRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(204).send();
     },
   );
+
+  // The Log's order and nesting, set by dragging in the tree. Every moved page arrives with its parent and position; a move that would put a page under its own child is refused.
+  app.put<{ Body: { items: { id: number; parentId: number | null; position: number }[] } }>("/api/admin/wiki/order", { preHandler: requireAdmin }, async (req, reply) => {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (items.length === 0 || items.length > 2000) return reply.code(400).send({ error: "items must hold 1 to 2000 pages" });
+    const all = await prisma.wikiPage.findMany({ select: { id: true, parentId: true } });
+    const known = new Set(all.map((p) => p.id));
+    const parent = new Map<number, number | null>(all.map((p) => [p.id, p.parentId]));
+    for (const it of items) {
+      if (!Number.isInteger(it.id) || !known.has(it.id)) return reply.code(400).send({ error: `no page ${it.id}` });
+      if (it.parentId !== null && (!Number.isInteger(it.parentId) || !known.has(it.parentId) || it.parentId === it.id)) return reply.code(400).send({ error: "bad parent" });
+      parent.set(it.id, it.parentId);
+    }
+    for (const it of items) {
+      const seen = new Set<number>();
+      let cur: number | null | undefined = it.id;
+      while (cur !== null && cur !== undefined) {
+        if (seen.has(cur)) return reply.code(400).send({ error: "a page cannot sit under its own child" });
+        seen.add(cur);
+        cur = parent.get(cur);
+      }
+    }
+    await prisma.$transaction(
+      items.map((it) => prisma.wikiPage.update({ where: { id: it.id }, data: { parentId: it.parentId, position: Math.max(0, Math.min(100000, Math.trunc(it.position) || 0)) } })),
+    );
+    return { ok: true, count: items.length };
+  });
 
   app.delete<{ Params: { id: string } }>("/api/admin/wiki/:id", { preHandler: requireAdmin }, async (req, reply) => {
     await prisma.wikiPage.delete({ where: { id: Number(req.params.id) } });

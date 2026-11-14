@@ -80,5 +80,5 @@ export function MapIcon({ size = 16, className }: IconProps) {
 
 /** One icon per kind of thing in "Happening now". */
 export const ACTIVITY_ICON: Record<HomeActivity["kind"], (p: IconProps) => ReactNode> = {
-  chat: ChatIcon, album: AlbumIcon, study: StudyIcon, update: NewsIcon, challenge: ChallengeIcon, member: MemberAddIcon,
+  chat: ChatIcon, album: AlbumIcon, mix: AlbumIcon, study: StudyIcon, update: NewsIcon, challenge: ChallengeIcon, member: MemberAddIcon,
 };

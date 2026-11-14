@@ -52,7 +52,7 @@ function Relations({ there, neighbors }: { there: { type: Entity["type"]; id: st
   const groups = [
     { id: "there", label: "You were here", n: there.length, body: there.map((t) => <Plate key={`${t.type}:${t.id}`} peek={peekOf({ type: t.type, id: t.id, title: t.title })} edge="left"><Take e={t} /></Plate>) },
     { id: "near", label: "Nearby", n: neighbors.length, body: neighbors.map((n) => <Plate key={n.key} peek={n} edge="right"><Take e={n} /></Plate>) },
-  ].filter((g) => g.n > 0);
+  ].filter((g) => g.n > 0 && g.id !== "there"); // "You were here" lives in the Around here sheet
   if (!groups.length) return null;
   return (
     <div className="fp-rels" data-testid="fp-rels">

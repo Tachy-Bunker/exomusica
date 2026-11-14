@@ -1,7 +1,7 @@
 // The Log's explorer: the wiki's pages (which nest) and the news posts, shown as one tree. Pure, so it is tested without a browser.
 import { fold } from "./spaceHubs";
 
-export interface WikiSummary { id: number; slug: string; title: string; parentId: number | null }
+export interface WikiSummary { id: number; slug: string; title: string; parentId: number | null; position?: number }
 export interface WikiNode { page: WikiSummary; children: WikiNode[]; depth: number }
 
 /** Nests pages under their parents, keeping the order the server gave. A page whose parent is missing becomes a top-level page, and a loop can't hang it. */
