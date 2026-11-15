@@ -27,6 +27,8 @@ import { UPLOADS_DIR } from "./lib/storage.js";
 import { authRoutes } from "./routes/auth.js";
 import { joinRoutes } from "./routes/join.js";
 import { homeRoutes } from "./routes/home.js";
+import { homepageRoutes } from "./routes/homepage.js";
+import { merchRoutes } from "./routes/merch.js";
 import { conversationRoutes } from "./routes/conversations.js";
 import { branchRoutes } from "./routes/branches.js";
 import { channelRoutes } from "./routes/channels.js";
@@ -174,6 +176,8 @@ app.get("/health", async (_req, reply) => {
 await app.register(authRoutes);
 await app.register(joinRoutes);
 await app.register(homeRoutes);
+await app.register(homepageRoutes);
+await app.register(merchRoutes);
 await app.register(conversationRoutes);
 await app.register(branchRoutes);
 await app.register(channelRoutes);

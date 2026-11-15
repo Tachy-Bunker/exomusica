@@ -134,7 +134,7 @@ export async function collaboratorRoutes(app: FastifyInstance): Promise<void> {
     return {
       id: 0,
       slug: `collab-${c.slug}`,
-      title: `${c.name} — discography`,
+      title: `${c.name} - discography`,
       description: null,
       owner: c.name,
       ownerId: 0,

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { usePresenceStore } from "../lib/presenceStore";
 import { Avatar } from "./Avatar";
+import { openDonate } from "../lib/siteActions";
 
 interface LoggedInProps {
   loggedIn: true;
@@ -17,9 +18,6 @@ export function MobileAccountHook(props: LoggedInProps | LoggedOutProps) {
   const [open, setOpen] = useState(false);
   const onlineCount = usePresenceStore((s) => s.onlineCount);
 
-  function openDonate() {
-    window.open("https://paypal.me/tachybunker", "_blank", "popup=1,width=460,height=640");
-  }
 
   return (
     <>
@@ -44,13 +42,13 @@ export function MobileAccountHook(props: LoggedInProps | LoggedOutProps) {
                   Admin
                 </Link>
               )}
-              <button className="btn" onClick={openDonate}>
+              <button className="btn" onClick={() => openDonate("Mobile menu")}>
                 💛 Donate
               </button>
             </>
           ) : (
             <>
-              <button className="btn" onClick={openDonate}>
+              <button className="btn" onClick={() => openDonate("Mobile menu")}>
                 💛 Donate
               </button>
             </>

@@ -1,32 +1,29 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { youTubeId, isGifUrl, hasYouTubeConsent, grantYouTubeConsent, openVideoStack, closeVideoStack, useVideoStack, type VideoAttrs } from "../lib/videoEmbed";
+import { useEffect, useState, type ReactNode } from "react";
+import { youTubeId, isGifUrl, hasYouTubeConsent, grantYouTubeConsent, newVideoId, startVideo, showFullScreen, leaveFullScreen, useVideoStack, type VideoAttrs } from "../lib/videoEmbed";
 
 const YT_ALLOW = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen";
 const yt = (id: string, autoplay: boolean) => `https://www.youtube-nocookie.com/embed/${id}?rel=0${autoplay ? "&autoplay=1" : ""}`;
 
 /**
  * A video in an article or a chat: a YouTube link (behind a cookie consent), an uploaded video file, or a GIF.
- * Inline, it sits at the chosen width of the column. With `expand`, it shows a still and, when clicked, fills the
- * screen over a dimmed backdrop; clicking the backdrop (or Escape) takes it away again.
+ * Inline, it sits at the chosen width of the column and plays there. With `expand`, it shows a still until it is
+ * played; then it fills the screen over a dimmed backdrop. Closing the full screen (a click outside, Escape or ×)
+ * leaves the player running in its place. Two players run at once: a third one returns the oldest to its still.
  */
 export function VideoEmbed({ src, attrs }: { src: string; attrs: VideoAttrs }) {
   const ytId = youTubeId(src);
   const gif = !ytId && isGifUrl(src);
   const [consented, setConsented] = useState<boolean>(hasYouTubeConsent);
   const [asking, setAsking] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
-  const stack = useVideoStack();
-  const live = openId !== null && stack.includes(openId);
-  const depth = live ? stack.indexOf(openId) : 0;
+  const [id] = useState(newVideoId);
+  const { live, full } = useVideoStack();
+  const running = attrs.expand && live.includes(id);
+  const isFull = attrs.expand && full === id;
 
   useEffect(() => {
-    if (!live) return;
+    if (!isFull) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && openId !== null) {
-        closeVideoStack(openId);
-        setOpenId(null);
-      }
+      if (e.key === "Escape") leaveFullScreen();
     };
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -35,23 +32,19 @@ export function VideoEmbed({ src, attrs }: { src: string; attrs: VideoAttrs }) {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [live, openId]);
+  }, [isFull]);
 
-  const open = () => {
-    setAsking(false);
-    setOpenId(openVideoStack());
-  };
-  const close = () => {
-    if (openId !== null) closeVideoStack(openId);
-    setOpenId(null);
-  };
   const accept = () => {
     grantYouTubeConsent();
     setConsented(true);
-    if (attrs.expand) open();
-    else setAsking(false);
+    setAsking(false);
+    if (attrs.expand) showFullScreen(id);
   };
-  const requestPlay = () => (ytId && !consented ? setAsking(true) : open());
+  // In expand mode the first press takes the still to a full screen; a player that is already running is only shown in its place.
+  const requestPlay = () => {
+    if (ytId && !consented) return setAsking(true);
+    showFullScreen(id);
+  };
 
   const consentCard = (
     <div className="vx-consent" role="dialog" aria-label="YouTube cookies">
@@ -72,22 +65,41 @@ export function VideoEmbed({ src, attrs }: { src: string; attrs: VideoAttrs }) {
     </div>
   );
 
+  // The player itself. Its element is the same in the article and on the full screen, so it keeps playing when the view changes.
+  const player = ytId ? (
+    <iframe className={isFull ? "vx-yt-big" : "vx-yt"} src={yt(ytId, attrs.expand)} title="YouTube video" allow={YT_ALLOW} allowFullScreen loading={attrs.expand ? undefined : "lazy"} />
+  ) : gif ? (
+    <img className={isFull ? "vx-media vx-media-big" : "vx-media"} src={src} alt="" loading="lazy" />
+  ) : (
+    <video className={isFull ? "vx-media vx-media-big" : "vx-media"} controls preload={attrs.expand ? "auto" : "metadata"} playsInline autoPlay={attrs.expand} src={src} />
+  );
+
   let body: ReactNode;
   if (!attrs.expand) {
     if (ytId) {
       body = consented ? (
-        <iframe className="vx-yt" src={yt(ytId, false)} title="YouTube video" allow={YT_ALLOW} allowFullScreen loading="lazy" />
+        player
       ) : (
         <>
           <img className="vx-media" src={`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`} alt="" loading="lazy" />
           {consentCard}
         </>
       );
-    } else if (gif) {
-      body = <img className="vx-media" src={src} alt="" loading="lazy" />;
     } else {
-      body = <video className="vx-media" controls preload="metadata" playsInline src={src} />;
+      body = gif ? <img className="vx-media" src={src} alt="" loading="lazy" /> : <video className="vx-media" controls preload="metadata" playsInline src={src} />;
     }
+  } else if (running) {
+    body = (
+      <>
+        {player}
+        {isFull ? (
+          <button type="button" className="vx-close" onClick={leaveFullScreen} aria-label="Close the full screen video">×</button>
+        ) : (
+          <button type="button" className="vx-expand" onClick={() => showFullScreen(id)} aria-label="Play full screen">⤢</button>
+        )}
+        {isFull && <span className="vx-hint">Click outside the video to close it. It keeps playing.</span>}
+      </>
+    );
   } else {
     const still = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : null;
     body = (
@@ -109,28 +121,15 @@ export function VideoEmbed({ src, attrs }: { src: string; attrs: VideoAttrs }) {
     );
   }
 
-  const overlay = live
-    ? createPortal(
-        <div className="vx-overlay" style={{ zIndex: 1000 + depth } as CSSProperties} onClick={close} role="dialog" aria-modal="true" aria-label="Video">
-          <div className="vx-frame" onClick={(e) => e.stopPropagation()}>
-            {ytId ? (
-              <iframe className="vx-yt-big" src={yt(ytId, true)} title="YouTube video" allow={YT_ALLOW} allowFullScreen />
-            ) : gif ? (
-              <img src={src} alt="" />
-            ) : (
-              <video src={src} controls autoPlay playsInline />
-            )}
-          </div>
-          <span className="vx-hint">Tap outside to close</span>
-        </div>,
-        document.body,
-      )
-    : null;
-
   return (
-    <div className="vx-embed" style={{ width: `${attrs.width}%` }} data-nocite="">
+    <div
+      className={`vx-embed${isFull ? " vx-full" : ""}`}
+      style={isFull ? undefined : { width: `${attrs.width}%` }}
+      data-nocite=""
+      onClick={isFull ? (e) => { if (e.target === e.currentTarget) leaveFullScreen(); } : undefined}
+    >
+      {isFull && <div className="vx-backdrop" aria-hidden="true" onClick={leaveFullScreen} />}
       {body}
-      {overlay}
     </div>
   );
 }

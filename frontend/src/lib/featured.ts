@@ -10,6 +10,8 @@ export interface FeaturedItem {
   imageUrl: string | null;
   imageOpacity: number | null;
   updatedAt: string | null;
+  /** An Album Release (a wiki article the album owns): shown with the album icon and the album's title. */
+  album?: boolean;
 }
 
 export const IDLE_MS = 6500; // how long a slide stays when nobody is touching it

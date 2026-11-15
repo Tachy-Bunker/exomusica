@@ -64,6 +64,12 @@ const MonthlyAdminPage = lazy(() => import("./pages/admin/MonthlyAdminPage").the
 const ArtifactsPage = lazy(() => import("./pages/ArtifactsPage").then((m) => ({ default: m.ArtifactsPage })));
 const MonthlyPage = lazy(() => import("./pages/MonthlyPage").then((m) => ({ default: m.MonthlyPage })));
 const FeaturedAdminPage = lazy(() => import("./pages/admin/FeaturedAdminPage").then((m) => ({ default: m.FeaturedAdminPage })));
+const HomepageAdminPage = lazy(() => import("./pages/admin/HomepageAdminPage").then((m) => ({ default: m.HomepageAdminPage })));
+const MerchHomePage = lazy(() => import("./pages/merch/MerchPages").then((m) => ({ default: m.MerchHomePage })));
+const MerchCategoryPage = lazy(() => import("./pages/merch/MerchPages").then((m) => ({ default: m.MerchCategoryPage })));
+const MerchProductPage = lazy(() => import("./pages/merch/MerchPages").then((m) => ({ default: m.MerchProductPage })));
+const MerchCartPage = lazy(() => import("./pages/merch/MerchCart").then((m) => ({ default: m.MerchCartPage })));
+const MerchAdminPage = lazy(() => import("./pages/admin/MerchAdminPage").then((m) => ({ default: m.MerchAdminPage })));
 const RewardsAdminPage = lazy(() => import("./pages/admin/RewardsAdminPage").then((m) => ({ default: m.RewardsAdminPage })));
 const HypothesesPage = lazy(() => import("./pages/HypothesesPage").then((m) => ({ default: m.HypothesesPage })));
 const HypothesisDrawPage = lazy(() => import("./pages/HypothesesPage").then((m) => ({ default: m.HypothesisDrawPage })));
@@ -166,6 +172,10 @@ export default function App() {
             <Route path="lab/voice" element={<Suspense fallback={null}><VoiceLabPage /></Suspense>} />
             <Route path="contribute" element={<Navigate to="/xenolab?tab=contribute" replace />} />
             <Route path="listen" element={<ListenPage />} />
+            <Route path="merch" element={<Suspense fallback={null}><MerchHomePage /></Suspense>} />
+            <Route path="merch/cart" element={<Suspense fallback={null}><MerchCartPage /></Suspense>} />
+            <Route path="merch/product/:slug" element={<Suspense fallback={null}><MerchProductPage /></Suspense>} />
+            <Route path="merch/:slug" element={<Suspense fallback={null}><MerchCategoryPage /></Suspense>} />
               <Route path="xenolab" element={<ResearchPage />} />
               <Route path="research" element={<Navigate to="/xenolab" replace />} />
               <Route path="soundbay" element={<SoundbayPage />} />
@@ -229,6 +239,8 @@ export default function App() {
                 <Route path="artifacts" element={<ArtifactsAdminPage />} />
                 <Route path="monthly" element={<MonthlyAdminPage />} />
                 <Route path="featured" element={<FeaturedAdminPage />} />
+                <Route path="homepage" element={<HomepageAdminPage />} />
+                <Route path="merch" element={<MerchAdminPage />} />
                 <Route path="rewards" element={<RewardsAdminPage />} />
                 <Route path="signal" element={<SignalAdminPage />} />
                 <Route path="signal-studio" element={<SignalStudioPage />} />

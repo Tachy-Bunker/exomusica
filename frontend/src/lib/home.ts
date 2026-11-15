@@ -44,6 +44,7 @@ export interface HomeEvent {
   place: string;
   calendar: string;
   href: string;
+  open?: boolean; // an open call or challenge (Exo-Events shows them beside the calendar events)
 }
 /** One member of the crew strip: organiser (isAdmin) and performer (a linked collaborator) are the two glyphs. */
 export interface HomeCrew {
@@ -56,6 +57,7 @@ export interface HomeData {
   stats: { members: number; tracks: number; studies: number; branches: number };
   branches: HomeBranch[];
   activity: HomeActivity[];
+  releases: HomeActivity[]; // the admin's pick (or the newest releases when none is picked), in the order to show
   events: HomeEvent[];
   crew: HomeCrew[];
   generatedAt: number;

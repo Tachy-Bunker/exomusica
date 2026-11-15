@@ -3,13 +3,14 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { stepToward } from "../lib/branchGrid";
 import { DEFAULT_OPACITY, IDLE_MS, RESUME_MS, cardLook, clampCamera, settleIndex, shouldAutoplay, stepIndex, type FeaturedItem } from "../lib/featured";
-import { NewsIcon, StudyIcon, WikiIcon } from "./ActivityIcons";
+import { AlbumIcon, NewsIcon, StudyIcon, WikiIcon } from "./ActivityIcons";
 
 const KIND: Record<FeaturedItem["kind"], { label: string; Icon: typeof StudyIcon }> = {
   study: { label: "Study", Icon: StudyIcon },
   news: { label: "News", Icon: NewsIcon },
   wiki: { label: "Wiki", Icon: WikiIcon },
 };
+const kindOf = (it: FeaturedItem): { label: string; Icon: typeof StudyIcon } => (it.album ? { label: "Album Release", Icon: AlbumIcon } : KIND[it.kind]);
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const GAP = 14; // px between cards (also in the CSS)
 
@@ -177,7 +178,7 @@ function Slideshow({ items }: { items: FeaturedItem[] }) {
   const layer = (it: FeaturedItem, kind: "in" | "out") => it.imageUrl && (
     <img key={`${kind}-${it.id}`} className={`feat-bg feat-bg-${kind}`} src={it.imageUrl} alt="" decoding="async" draggable={false} style={{ ["--bgo" as string]: it.imageOpacity ?? DEFAULT_OPACITY }} />
   );
-  const { label, Icon } = KIND[cur.kind];
+  const { label, Icon } = kindOf(cur);
 
   return (
     <section ref={rootRef} className="home-section feat" aria-roledescription="carousel" aria-labelledby="feat-h" data-testid="featured" onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovering(true); }} onPointerLeave={() => setHovering(false)} onFocus={() => touched()}>
@@ -201,7 +202,7 @@ function Slideshow({ items }: { items: FeaturedItem[] }) {
       <div className="feat-strip" ref={stripRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} role="group" aria-label="All featured articles" data-testid="featured-strip">
         <div className="feat-track" ref={trackRef}>
           {items.map((it, i) => {
-            const K = KIND[it.kind];
+            const K = kindOf(it);
             return (
               <button key={it.id} type="button" ref={(el) => { cardRefs.current[i] = el; }} className={`feat-card${i === sel ? " on" : ""}`} aria-current={i === sel ? "true" : undefined} aria-label={`${it.title} (${K.label})${i === sel ? ": open" : ""}`} onClick={() => cardClick(i)} data-testid="featured-card" style={{ ["--d" as string]: `${-((i * 1.7) % 5).toFixed(2)}s` }}>
                 <span className="feat-card-in">

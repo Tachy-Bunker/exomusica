@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ACTIVITY_ICON } from "../components/ActivityIcons";
 import { HomeExplore } from "../components/HomeExplore";
 import { FeaturedArticles } from "../components/FeaturedArticles";
+import { openDonate } from "../lib/siteActions";
 import { EchoCard, StormBanner } from "../components/Resurface";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -70,8 +71,9 @@ function CrewStrip({ crew }: { crew: HomeCrew[] }) {
   );
 }
 
-/** When an event is: "Tonight", "Tomorrow" or "in N days", and the day and month for its stub. */
+/** When an event is: "Tonight", "Tomorrow" or "in N days", and the day and month for its stub. An open call has no date: its stub says so. */
 function whenOf(e: HomeEvent) {
+  if (e.open) return { tag: "Open call", day: "OPEN", mon: "CALL", time: "" };
   const start = new Date(e.at);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -100,12 +102,12 @@ function TicketStubs({ events }: { events: HomeEvent[] }) {
               <span className="ticket-tag">{w.tag}</span>
               <span className="ticket-title">{e.title}</span>
               {e.place && <span className="ticket-place">{e.place}</span>}
-              <span className="ticket-cal">{e.calendar}</span>
+              {!e.open && <span className="ticket-cal">{e.calendar}</span>}
             </Link>
             <span className="ticket-stub" aria-hidden="true">
               <span className="ticket-day">{w.day}</span>
               <span className="ticket-mon">{w.mon}</span>
-              <span className="ticket-time">{w.time}</span>
+              {w.time && <span className="ticket-time">{w.time}</span>}
             </span>
           </li>
         );
@@ -121,7 +123,7 @@ const coverColour = (title: string) => {
   return `hsl(${h % 360} 42% 36%)`;
 };
 
-/** Releases as a sleeve wall: square covers, a LP / EP / Single / Mix chip, and the cover slides out to show the record on hover. */
+/** Releases as a sleeve wall: square covers, a LP / EP / Single / Mix chip, and the cover slides out to show the record on hover. Covers are real images (lazy and async), so the page only downloads the ones that scroll into view. */
 function SleeveWall({ items }: { items: HomeActivity[] }) {
   return (
     <ul className="sleeve-wall" aria-label="Releases">
@@ -130,7 +132,8 @@ function SleeveWall({ items }: { items: HomeActivity[] }) {
           <Link to={a.href} className="sleeve">
             <span className="sleeve-art" aria-hidden="true">
               <span className="sleeve-disc" />
-              <span className="sleeve-cover" style={{ background: a.image ? `url(${a.image}) center/cover` : coverColour(a.title) }}>
+              <span className="sleeve-cover" style={a.image ? undefined : { background: coverColour(a.title) }}>
+                {a.image && <img className="sleeve-img" src={a.image} alt="" loading="lazy" decoding="async" />}
                 {a.format && <span className="sleeve-chip">{a.format}</span>}
               </span>
             </span>
@@ -144,9 +147,8 @@ function SleeveWall({ items }: { items: HomeActivity[] }) {
 }
 
 /** The community at a glance: conversations, members, Exo-Events and Releases. Playlists and members' own music are Releases. */
-function HappeningNow({ activity, members, events, crew }: { activity: HomeActivity[]; members: number; events: HomeEvent[]; crew: HomeCrew[] }) {
+function HappeningNow({ activity, releases, members, events, crew }: { activity: HomeActivity[]; releases: HomeActivity[]; members: number; events: HomeEvent[]; crew: HomeCrew[] }) {
   const chats = activity.filter((a) => a.kind === "chat").slice(0, 4);
-  const releases = activity.filter((a) => a.kind === "album" || a.kind === "mix").slice(0, 9);
   const other = activity.filter((a) => !["chat", "member", "album", "mix"].includes(a.kind)).slice(0, 6);
   return (
     <div className="hb-grid" data-testid="activity">
@@ -287,11 +289,16 @@ export function HomePage() {
       </div>
 
       {home && <FeaturedArticles />}
+      <div className="home-support" data-testid="home-support">
+        <button type="button" className="btn nav-donate" onClick={() => openDonate("Homepage")}>💛 Donate</button>
+        <Link className="btn" to="/merch">Merch</Link>
+        <p>Your support would mean the world to us, independent experimentalists!</p>
+      </div>
 
       <section className="home-section" aria-labelledby="home-now-h" data-tour="now">
         <h2 id="home-now-h" className="sr-only">Happening now</h2>
         <RoomsWeather />
-        {home ? <HappeningNow activity={home.activity} members={home.stats.members} events={home.events} crew={home.crew} /> : <div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the latest activity." : "Loading…"}</div>}
+        {home ? <HappeningNow activity={home.activity} releases={home.releases} members={home.stats.members} events={home.events} crew={home.crew} /> :<div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the latest activity." : "Loading…"}</div>}
       </section>
 
       {home && <StormBanner />}

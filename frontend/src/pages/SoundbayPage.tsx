@@ -9,7 +9,7 @@ import { AlbumIcon, ChatIcon, MapIcon } from "../components/ActivityIcons";
 import { Username } from "../components/Username";
 import { CreateBox } from "../components/CreateBox";
 import { BranchEmblem } from "../components/BranchEmblem";
-import { PauseIcon, PlayIcon } from "../components/Icons";
+import { PauseIcon, PlayIcon, ShareIcon } from "../components/Icons";
 import { api } from "../lib/api";
 import { useAudioStore } from "../lib/audioStore";
 import { identityOf } from "../lib/branchIdentity";
@@ -135,7 +135,7 @@ function BranchRow({ b, open, onToggle, playing }: { b: HomeBranch; open: boolea
           {/* No albums: nothing to play, so no button. Open with albums: the albums below are the way in, so the shuffle fades out (and comes back when closed). */}
           {b.albums > 0 && <PlayGlow when="hover" hostSelector=".sb-row" active={!open}><button type="button" className={`sb-act sb-play${open ? " sb-play-faded" : ""}`} onClick={shuffle} disabled={busy !== null || b.tracks === 0} tabIndex={open ? -1 : undefined} aria-hidden={open ? true : undefined} aria-label={branchOn ? `Pause ${b.name}` : `Play a shuffle of ${b.name}`} title={branchOn ? "Pause" : "Play shuffle"} data-testid="row-play">{branchOn ? <PauseIcon size={13} /> : <PlayIcon size={13} />}</button></PlayGlow>}
           {b.chatSlug && <button type="button" className="sb-act sb-extra" onClick={discuss} data-testid="row-discuss"><ChatIcon size={13} /> Discussion</button>}
-          <button type="button" className="sb-act sb-extra" onClick={openShare} data-testid="row-share">Share</button>
+          <button type="button" className="sb-act sb-extra" onClick={openShare} data-testid="row-share" aria-label={`Share ${b.name}`} title="Share"><ShareIcon size={13} /></button>
           <Link className="sb-act sb-extra" to={`/?branch=${b.slug}`} data-testid="row-map"><MapIcon size={13} /> Map</Link>
         </div>
       </div>
@@ -317,7 +317,7 @@ export function SoundbayPage() {
 
 
   return (
-    <div className="home-page space-page" data-testid="soundbay-page">
+    <div className={`home-page space-page${openSlugs.size ? " sb-has-focus" : ""}`} data-testid="soundbay-page" data-open={openSlugs.size}>
       <header className="home-hero sb-head">
         <h1>Soundbay</h1>
         {desktopPage && actions}

@@ -1,7 +1,7 @@
 import { useHeaderTheme } from "../lib/headerTheme";
 import { creditLabel } from "../lib/creditRoles";
 import { PlayGlow } from "../components/PlayGlow";
-import { PauseIcon, PlayIcon } from "../components/Icons";
+import { PauseIcon, PlayIcon, ShareIcon } from "../components/Icons";
 import { branchHref } from "../lib/branchLinks";
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -183,11 +183,9 @@ export function AlbumPage() {
         <PlayGlow>
           <button className="btn btn-primary icon-btn" onClick={() => { if (albumOn) { toggleAudio(); return; } const [first, ...rest] = album.tracks; if (!first) return; play(first); clearQueue(); addToQueue(rest); setCurrentPlaylist(null); }} disabled={album.tracks.length === 0} aria-label={albumOn && audioPlaying ? "Pause" : "Play the album"} title={albumOn && audioPlaying ? "Pause" : "Play the album"} data-testid="album-play-all">{albumOn && audioPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} />}</button>
         </PlayGlow>
-        <button className="btn" onClick={() => addToQueue(album.tracks)}>
-          Add all to queue
-        </button>
-        <button className="btn" onClick={() => setShareOpen(true)} data-testid="share-open-btn" title="Share a link to this album, or to a song in it and a moment of that song">Share</button>
-        <OfflineButton slug={album.slug} />
+        <button className="btn" onClick={() => addToQueue(album.tracks)} aria-label="Add all to queue" title="Add all to queue">+</button>
+        <button className="btn" onClick={() => setShareOpen(true)} data-testid="share-open-btn" aria-label="Share this album" title="Share a link to this album, or to a song in it and a moment of that song"><ShareIcon size={16} /></button>
+        <OfflineButton slug={album.slug} iconOnly />
       </div>
       <ShareAutoplay
         ready

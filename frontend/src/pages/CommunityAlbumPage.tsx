@@ -1,5 +1,5 @@
 import { PlayGlow } from "../components/PlayGlow";
-import { PauseIcon, PlayIcon } from "../components/Icons";
+import { PauseIcon, PlayIcon, ShareIcon } from "../components/Icons";
 import { Username } from "../components/Username";
 import { useEffect, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
@@ -127,11 +127,9 @@ export function CommunityAlbumPage() {
           </PlayGlow>
         )}
         {album.tracks.length > 0 && (
-          <button className="btn" onClick={() => addToQueue(album.tracks)}>
-            Add all to queue
-          </button>
+          <button className="btn" onClick={() => addToQueue(album.tracks)} aria-label="Add all to queue" title="Add all to queue">+</button>
         )}
-        <button className="btn" onClick={() => setShareOpen(true)} data-testid="share-open-btn" title="Share a link to this album, or to a song in it and a moment of that song">Share</button>
+        <button className="btn" onClick={() => setShareOpen(true)} data-testid="share-open-btn" aria-label="Share this album" title="Share a link to this album, or to a song in it and a moment of that song"><ShareIcon size={16} /></button>
       </div>
       <ShareAutoplay
         ready

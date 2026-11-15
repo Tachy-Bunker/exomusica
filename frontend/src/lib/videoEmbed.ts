@@ -46,33 +46,55 @@ export function grantYouTubeConsent(): void {
   }
 }
 
-// Expanded videos, newest last. Two at most: opening a third drops the oldest, and closing the top one
-// reveals the one beneath it with its playback position intact.
-let expanded: number[] = [];
+// Players that are running (expand-mode embeds). Two at most, oldest first: a video that is started while two are
+// running takes the oldest one's place, and that one goes back to its still (its factory state). Closing the full
+// screen view does not stop a player: it keeps playing where it sits, so the embed still works behind a newer one.
+// One embed at a time can fill the screen.
+export interface VideoState { live: number[]; full: number | null }
+let state: VideoState = { live: [], full: null };
 let seq = 0;
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((f) => f());
+const set = (next: VideoState) => {
+  state = next;
+  listeners.forEach((f) => f());
+};
 const subscribe = (f: () => void) => {
   listeners.add(f);
   return () => {
     listeners.delete(f);
   };
 };
-const getExpanded = () => expanded;
+const getState = () => state;
 
-export function openVideoStack(): number {
-  const id = ++seq;
-  expanded = [...expanded, id].slice(-2);
-  emit();
-  return id;
+const MAX_LIVE = 2;
+
+function startedIn(s: VideoState, id: number): VideoState {
+  if (s.live.includes(id)) return s;
+  const live = [...s.live, id];
+  const dropped = live.length > MAX_LIVE ? live[0] : null;
+  const kept = live.slice(-MAX_LIVE);
+  return { live: kept, full: s.full === dropped ? null : s.full };
 }
 
-export function closeVideoStack(id: number): void {
-  if (!expanded.includes(id)) return;
-  expanded = expanded.filter((x) => x !== id);
-  emit();
+/** A new id for an embed (one per embed on the page). */
+export const newVideoId = (): number => ++seq;
+
+/** The embed starts playing. */
+export function startVideo(id: number): void {
+  const next = startedIn(state, id);
+  if (next !== state) set(next);
 }
 
-export function useVideoStack(): number[] {
-  return useSyncExternalStore(subscribe, getExpanded, getExpanded);
+/** The embed starts playing and fills the screen (any other full-screen view goes back to its place). */
+export function showFullScreen(id: number): void {
+  set({ ...startedIn(state, id), full: id });
+}
+
+/** Leaves the full-screen view. The player stays where it is. */
+export function leaveFullScreen(): void {
+  if (state.full !== null) set({ ...state, full: null });
+}
+
+export function useVideoStack(): VideoState {
+  return useSyncExternalStore(subscribe, getState, getState);
 }

@@ -16,8 +16,9 @@ import { buildGlossary, useGlossaryData } from "../lib/glossary";
 import { useTrailStore } from "../lib/trailStore";
 import { hrefOf } from "../lib/atlas";
 import { ArticleCredits, type CreditEntry } from "../components/ArticleCredits";
+import { AlbumReleaseCard } from "../components/AlbumReleaseCard";
 
-interface WikiFull { id: number; slug: string; title: string; contentMarkdown: string; font: FontInfo | null; credits?: CreditEntry[] }
+interface WikiFull { id: number; slug: string; title: string; contentMarkdown: string; font: FontInfo | null; credits?: CreditEntry[]; albumRelease?: { id: number; slug: string; title: string; coverArtUrl: string | null } | null }
 interface PostFull { id: number; slug: string; title: string; publishedAt: string; contentMarkdown: string; font: FontInfo | null; credits?: CreditEntry[] }
 
 function NewsletterForm() {
@@ -142,7 +143,12 @@ export function LogPage() {
         !page ? <p>Loading…</p>
         : page.contentMarkdown.trim() === "@branch-index" ? <BranchIndexList />
         : page.contentMarkdown.trim() === "@collaborator-index" ? <CollaboratorIndexList />
-        : <>{user?.isAdmin && <p><Link className="home-dim" to={`/admin/wiki?edit=${page.slug}`} data-testid="log-edit">Edit this page</Link></p>}{renderArticle(page.contentMarkdown, navigate, glossary)}<ArticleCredits credits={page.credits} /></>
+        : <>
+            {/* An Album Release shows its album (the album carries its own title); any other page starts with its title. */}
+            {page.albumRelease ? <AlbumReleaseCard slug={page.albumRelease.slug} /> : <h1>{page.title}</h1>}
+            {user?.isAdmin && <p><Link className="home-dim" to={`/admin/wiki?edit=${page.slug}`} data-testid="log-edit">Edit this page</Link></p>}
+            {renderArticle(page.contentMarkdown, navigate, glossary)}<ArticleCredits credits={page.credits} />
+          </>
       )}
     </div>
   );
@@ -151,7 +157,7 @@ export function LogPage() {
     return (
       <div data-testid="log-page">
         <details className="log-browse" open={!slug}>
-          <summary>Browse the Log <span className="home-dim">({total} pages and posts)</span></summary>
+          <summary>Browse the Log <span className="home-dim">({total} articles)</span></summary>
           <LogTree current={logCurrent} />
         </details>
         {content}

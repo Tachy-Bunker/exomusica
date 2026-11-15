@@ -42,6 +42,8 @@ export function AdminLayout() {
         <AdminNavLink to="artifacts" label="Artifacts" att={att} />
         <AdminNavLink to="monthly" label="Monthly" att={att} />
         <AdminNavLink to="featured" label="Featured" att={att} />
+        <AdminNavLink to="homepage" label="Homepage" att={att} />
+        <AdminNavLink to="merch" label="Merch" att={att} />
         <AdminNavLink to="rewards" label="Rewards" att={att} />
         <AdminNavLink to="signal" label="Signal" att={att} />
         <AdminNavLink to="submissions" label="Submissions" att={att} />

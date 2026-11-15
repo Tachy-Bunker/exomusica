@@ -29,7 +29,12 @@ export async function wikiRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { slug: string } }>("/api/wiki/:slug", async (req, reply) => {
     const page = await prisma.wikiPage.findUnique({
       where: { slug: req.params.slug },
-      include: { font: true, credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } } },
+      include: {
+        font: true,
+        credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } },
+        // the album this page is the Album Release of (if any): readers see the album, not a second title
+        albumRelease: { select: { id: true, slug: true, title: true, coverArtUrl: true } },
+      },
     });
     if (!page) return reply.code(404).send({ error: "no such page" });
     return page;

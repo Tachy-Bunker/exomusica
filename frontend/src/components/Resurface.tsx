@@ -5,23 +5,45 @@ import { loadMilestones } from "../lib/milestones";
 import { left, stormWorthAsking, type StormNow } from "../lib/storm";
 
 interface Echo { text: string; by: string; channelName: string; at: number; href: string }
-let echoOnce: Promise<Echo | null> | null = null;
+interface EchoResponse { locked: boolean; echo: Echo | null; pool: Echo[] }
+let echoOnce: Promise<EchoResponse | null> | null = null;
+const ECHO_TURN_MS = 15_000;
 
-/** Echo (a community milestone): one old message from a public chat, the same for everyone all day. Renders nothing until the milestone is reached. */
+/** Echo (a community milestone): the messages the admin chose, one at a time, turning every 15 seconds and held while the pointer or focus is on it. With none chosen, one old message from a public chat, the same for everyone all day. Renders nothing until the milestone is reached. */
 export function EchoCard() {
-  const [echo, setEcho] = useState<Echo | null>(null);
+  const [data, setData] = useState<EchoResponse | null>(null);
+  const [turn, setTurn] = useState(0);
+  const [held, setHeld] = useState(false);
   useEffect(() => {
     let on = true;
-    echoOnce ??= api<{ echo: Echo | null }>("/api/echo").then((r) => r?.echo ?? null).catch(() => { echoOnce = null; return null; });
-    void echoOnce.then((e) => on && setEcho(e));
+    echoOnce ??= api<EchoResponse>("/api/echo").catch(() => { echoOnce = null; return null; });
+    void echoOnce.then((r) => on && setData(r));
     return () => { on = false; };
   }, []);
-  if (!echo) return null;
+  const pool = data?.pool?.length ? data.pool : data?.echo ? [data.echo] : [];
+  const n = pool.length;
+  useEffect(() => {
+    if (n < 2 || held) return;
+    const t = window.setInterval(() => { if (!document.hidden) setTurn((k) => (k + 1) % n); }, ECHO_TURN_MS);
+    return () => window.clearInterval(t);
+  }, [n, held]);
+  if (n === 0) return null;
+  const i = turn % n;
+  const cur = pool[i];
   return (
-    <section className="home-section echo-card" aria-labelledby="echo-h" data-testid="echo">
+    <section className="home-section echo-card" aria-labelledby="echo-h" data-testid="echo"
+      onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <h2 id="echo-h" className="home-h2">Echo</h2>
-      <blockquote><Link to={echo.href} data-testid="echo-link">{echo.text}</Link></blockquote>
-      <p className="home-dim" style={{ fontSize: "0.85rem" }}>{echo.by} in {echo.channelName}, {new Date(echo.at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</p>
+      <blockquote><Link to={cur.href} data-testid="echo-link">{cur.text}</Link></blockquote>
+      <p className="home-dim" style={{ fontSize: "0.85rem" }}>{cur.by} in {cur.channelName}, {new Date(cur.at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</p>
+      {n > 1 && (
+        <div className="echo-dots" role="group" aria-label="Choose an echo">
+          {pool.map((_, k) => (
+            <button key={k} type="button" className="echo-dot" aria-label={`Echo ${k + 1} of ${n}`} aria-pressed={k === i} onClick={() => setTurn(k)} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

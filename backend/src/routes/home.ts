@@ -8,8 +8,25 @@ import { mergeActivity, onePerChannel, studyLabel, lastActiveAt, releaseFormat, 
 const CACHE_MS = 30_000;
 const NOT_HIDDEN = { visibility: { not: "HIDDEN" as const } };
 
+/** The Releases the admin picked for the homepage (HomeRelease rows), in their order. Albums are branch albums, member releases and community playlists. */
+async function pinnedReleases(): Promise<ActivityItem[]> {
+  const rows = await prisma.homeRelease.findMany({ orderBy: { position: "asc" }, take: 24 });
+  if (rows.length === 0) return [];
+  const ids = (kind: string) => rows.filter((r) => r.kind === kind).map((r) => r.refId);
+  const [albumRows, memberRows, playlistRows] = await Promise.all([
+    prisma.album.findMany({ where: { id: { in: ids("album") } }, select: { id: true, slug: true, title: true, coverArtUrl: true, branch: { select: { name: true } }, _count: { select: { tracks: true } } } }),
+    prisma.communityAlbum.findMany({ where: { id: { in: ids("member") } }, select: { id: true, slug: true, title: true, coverArtUrl: true, owner: { select: { username: true } }, _count: { select: { tracks: true } } } }),
+    prisma.playlist.findMany({ where: { id: { in: ids("playlist") } }, select: { id: true, slug: true, title: true, previewImageUrl: true, owner: { select: { username: true } } } }),
+  ]);
+  const byKey = new Map<string, ActivityItem>();
+  for (const a of albumRows) byKey.set(`album:${a.id}`, { kind: "album", label: "Album", title: a.title, by: null, text: "", detail: a.branch.name, href: `/album/${a.slug}`, at: 0, image: a.coverArtUrl, format: releaseFormat(a._count.tracks) });
+  for (const a of memberRows) byKey.set(`member:${a.id}`, { kind: "album", label: "Member release", title: a.title, by: a.owner.username, text: "", detail: "", href: `/community-album/${a.slug}`, at: 0, image: a.coverArtUrl, format: releaseFormat(a._count.tracks) });
+  for (const p of playlistRows) byKey.set(`playlist:${p.id}`, { kind: "mix", label: "Community playlist", title: p.title, by: p.owner.username, text: "", detail: "", href: `/playlist/${p.slug}`, at: 0, image: p.previewImageUrl, format: "Mix" });
+  return rows.map((r) => byKey.get(`${r.kind}:${r.refId}`)).filter((x): x is ActivityItem => !!x);
+}
+
 async function buildHome() {
-  const [branchRows, recentMessages, albums, studies, post, challenge, newMembers, members, tracks, studyCount, albumTracks, memberReleases, playlists, eventRows, crewRows] = await Promise.all([
+  const [branchRows, recentMessages, albums, studies, post, openCalls, newMembers, members, tracks, studyCount, albumTracks, memberReleases, playlists, eventRows, crewRows] = await Promise.all([
     prisma.branch.findMany({
       where: NOT_HIDDEN,
       select: {
@@ -41,7 +58,8 @@ async function buildHome() {
     }),
     prisma.study.findMany({ orderBy: { updatedAt: "desc" }, take: 3, select: { slug: true, title: true, createdAt: true, updatedAt: true, owner: { select: { username: true } } } }),
     prisma.blogPost.findFirst({ where: { publishedAt: { not: null } }, orderBy: { publishedAt: "desc" }, select: { slug: true, title: true, publishedAt: true } }),
-    prisma.challenge.findFirst({ where: { active: true }, orderBy: { createdAt: "desc" }, select: { title: true, createdAt: true, _count: { select: { submissions: true } } } }),
+    // Open calls (the active challenges) are Exo-Events, so the homepage lists them with the events
+    prisma.challenge.findMany({ where: { active: true }, orderBy: { createdAt: "desc" }, take: 4, select: { id: true, title: true, createdAt: true } }),
     prisma.user.findMany({ where: { isGhost: false, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { username: true, bio: true, createdAt: true } }),
     prisma.user.count({ where: { isGhost: false, deletedAt: null } }),
     prisma.track.count({ where: { album: { branch: NOT_HIDDEN } } }),
@@ -72,6 +90,8 @@ async function buildHome() {
       select: { username: true, avatarUrl: true, isAdmin: true, collaboratorProfile: { select: { id: true } } },
     }),
   ]);
+
+  const pinned = await pinnedReleases();
 
   // When each branch's chat last had a message (one query for all of them).
   const chatIds = branchRows.map((b) => b.channel?.id).filter((id): id is number => typeof id === "number");
@@ -136,7 +156,6 @@ async function buildHome() {
     ...playlists.map<ActivityItem>((p) => ({ ...none, kind: "mix", label: "Community playlist", title: p.title, by: p.owner.username, detail: "", href: `/playlist/${p.slug}`, at: p.createdAt.getTime(), image: p.previewImageUrl, format: "Mix" })),
     ...studies.map<ActivityItem>((s) => ({ kind: "study", label: studyLabel(s.createdAt.getTime(), s.updatedAt.getTime()), title: s.title, by: s.owner.username, text: "", detail: "", href: `/study/${s.slug}`, at: s.updatedAt.getTime() })),
     ...(post?.publishedAt ? [{ ...none, kind: "update" as const, label: "Update", title: hasTokens(post.title) ? fillTokens(post.title, await getTokenStats()) : post.title, detail: "", href: `/news/${post.slug}`, at: post.publishedAt.getTime() }] : []),
-    ...(challenge ? [{ ...none, kind: "challenge" as const, label: "Challenge", title: challenge.title, detail: `${challenge._count.submissions} ${challenge._count.submissions === 1 ? "entry" : "entries"}`, href: "/challenges", at: challenge.createdAt.getTime() }] : []),
     ...newMembers.map<ActivityItem>((u) => ({ kind: "member", label: "New member", title: u.username, by: u.username, text: "", detail: plainExcerpt(u.bio ?? "", 60), href: `/u/${encodeURIComponent(u.username)}`, at: u.createdAt.getTime() })),
   ];
 
@@ -144,7 +163,13 @@ async function buildHome() {
     stats: { members, tracks, studies: studyCount, branches: branches.length },
     branches,
     activity: mergeActivity(items),
-    events: eventRows.map((e) => ({ title: e.title, at: e.startsAt.getTime(), endAt: e.endsAt?.getTime() ?? null, allDay: e.allDay, place: e.location, calendar: e.calendar.name, href: `/calendar/${e.calendar.slug}` })),
+    // The Releases block: the ones the admin picked, in their order; until any are picked, the newest albums and playlists
+    releases: pinned.length ? pinned : items.filter((i) => i.kind === "album" || i.kind === "mix").sort((a, b) => b.at - a.at).slice(0, 9),
+    events: [
+      // Calendar events first (8 at most), then up to 4 open calls and challenges, so neither crowds the other out of the row.
+      ...eventRows.slice(0, 8).map((e) => ({ title: e.title, at: e.startsAt.getTime(), endAt: e.endsAt?.getTime() ?? null, allDay: e.allDay, place: e.location, calendar: e.calendar.name, href: `/calendar/${e.calendar.slug}`, open: false })),
+      ...openCalls.slice(0, 4).map((c) => ({ title: c.title, at: c.createdAt.getTime(), endAt: null, allDay: true, place: null, calendar: "Open call", href: `/open-call/${c.id}`, open: true })),
+    ],
     crew: crewRows.map((u) => ({ username: u.username, avatarUrl: u.avatarUrl, organiser: u.isAdmin, performer: !!u.collaboratorProfile })),
     generatedAt: Date.now(),
   };

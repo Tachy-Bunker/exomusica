@@ -68,7 +68,7 @@ export function Faceplate({ focus, section, around, onAround, aroundCount, cente
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg>
         <span className="fp-btn-label">Around</span>{aroundCount > 0 && <em>{aroundCount}</em>}
       </button>
-      {!lens.allowed && <ZoomMenu />}
+      <ZoomMenu />
       {lens.allowed && !classicMode && <span className="fp-tipwrap">
         <button type="button" className={`fp-btn${lens.on ? " fp-on" : ""}`} onClick={lens.toggle} aria-pressed={lens.on} aria-label="Probe mode: examine things and see what travellers left here" aria-describedby="fp-lens-tip" data-testid="fp-lens">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" opacity=".6" /><g className={lens.on ? "lens-pulse" : undefined}><path d="M12 12L12 3" /></g><circle cx="16.5" cy="8" r="1.1" fill="currentColor" stroke="none" /></svg>
@@ -81,7 +81,7 @@ export function Faceplate({ focus, section, around, onAround, aroundCount, cente
         <span className="fp-btn-label">Post</span>{unread + unreadPms > 0 && <em>{unread + unreadPms}</em>}
       </Link>}
       <button type="button" className={`fp-btn${dragging ? " fp-drop-hot" : ""}`} onDragOver={allowDrop} onDrop={dropToPocket} onClick={() => togglePocket(!pocketOpen)} aria-expanded={pocketOpen} aria-label={`Pocket (${pocketCount})`} data-testid="fp-pocket">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h14v9a7 7 0 0 1-14 0z M5 9h14" /></svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M3 9.5h18" /><path d="M5.2 9.5l1.7 9.6a1 1 0 0 0 1 .9h8.2a1 1 0 0 0 1-.9l1.7-9.6" /><path d="M8.2 9.5L12 4l3.8 5.5" /><path d="M9.6 13v3.8M12 13v3.8M14.4 13v3.8" /></svg>
         <span className="fp-btn-label">Pocket</span>{pocketCount > 0 && <em>{pocketCount}</em>}
       </button>
       <button type="button" className="fp-btn" onClick={() => showTerminal()} aria-label="Open the Master Terminal (Ctrl+K)" title="Master Terminal · Ctrl+K" data-testid="fp-terminal">

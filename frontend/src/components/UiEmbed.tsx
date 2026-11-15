@@ -16,7 +16,7 @@ export function UiEmbed({ name }: { name: string }) {
   switch (name) {
     case "donate":
       return (
-        <button type="button" className="btn" onClick={openDonate}>
+        <button type="button" className="btn" onClick={() => openDonate()}>
           Donate
         </button>
       );

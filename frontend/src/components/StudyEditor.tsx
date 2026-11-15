@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { renderInlineMarkdown, renderMarkdown } from "../lib/markdown";
+import { EmbedGuide } from "./EmbedGuide";
 import { insertFigureBlock, insertMarker, snapDroppedBlock, snapDroppedMarker, sourceOffsetForPreviewWord, wordAtPoint } from "../lib/footnotes";
 import { useFigures, type FigureChart } from "./StudyFigure";
 import { extractHeadings, figureBlockOffsets, type Heading } from "../lib/outline";
@@ -740,6 +741,7 @@ export function StudyEditor({ body, onBodyChange, notes, charts, renderAudio, up
         </details>
       )}
 
+      <EmbedGuide />
       <details className="study-md-help">
         <summary>Markdown help</summary>
         <div>

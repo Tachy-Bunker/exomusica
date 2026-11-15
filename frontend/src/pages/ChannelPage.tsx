@@ -38,6 +38,7 @@ import { useMentionResolutionStore } from "../lib/mentionResolutionStore";
 import { EmojiPicker } from "../components/EmojiPicker";
 import { useReactionPalette } from "../lib/reactionPalette";
 import { DmButton } from "../components/DmButton";
+import { EchoToggle } from "../components/EchoToggle";
 import { QuoteToStudy } from "../components/QuoteToStudy";
 import { QuickRadial } from "../components/QuickRadial";
 import { useRoomName } from "../lib/roomContext";
@@ -192,6 +193,9 @@ function MessageMenu({
             Copy link
           </button>
           {user && <small style={{ display: "block", padding: "0.2rem 0.4rem", color: "var(--text-dim)" }}>Tip: rest on a message and press A for quick actions</small>}
+          {user?.isAdmin && !message.isDeleted && (!message.kind || message.kind === "text") && (
+            <EchoToggle messageId={message.id} onDone={() => setOpen(false)} />
+          )}
           {canModerate && (
             <button
               className="btn btn-danger"

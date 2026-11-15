@@ -11,7 +11,7 @@ type Kind = "study" | "news" | "wiki";
 const KINDS: Kind[] = ["study", "news", "wiki"];
 const isKind = (k: unknown): k is Kind => typeof k === "string" && (KINDS as string[]).includes(k);
 
-interface Resolved { title: string; href: string; by: string | null; body: string; images: string[]; cover: string | null; updatedAt: Date | null }
+interface Resolved { title: string; href: string; by: string | null; body: string; images: string[]; cover: string | null; updatedAt: Date | null; album?: boolean }
 
 /** The article a featured entry points at, or null when it is gone (or, for news, no longer published). */
 async function resolve(kind: Kind, slug: string): Promise<Resolved | null> {
@@ -24,7 +24,12 @@ async function resolve(kind: Kind, slug: string): Promise<Resolved | null> {
     if (p) { const stats = await getTokenStats(); p.title = fillTokens(p.title, stats); p.contentMarkdown = fillTokens(p.contentMarkdown, stats); }
     return p && p.publishedAt ? { title: p.title, href: `/news/${p.slug}`, by: null, body: p.contentMarkdown, images: imagesInMarkdown(p.contentMarkdown), cover: p.coverImageUrl, updatedAt: p.publishedAt } : null;
   }
-  const w = await prisma.wikiPage.findUnique({ where: { slug }, select: { slug: true, title: true, contentMarkdown: true, updatedAt: true } });
+  const w = await prisma.wikiPage.findUnique({ where: { slug }, select: { slug: true, title: true, contentMarkdown: true, updatedAt: true, albumRelease: { select: { slug: true, title: true, coverArtUrl: true } } } });
+  if (w?.albumRelease) {
+    // An Album Release: featured as the album (its title, its cover), linking to the album page
+    const a = w.albumRelease;
+    return { title: a.title, href: `/album/${a.slug}`, by: null, body: w.contentMarkdown, images: imagesInMarkdown(w.contentMarkdown), cover: a.coverArtUrl, updatedAt: w.updatedAt, album: true };
+  }
   return w && { title: w.title, href: `/wiki/${w.slug}`, by: null, body: w.contentMarkdown, images: imagesInMarkdown(w.contentMarkdown), cover: null, updatedAt: w.updatedAt };
 }
 
@@ -52,6 +57,7 @@ const publicList = ttlCache(30_000, async () => {
       imageUrl: r.imageUrl ?? a.cover ?? a.images[0] ?? null,
       imageOpacity: r.imageOpacity,
       updatedAt: a.updatedAt,
+      album: a.album === true,
     });
   }
   return out;

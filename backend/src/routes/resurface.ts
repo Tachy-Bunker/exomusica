@@ -29,10 +29,12 @@ export async function resurfaceRoutes(app: FastifyInstance): Promise<void> {
 
   // Echo (milestone m-echo): one old public message, the same for everybody all UTC day, so it is computed once a day.
   app.get("/api/echo", async (_req, reply) => {
-    reply.header("Cache-Control", "public, max-age=600");
-    if (!(await reached("m-echo"))) return { locked: true, echo: null };
+    reply.header("Cache-Control", "public, max-age=60");
+    if (!(await reached("m-echo"))) return { locked: true, echo: null, pool: [] };
+    // The pool the admin chose (the homepage cycles through it). It is small, so it is read on each request.
+    const pool = (await prisma.echoEntry.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], take: 50 })).map((e) => ({ text: e.text, by: e.author, channelName: e.channelName, href: e.href, at: (e.messageAt ?? e.createdAt).getTime() }));
     const day = dayKey(new Date());
-    if (echoCache?.day === day) return { locked: false, echo: echoCache.echo };
+    if (echoCache?.day === day) return { locked: false, echo: echoCache.echo, pool };
     const where = { isDeleted: false, kind: "text", createdAt: { lt: new Date(Date.now() - OLD_DAYS * 86_400_000) }, channel: PUBLIC_CHANNEL_FILTER };
     const n = await prisma.message.count({ where });
     let echo: Echo | null = null;
@@ -45,6 +47,6 @@ export async function resurfaceRoutes(app: FastifyInstance): Promise<void> {
       }
     }
     echoCache = { day, echo };
-    return { locked: false, echo };
+    return { locked: false, echo, pool };
   });
 }

@@ -2096,3 +2096,138 @@ model MonthlyContribution {
   @@index([month])
   @@map("monthly_contributions")
 }
+
+// Echo on the homepage cycles through these. Added from a chat by an admin, or written by hand. The text, author and place are
+// kept as they were when added, so an entry still reads after its message is deleted.
+model EchoEntry {
+  id          Int       @id @default(autoincrement())
+  messageId   Int?      @unique // the chat message it was taken from (null when written by hand)
+  text        String    @db.Text
+  author      String
+  channelName String
+  href        String
+  messageAt   DateTime?
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([position])
+}
+
+// The releases the homepage shows, in the order the admin set them. None set: the newest albums and playlists are shown.
+model HomeRelease {
+  id        Int      @id @default(autoincrement())
+  kind      String   // "album" (a branch album), "member" (a member's release) or "playlist" (a community playlist)
+  refId     Int
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([kind, refId])
+  @@index([position])
+}
+
+// ---- Exomusica merch: categories, products (the "articles" of a category), prices in several currencies, shipping, discounts, gift cards, orders.
+// Money is stored in USD cents (the base). A currency's rate says how many of its units one USD buys; orders keep the rate they were placed at.
+
+model MerchCategory {
+  id        Int           @id @default(autoincrement())
+  slug      String        @unique
+  name      String
+  intro     String        @default("") @db.Text // the category page's designed top section (markdown)
+  position  Int           @default(0)
+  active    Boolean       @default(true)
+  products  MerchProduct[]
+  createdAt DateTime      @default(now())
+
+  @@index([position])
+}
+
+model MerchProduct {
+  id         Int          @id @default(autoincrement())
+  slug       String       @unique
+  name       String
+  categoryId Int
+  category   MerchCategory @relation(fields: [categoryId], references: [id])
+  summary    String       @default("")
+  body       String       @default("") @db.Text // the product's designed page (markdown)
+  priceCents Int          // USD cents
+  images     String[]     @default([])
+  stock      Int?         // null = not tracked
+  featured   Boolean      @default(false) // featured products are shown first in their category
+  active     Boolean      @default(true)
+  position   Int          @default(0)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([categoryId, position])
+}
+
+model MerchCurrency {
+  code     String  @id // ISO code, e.g. EUR
+  symbol   String  @default("")
+  rate     Float   // units of this currency per 1 USD
+  position Int     @default(0)
+  active   Boolean @default(true)
+}
+
+model MerchShippingZone {
+  id            Int     @id @default(autoincrement())
+  name          String
+  countries     String  @default("") @db.Text // comma-separated ISO codes; "*" is everywhere not listed in another zone
+  baseCents     Int     @default(0)
+  perItemCents  Int     @default(0)
+  freeOverCents Int?    // subtotal from which shipping is free
+  position      Int     @default(0)
+}
+
+model MerchDiscount {
+  id               Int       @id @default(autoincrement())
+  code             String    @unique
+  kind             String    // "percent" or "fixed"
+  value            Int       // percent (1-100), or USD cents for fixed
+  minSubtotalCents Int       @default(0)
+  maxUses          Int?
+  uses             Int       @default(0)
+  expiresAt        DateTime?
+  active           Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+}
+
+model MerchGiftCard {
+  id           Int      @id @default(autoincrement())
+  code         String   @unique
+  initialCents Int
+  balanceCents Int
+  note         String   @default("")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+}
+
+model MerchFaq {
+  id       Int    @id @default(autoincrement())
+  question String
+  answer   String @db.Text
+  position Int    @default(0)
+}
+
+model MerchOrder {
+  id            Int      @id @default(autoincrement())
+  number        String   @unique
+  email         String
+  name          String
+  country       String
+  address       String   @db.Text
+  currency      String
+  rate          Float
+  items         Json
+  subtotalCents Int
+  shippingCents Int
+  discountCents Int
+  giftCents     Int
+  totalCents    Int      // USD cents
+  discountCode  String?
+  giftCode      String?
+  status        String   @default("awaiting-payment") // awaiting-payment | paid | shipped | cancelled
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}

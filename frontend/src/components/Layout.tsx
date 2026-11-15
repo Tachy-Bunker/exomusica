@@ -1,6 +1,6 @@
 import { branchHref } from "../lib/branchLinks";
 import { useClassicMode } from "../lib/classicMode";
-import { useProbeStore } from "../lib/probeStore";
+import { PROBE_VISIBLE, useProbeStore } from "../lib/probeStore";
 import { DEFAULT_COLORS, type ProbeColors } from "../lib/probeCore";
 import { setSiteColors } from "../lib/siteColors";
 import { writeLastPlay } from "../lib/visits";
@@ -83,7 +83,7 @@ const NAV_SECTIONS: { section: Section; label: string; to: string; letter: strin
 
 export function Layout() {
   const { user } = useAuth();
-  useEffect(() => { useProbeStore.getState().setAllowed(!!user?.isAdmin); }, [user?.isAdmin]);
+  useEffect(() => { useProbeStore.getState().setAllowed(PROBE_VISIBLE && !!user?.isAdmin); }, [user?.isAdmin]);
   useEffect(() => { if (user) void loadChoice(); else applyTint(null); }, [user?.id]);
   useEffect(() => { if (user) void syncJingles(); }, [user?.id]); // each pickup jingle plays once per account, on any device
   const pathname = useLocation().pathname;
@@ -432,7 +432,7 @@ export function Layout() {
                   <Link to="/account" title={user.username}>
                     <Avatar url={avatarUrl} />
                   </Link>
-                  <button className="btn nav-donate" onClick={openDonate} title="Donate">
+                  <button className="btn nav-donate" onClick={() => openDonate("Header")} title="Donate">
                     💛<span className="nav-donate-label"> Donate</span>
                   </button>
                 </>
@@ -440,7 +440,7 @@ export function Layout() {
                 <>
                   <NotificationWidget inline offsetRight={dockOffset} />
                   <Link to="/login">Log in</Link>
-                  <button className="btn nav-donate" onClick={openDonate} title="Donate">
+                  <button className="btn nav-donate" onClick={() => openDonate("Header")} title="Donate">
                     💛<span className="nav-donate-label"> Donate</span>
                   </button>
                 </>
