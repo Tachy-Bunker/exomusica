@@ -6,6 +6,7 @@ import { Username } from "../components/Username";
 import { SamplePlay } from "../components/SamplePlay";
 import { Link } from "react-router-dom";
 import { Loading } from "../components/Loading";
+import { donateHref } from "../lib/siteActions";
 
 interface SampleItem {
   id: number;
@@ -27,9 +28,6 @@ interface SampleItem {
   gallery?: string[];
   createdAt?: string;
 }
-
-/** Raw material to build with. Lives in XenoLab's Samples tab. Audio plays right on the card and can be sent to the Analyzer. */
-const DEFAULT_DONATE = "https://paypal.me/tachybunker";
 
 /** The unlock box of a paid resource: how to pay, then the code the artist (or the team) hands out. */
 function UnlockBox({ item, balance, signedIn, onUnlocked, onSpent }: { item: SampleItem; balance: number | null; signedIn: boolean; onUnlocked: (fileUrl: string) => void; onSpent: (balance: number) => void }) {
@@ -59,7 +57,7 @@ function UnlockBox({ item, balance, signedIn, onUnlocked, onSpent }: { item: Sam
     <div className="res-unlock" data-testid="res-unlock">
       <p className="home-dim res-pay-note">{item.payNote?.trim() || `This resource is paid${item.price ? ` (${item.price})` : ""}. Support its artist with a PayPal donation, then enter the code you are given.`}</p>
       <div className="xl-form-row">
-        <a className="btn" href={item.paypalUrl || DEFAULT_DONATE} target="_blank" rel="noreferrer" data-testid="res-paypal">Donate with PayPal{item.price ? ` · ${item.price}` : ""}</a>
+        <a className="btn" href={item.paypalUrl || donateHref(`Sample bank: ${item.title}`)} target="_blank" rel="noreferrer" data-testid="res-paypal">Donate with PayPal{item.price ? ` · ${item.price}` : ""}</a>
         <input value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void redeem(); }} placeholder="Have a code?" aria-label={`Code for ${item.title}`} autoComplete="off" spellCheck={false} style={{ flex: "1 1 120px", minWidth: 0 }} data-testid="res-code" />
         <button className="btn btn-primary" disabled={busy || !code.trim()} onClick={() => void redeem()} data-testid="res-redeem">Unlock</button>
       </div>
@@ -115,6 +113,7 @@ function PreviewEditor({ item, onChanged }: { item: SampleItem; onChanged: (prev
   );
 }
 
+/** Raw material to build with. Lives in XenoLab's Samples tab. Audio plays right on the card and can be sent to the Analyzer. */
 export function SamplesPanel({ onAnalyze, focusId = null }: { onAnalyze: () => void; focusId?: number | null }) {
   const { user } = useAuth();
   const [items, setItems] = useState<SampleItem[] | null>(null);
