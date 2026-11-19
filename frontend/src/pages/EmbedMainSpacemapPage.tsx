@@ -47,7 +47,7 @@ export function EmbedMainSpacemapPage() {
   }, [siteFont]);
 
   return (
-    <div style={{ minHeight: "100dvh", fontFamily: "var(--font-body)", color: "var(--text)" }}>
+    <div style={{ minHeight: "calc(100dvh / var(--page-zoom, 1))", fontFamily: "var(--font-body)", color: "var(--text)" }}>
       <HomePage />
     </div>
   );

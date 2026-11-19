@@ -100,7 +100,7 @@ export function BranchPage() {
 
   if (!branch) return <p>Loading…</p>;
 
-  const coverMinWidth = isDesktop ? "160px" : "28vw";
+  const coverMinWidth = isDesktop ? "160px" : "calc(28vw / var(--page-zoom, 1))";
   const coverTextScale = isDesktop ? 1 : 0.6;
   const albumTextScale = isDesktop ? coverTextScale : coverTextScale * 2.2;
 

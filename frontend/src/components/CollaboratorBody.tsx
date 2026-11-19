@@ -89,8 +89,8 @@ export function CollaboratorBody({ collaborator }: { collaborator: CollaboratorD
       <div style={{ display: "flex", gap: "1.2rem", flexWrap: "wrap" }}>
         <div
           style={{
-            width: isDesktop ? 160 : "30vw",
-            height: isDesktop ? 160 : "30vw",
+            width: isDesktop ? 160 : "calc(30vw / var(--page-zoom, 1))",
+            height: isDesktop ? 160 : "calc(30vw / var(--page-zoom, 1))",
             maxWidth: 160,
             maxHeight: 160,
             flexShrink: 0,

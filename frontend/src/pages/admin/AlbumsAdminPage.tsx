@@ -30,6 +30,7 @@ interface AlbumDetail {
   contentMarkdown: string | null;
   transition?: string;
   crossfadeMs?: number;
+  releasedOn?: string | null;
   branch?: { id: number; slug: string; name: string };
   coverArtUrl: string | null;
   ogTitle?: string | null;
@@ -68,7 +69,7 @@ export function AlbumsAdminPage() {
   const [studyChoices, setStudyChoices] = useState<{ slug: string; title: string }[]>([]);
   const [sketchChoices, setSketchChoices] = useState<{ id: number; attachment: { filename: string } }[]>([]);
   const [editingAlbumInfo, setEditingAlbumInfo] = useState(false);
-  const [albumEditForm, setAlbumEditForm] = useState({ title: "", composer: "", description: "", contentMarkdown: "", ogTitle: "", ogDescription: "", ogImageUrl: "", transition: "none", crossfadeSec: 3 });
+  const [albumEditForm, setAlbumEditForm] = useState({ title: "", composer: "", description: "", contentMarkdown: "", ogTitle: "", ogDescription: "", ogImageUrl: "", transition: "none", crossfadeSec: 3, releasedOn: "" });
   const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   async function handleContentMediaUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -152,6 +153,7 @@ export function AlbumsAdminPage() {
       ogImageUrl: detail.ogImageUrl ?? "",
       transition: detail.transition ?? "none",
       crossfadeSec: Math.round((detail.crossfadeMs ?? 3000) / 100) / 10,
+      releasedOn: detail.releasedOn ? detail.releasedOn.slice(0, 10) : "",
     });
     setEditingAlbumInfo(true);
   }
@@ -429,6 +431,14 @@ export function AlbumsAdminPage() {
               </div>
               <div className="field">
                 <input value={albumEditForm.composer} onChange={(e) => setAlbumEditForm((f) => ({ ...f, composer: e.target.value }))} placeholder="composer" />
+              </div>
+              <div className="field" style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }} data-testid="album-release-date">
+                <label>Release date{" "}
+                  <input type="date" value={albumEditForm.releasedOn} onChange={(e) => setAlbumEditForm((f) => ({ ...f, releasedOn: e.target.value }))} />
+                </label>
+                {albumEditForm.releasedOn
+                  ? <button type="button" className="btn" onClick={() => setAlbumEditForm((f) => ({ ...f, releasedOn: "" }))}>Make it WIP</button>
+                  : <span className="home-dim">WIP (no release date yet)</span>}
               </div>
               <div className="field" style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }} data-testid="album-transition">
                 <label>Between tracks{" "}

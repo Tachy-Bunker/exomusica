@@ -333,7 +333,7 @@ function CalendarView() {
           empty={searching ? t("Nothing matches that.") : t("Nothing in this period yet.")} />
         <VenueIndex venues={venues} onPick={(place) => setText(place)} />
         <ChangeTape changes={tape} tz={cal.timezone} />
-        <WhenNear height="min(420px, 60vh)">
+        <WhenNear height="min(420px, calc(60vh / var(--page-zoom, 1)))">
           <Suspense fallback={<p className="cal-dim">{t("Loading…")}</p>}>
             <PlacesSection slug={cal.slug} tz={cal.timezone} events={shown} onOpen={setOpen} />
           </Suspense>

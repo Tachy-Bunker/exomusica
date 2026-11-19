@@ -50,7 +50,7 @@ export function EmbedPlaylistPage() {
   }, [siteFont]);
 
   return (
-    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", fontFamily: "var(--font-body)", color: "var(--text)" }}>
+    <div style={{ minHeight: "calc(100dvh / var(--page-zoom, 1))", display: "flex", flexDirection: "column", fontFamily: "var(--font-body)", color: "var(--text)" }}>
       <div style={{ flex: 1, padding: "0.4rem" }}>
         <PlaylistSpaceMapPage />
       </div>

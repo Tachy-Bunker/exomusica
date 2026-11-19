@@ -6,7 +6,7 @@ import { api } from "../lib/api";
 import { renderMessageContent } from "../lib/formatMessage";
 import { useMentionResolutionStore } from "../lib/mentionResolutionStore";
 import type { MessageDTO } from "../lib/types";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { MessageAttachments } from "./AttachmentPreview";
 
 function upsertMessage(list: MessageDTO[], msg: MessageDTO): MessageDTO[] {
   const idx = list.findIndex((m) => m.id === msg.id);
@@ -121,9 +121,7 @@ export function MiniChat({ slug, channelName }: { slug: string; channelName?: st
               {new Date(m.unixTimestamp * 1000).toLocaleTimeString()}
             </span>
             <div>{m.isDeleted ? <em style={{ color: "var(--text-dim)" }}>message deleted</em> : renderMessageContent(m.contentRaw, navigate, mentionCache)}</div>
-            {m.attachments.map((a) => (
-              <AttachmentPreview key={a.id} attachment={a} />
-            ))}
+            <MessageAttachments attachments={m.attachments} />
           </div>
         ))}
       </div>

@@ -7,10 +7,10 @@ import { countryName, money } from "../../lib/merch";
 // The Exomusica merch editor: categories and their designed pages, the items in them, the store's currencies, shipping, FAQ, codes, gift cards and orders.
 // Prices are typed in dollars here and stored as cents by the server.
 
-interface AdminProduct { id: number; slug: string; name: string; categoryId: number; summary: string; body: string; priceCents: number; images: string[]; stock: number | null; featured: boolean; active: boolean; position: number }
+interface AdminProduct { id: number; slug: string; name: string; categoryId: number; summary: string; body: string; priceCents: number; images: string[]; stock: number | null; weightG: number | null; lengthMm: number | null; widthMm: number | null; heightMm: number | null; featured: boolean; active: boolean; position: number }
 interface AdminCategory { id: number; slug: string; name: string; intro: string; active: boolean; position: number; products: AdminProduct[] }
 interface AdminCurrency { code: string; symbol: string; rate: number; active: boolean }
-interface AdminZone { id: number; name: string; countries: string; baseCents: number; perItemCents: number; freeOverCents: number | null }
+interface AdminZone { id: number; name: string; countries: string; bands: { upToG: number; cents: number }[]; packagingG: number; freeOverCents: number | null }
 interface AdminFaq { id: number; question: string; answer: string }
 interface AdminCatalog { categories: AdminCategory[]; currencies: AdminCurrency[]; zones: AdminZone[]; faq: AdminFaq[] }
 interface AdminDiscount { id: number; code: string; kind: string; value: number; minSubtotalCents: number; maxUses: number | null; uses: number; expiresAt: string | null; active: boolean }
@@ -20,7 +20,7 @@ interface AdminOrder { id: number; number: string; email: string; name: string; 
 const STATUSES = ["awaiting-payment", "paid", "shipped", "cancelled"];
 const usd = (cents: number | null | undefined) => (cents === null || cents === undefined ? "" : (cents / 100).toFixed(2));
 const toCents = (s: string) => { const n = Number(s.trim()); return s.trim() !== "" && Number.isFinite(n) ? Math.round(n * 100) : null; };
-const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong.");
+const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 const moveIn = <T,>(list: T[], i: number, d: -1 | 1): T[] => {
   const j = i + d;
   if (j < 0 || j >= list.length) return list;
@@ -40,10 +40,10 @@ function Preview({ source }: { source: string }) {
 
 // ---- Products and categories
 
-interface PDraft { name: string; slug: string; categoryId: number; summary: string; body: string; priceUsd: string; images: string; stock: string; featured: boolean; active: boolean }
+interface PDraft { name: string; slug: string; categoryId: number; summary: string; body: string; priceUsd: string; images: string; stock: string; weightG: string; lengthMm: string; widthMm: string; heightMm: string; featured: boolean; active: boolean }
 const draftOf = (p: AdminProduct | null, catId: number): PDraft => p
-  ? { name: p.name, slug: p.slug, categoryId: p.categoryId, summary: p.summary, body: p.body, priceUsd: usd(p.priceCents), images: p.images.join("\n"), stock: p.stock === null ? "" : String(p.stock), featured: p.featured, active: p.active }
-  : { name: "", slug: "", categoryId: catId, summary: "", body: "", priceUsd: "", images: "", stock: "", featured: false, active: true };
+  ? { name: p.name, slug: p.slug, categoryId: p.categoryId, summary: p.summary, body: p.body, priceUsd: usd(p.priceCents), images: p.images.join("\n"), stock: p.stock === null ? "" : String(p.stock), weightG: p.weightG === null ? "" : String(p.weightG), lengthMm: p.lengthMm === null ? "" : String(p.lengthMm), widthMm: p.widthMm === null ? "" : String(p.widthMm), heightMm: p.heightMm === null ? "" : String(p.heightMm), featured: p.featured, active: p.active }
+  : { name: "", slug: "", categoryId: catId, summary: "", body: "", priceUsd: "", images: "", stock: "", weightG: "", lengthMm: "", widthMm: "", heightMm: "", featured: false, active: true };
 
 function ProductEditor({ product, categories, defaultCategoryId, reload, onClose }: { product: AdminProduct | null; categories: AdminCategory[]; defaultCategoryId: number; reload: () => Promise<void>; onClose: () => void }) {
   const [d, setD] = useState<PDraft>(() => draftOf(product, defaultCategoryId));
@@ -63,6 +63,10 @@ function ProductEditor({ product, categories, defaultCategoryId, reload, onClose
       priceUsd: d.priceUsd,
       images: d.images.split("\n").map((s) => s.trim()).filter(Boolean),
       stock: d.stock.trim() === "" ? null : d.stock,
+      weightG: d.weightG.trim() === "" ? null : d.weightG,
+      lengthMm: d.lengthMm.trim() === "" ? null : d.lengthMm,
+      widthMm: d.widthMm.trim() === "" ? null : d.widthMm,
+      heightMm: d.heightMm.trim() === "" ? null : d.heightMm,
       featured: d.featured,
       active: d.active,
     };
@@ -96,6 +100,13 @@ function ProductEditor({ product, categories, defaultCategoryId, reload, onClose
         <label className="merch-field"><span>Price (USD)</span><input value={d.priceUsd} onChange={(e) => set("priceUsd", e.target.value)} inputMode="decimal" placeholder="24.00" required /></label>
         <label className="merch-field"><span>Stock</span><input value={d.stock} onChange={(e) => set("stock", e.target.value)} inputMode="numeric" placeholder="blank = not tracked" /></label>
       </div>
+      <div className="hp-row">
+        <label className="merch-field"><span>Weight (g)</span><input value={d.weightG} onChange={(e) => set("weightG", e.target.value)} inputMode="numeric" /></label>
+        <label className="merch-field"><span>Length (mm)</span><input value={d.lengthMm} onChange={(e) => set("lengthMm", e.target.value)} inputMode="numeric" /></label>
+        <label className="merch-field"><span>Width (mm)</span><input value={d.widthMm} onChange={(e) => set("widthMm", e.target.value)} inputMode="numeric" /></label>
+        <label className="merch-field"><span>Height (mm)</span><input value={d.heightMm} onChange={(e) => set("heightMm", e.target.value)} inputMode="numeric" /></label>
+      </div>
+      <p className="home-dim">Packed weight and size. Checkout needs all four, because the postage is worked out from them.</p>
       <label className="merch-field"><span>Short summary (shown on cards)</span><input value={d.summary} onChange={(e) => set("summary", e.target.value)} maxLength={300} /></label>
       <label className="merch-field">
         <span>Pictures, one link per line (starts with / or https://)</span>
@@ -283,21 +294,44 @@ function CurrencyEditor({ initial, reload }: { initial: AdminCurrency[]; reload:
   );
 }
 
-interface ZRow { name: string; countries: string; base: string; perItem: string; freeOver: string }
+/** One band per line: grams, then the price in USD ("1000, 19.39" is up to 1 kg for $19.39). Throws a sentence that names the bad line. */
+function parseBands(text: string): { upToG: number; cents: number }[] {
+  const out: { upToG: number; cents: number }[] = [];
+  text.split("\n").forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    const m = /^(\d+)\s*[,;:=\s]\s*(\d+(?:\.\d{1,2})?)$/.exec(line);
+    if (!m) throw new Error(`Weight band line ${i + 1} should be grams and a price, like 1000, 19.39`);
+    out.push({ upToG: Number(m[1]), cents: Math.round(Number(m[2]) * 100) });
+  });
+  return out;
+}
+
+interface ZRow { name: string; countries: string; bands: string; packaging: string; freeOver: string }
 function ShippingEditor({ initial, reload }: { initial: AdminZone[]; reload: () => Promise<void> }) {
-  const [rows, setRows] = useState<ZRow[]>(() => initial.map((z) => ({ name: z.name, countries: z.countries.split(",").join(", "), base: usd(z.baseCents), perItem: usd(z.perItemCents), freeOver: usd(z.freeOverCents) })));
+  const [rows, setRows] = useState<ZRow[]>(() => initial.map((z) => ({
+    name: z.name,
+    countries: z.countries.split(",").join(", "),
+    bands: z.bands.map((b) => `${b.upToG}, ${usd(b.cents)}`).join("\n"),
+    packaging: String(z.packagingG),
+    freeOver: usd(z.freeOverCents),
+  })));
   const [msg, setMsg] = useState<string | null>(null);
   const patch = (i: number, p: Partial<ZRow>) => setRows(rows.map((x, k) => (k === i ? { ...x, ...p } : x)));
   async function save() {
     setMsg(null);
     try {
-      const items = rows.map((r) => ({
-        name: r.name,
-        countries: r.countries,
-        baseCents: toCents(r.base) ?? 0,
-        perItemCents: toCents(r.perItem) ?? 0,
-        freeOverCents: r.freeOver.trim() === "" ? null : toCents(r.freeOver),
-      }));
+      const items = rows.map((r) => {
+        const packagingG = Number(r.packaging.trim() || 0);
+        if (!Number.isInteger(packagingG) || packagingG < 0) throw new Error(`Zone "${r.name || "without a name"}": the packaging is grams, zero or more.`);
+        return {
+          name: r.name,
+          countries: r.countries,
+          bands: parseBands(r.bands),
+          packagingG,
+          freeOverCents: r.freeOver.trim() === "" ? null : toCents(r.freeOver),
+        };
+      });
       await api("/api/admin/merch/shipping", { method: "PUT", body: JSON.stringify({ items }) });
       setMsg("Saved shipping.");
       await reload();
@@ -306,14 +340,14 @@ function ShippingEditor({ initial, reload }: { initial: AdminZone[]; reload: () 
   return (
     <section className="merch-admin-block" aria-labelledby="ms-h">
       <h2 id="ms-h" className="hp-h3">Shipping zones</h2>
-      <p className="home-dim">Country codes separated by commas (US, CA, GB). <b>*</b> means every country not listed in another zone. The first item costs the base price; each item after it costs the per-item price. Blank free-over means shipping is never free.</p>
+      <p className="home-dim">Country codes separated by commas (US, CA, GB). <b>*</b> means every country not listed in another zone. Postage is by weight: each band line is the heaviest parcel that price covers, lightest first (1000, 19.39 is up to 1 kg for $19.39). The parcel is the items' weights times their quantities, plus the packaging here. It is billed at the larger of that and its volumetric weight (length × width × height ÷ 5000). Blank free-over means shipping is never free.</p>
       {rows.map((r, i) => (
         <div key={i} className="merch-zone">
           <input value={r.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Zone name" aria-label="Zone name" />
           <input value={r.countries} onChange={(e) => patch(i, { countries: e.target.value })} placeholder="US, CA" aria-label="Country codes" />
-          <label className="merch-field"><span>Base (USD)</span><input value={r.base} onChange={(e) => patch(i, { base: e.target.value })} inputMode="decimal" /></label>
-          <label className="merch-field"><span>Each extra item (USD)</span><input value={r.perItem} onChange={(e) => patch(i, { perItem: e.target.value })} inputMode="decimal" /></label>
+          <label className="merch-field"><span>Packaging added (g)</span><input value={r.packaging} onChange={(e) => patch(i, { packaging: e.target.value })} inputMode="numeric" /></label>
           <label className="merch-field"><span>Free over (USD)</span><input value={r.freeOver} onChange={(e) => patch(i, { freeOver: e.target.value })} inputMode="decimal" /></label>
+          <label className="merch-field merch-zone-wide"><span>Weight bands: grams, price (USD), one per line</span><textarea rows={5} value={r.bands} onChange={(e) => patch(i, { bands: e.target.value })} /></label>
           <span className="hp-tools">
             <button type="button" className="btn" onClick={() => setRows(moveIn(rows, i, -1))} disabled={i === 0} aria-label="Move zone up">↑</button>
             <button type="button" className="btn" onClick={() => setRows(moveIn(rows, i, 1))} disabled={i === rows.length - 1} aria-label="Move zone down">↓</button>
@@ -322,7 +356,7 @@ function ShippingEditor({ initial, reload }: { initial: AdminZone[]; reload: () 
         </div>
       ))}
       <div className="hp-row">
-        <button type="button" className="btn" onClick={() => setRows([...rows, { name: "", countries: "", base: "", perItem: "", freeOver: "" }])}>Add zone</button>
+        <button type="button" className="btn" onClick={() => setRows([...rows, { name: "", countries: "", bands: "", packaging: "0", freeOver: "" }])}>Add zone</button>
         <button type="button" className="btn btn-primary" onClick={() => void save()}>Save shipping</button>
       </div>
       {rows.some((r) => r.countries.trim()) && <p className="home-dim">Ships to: {rows.flatMap((r) => r.countries.split(/[\s,]+/)).filter((c) => /^[A-Za-z]{2}$/.test(c)).map((c) => countryName(c.toUpperCase())).join(", ") || "nothing yet"}.</p>}

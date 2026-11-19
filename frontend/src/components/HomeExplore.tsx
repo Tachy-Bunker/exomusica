@@ -264,7 +264,7 @@ export function HomeExplore({ branches, openFull = false, initialSlug = null }: 
         <div className="explore-full" role="dialog" aria-modal="true" aria-label="Branch map" data-testid="explore-full-overlay">
           <button type="button" className="btn explore-full-close" onClick={closeFullScreen} data-testid="explore-full-close">Close map</button>
           {fullBranches ? (
-            <div className="homepage-fill" style={{ height: "100dvh" }}>
+            <div className="homepage-fill" style={{ height: "calc(100dvh / var(--page-zoom, 1))" }}>
               <SpaceMap branches={fullBranches} centerLabel={user ? "Log" : "Join"} centerHref={user ? "/wiki" : "/join"} />
             </div>
           ) : (

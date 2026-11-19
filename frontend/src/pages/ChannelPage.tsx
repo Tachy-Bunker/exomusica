@@ -43,7 +43,7 @@ import { QuoteToStudy } from "../components/QuoteToStudy";
 import { QuickRadial } from "../components/QuickRadial";
 import { useRoomName } from "../lib/roomContext";
 import { MentionPicker } from "../components/MentionPicker";
-import { AttachmentPreview } from "../components/AttachmentPreview";
+import { MessageAttachments } from "../components/AttachmentPreview";
 import { SearchBox } from "../components/SearchBox";
 import { TopicSwitcher } from "../components/TopicSwitcher";
 import { useIsDesktop } from "../lib/useIsDesktop";
@@ -301,9 +301,7 @@ function MessageBody({
           </span>
         </div>
       ))}
-      {message.attachments.map((a) => (
-        <AttachmentPreview key={a.id} attachment={a} messageId={message.id} />
-      ))}
+      <MessageAttachments attachments={message.attachments} messageId={message.id} />
       <ReactionPills message={message} />
     </div>
   );
@@ -1067,7 +1065,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
                   ? { position: "fixed" as const, inset: 0, zIndex: 55, background: "var(--bg)" }
                   : parentControlsHeight
                   ? { height: "100%", background: "var(--bg)" }
-                  : { height: "calc(100dvh - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))", background: "var(--bg)" }
+                  : { height: "calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))", background: "var(--bg)" }
                 : { height: "100%" }),
             }
           : { fontFamily }

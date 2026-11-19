@@ -30,7 +30,7 @@ export async function openPopoutChat(initialSlug?: string | null, initialName?: 
       pip.document.head.appendChild(link);
     });
     pip.document.body.style.margin = "0";
-    pip.document.body.style.height = "100vh";
+    pip.document.body.style.height = "calc(100vh / var(--page-zoom, 1))";
     pip.addEventListener("pagehide", () => useChatPipStore.getState().setPipWindow(null));
     useChatPipStore.getState().setPipWindow(pip);
     return;

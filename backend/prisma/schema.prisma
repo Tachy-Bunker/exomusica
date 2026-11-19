@@ -378,6 +378,7 @@ model Album {
   transition  String   @default("none") // how the album's tracks join in the player: "none" | "gapless" | "crossfade" (set by the album's author)
   crossfadeMs Int      @default(3000)   // overlap for "crossfade"
   createdAt   DateTime @default(now())
+  releasedOn  DateTime? // the release date; null means work in progress (WIP), the default
 
   tracks        Track[]
   collaborators AlbumCollaborator[]
@@ -2150,6 +2151,10 @@ model MerchProduct {
   summary    String       @default("")
   body       String       @default("") @db.Text // the product's designed page (markdown)
   priceCents Int          // USD cents
+  weightG    Int?         // grams, as packed: postage is worked out from it (null until set)
+  lengthMm   Int?         // the packed size, in millimetres
+  widthMm    Int?
+  heightMm   Int?
   images     String[]     @default([])
   stock      Int?         // null = not tracked
   featured   Boolean      @default(false) // featured products are shown first in their category
@@ -2173,9 +2178,11 @@ model MerchShippingZone {
   id            Int     @id @default(autoincrement())
   name          String
   countries     String  @default("") @db.Text // comma-separated ISO codes; "*" is everywhere not listed in another zone
-  baseCents     Int     @default(0)
-  perItemCents  Int     @default(0)
+  baseCents     Int     @default(0)  // legacy flat rate: no longer used for pricing
+  perItemCents  Int     @default(0)  // legacy flat rate: no longer used for pricing
   freeOverCents Int?    // subtotal from which shipping is free
+  bands         Json    @default("[]") // weight bands, lightest first: [{ "upToG": 1000, "cents": 1939 }] (USD cents)
+  packagingG    Int     @default(0)  // grams added to every parcel for its packaging
   position      Int     @default(0)
 }
 

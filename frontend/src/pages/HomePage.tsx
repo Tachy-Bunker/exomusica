@@ -260,7 +260,7 @@ export function HomePage() {
         <header className="home-hero home-hero-guest" data-testid="home-visitor-hero">
           <div className="hero-main" data-tour="hero">
             <h1>Alien sonic worlds</h1>
-            <p className="home-lede">We want to expand the horizons of music. Here you can listen, chat, research with other Exomusical enthusiasts.</p>
+            <p className="home-lede">Expand the horizons of music with us.<br />Chat / Listen / Research / Contribute as an Exomusical community.</p>
           </div>
           <div className="hero-side">
             <Link className="btn btn-primary hero-join" to="/join" data-testid="hero-join">Join</Link>
@@ -288,12 +288,12 @@ export function HomePage() {
 
       </div>
 
-      {home && <FeaturedArticles />}
       <div className="home-support" data-testid="home-support">
-        <button type="button" className="btn nav-donate" onClick={() => openDonate("Homepage")}>💛 Donate</button>
-        <Link className="btn" to="/merch">Merch</Link>
-        <p>Your support would mean the world to us, independent experimentalists!</p>
+        <button type="button" className="btn nav-donate home-support-btn" onClick={() => openDonate("Homepage")}>💛 Donate</button>
+        <Link className="btn home-support-btn" to="/merch">Merch 👚</Link>
       </div>
+
+      {home && <FeaturedArticles />}
 
       <section className="home-section" aria-labelledby="home-now-h" data-tour="now">
         <h2 id="home-now-h" className="sr-only">Happening now</h2>

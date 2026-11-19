@@ -11,10 +11,10 @@ const GAP = 14; // px between items (also in the CSS)
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * Every item of the shop in one row that slides, with the motion of the homepage's Featured articles: a drag or a flick glides it, the
- * arrow keys step it, and when nobody is touching it, it moves on by itself. The chosen item is full size; the rest sink away.
+ * Every item of the shop in one row that slides (a column when `vertical`), with the motion of the homepage's Featured articles: a drag or a
+ * flick glides it, the arrow keys step it, and when nobody is touching it, it moves on by itself. The chosen item is full size; the rest sink away.
  */
-export function MerchStrip({ items, cur }: { items: ShelfItem[]; cur: MerchCurrency }) {
+export function MerchStrip({ items, cur, vertical = false }: { items: ShelfItem[]; cur: MerchCurrency; vertical?: boolean }) {
   const n = items.length;
   const [sel, setSel] = useState(0);
   const [inView, setInView] = useState(true);
@@ -26,8 +26,9 @@ export function MerchStrip({ items, cur }: { items: ShelfItem[]; cur: MerchCurre
   const stripRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLAnchorElement | null)[]>([]);
-  const cam = useRef({ x: 0, target: 0, raf: 0, last: 0, pitch: 200, dragging: false, moved: false, startX: 0, startCam: 0, vel: 0, lastX: 0, lastT: 0 });
+  const cam = useRef({ x: 0, target: 0, raf: 0, last: 0, pitch: 200, size: 200, dragging: false, moved: false, startX: 0, startCam: 0, vel: 0, lastX: 0, lastT: 0 });
   const selRef = useRef(0);
+  const along = (e: { clientX: number; clientY: number }) => (vertical ? e.clientY : e.clientX);
 
   // ---- choosing an item (by hand, by drag, or by the idle timer)
   const choose = useCallback((i: number) => {
@@ -66,14 +67,18 @@ export function MerchStrip({ items, cur }: { items: ShelfItem[]; cur: MerchCurre
   // ---- the row: one camera, moved by exponential approach; each item's size and fade follow its distance from the middle
   const paint = useCallback(() => {
     const c = cam.current;
-    if (trackRef.current) trackRef.current.style.transform = `translate3d(${-c.x}px,0,0)`;
+    if (trackRef.current) {
+      trackRef.current.style.transform = vertical
+        ? `translate3d(0,${((stripRef.current?.clientHeight ?? 0) - c.size) / 2 - c.x}px,0)` // a column: the chosen card sits in the middle
+        : `translate3d(${-c.x}px,0,0)`;
+    }
     cardRefs.current.forEach((el, i) => {
       if (!el) return;
       const look = cardLook((i * c.pitch - c.x) / c.pitch);
       el.style.transform = `scale(${look.scale.toFixed(3)})`;
       el.style.opacity = look.opacity.toFixed(3);
     });
-  }, []);
+  }, [vertical]);
   const run = useCallback(() => {
     const c = cam.current;
     if (c.raf || c.dragging) return;
@@ -90,10 +95,11 @@ export function MerchStrip({ items, cur }: { items: ShelfItem[]; cur: MerchCurre
   const measure = useCallback(() => {
     const first = cardRefs.current[0];
     if (!first) return;
-    cam.current.pitch = first.offsetWidth + GAP;
+    cam.current.size = vertical ? first.offsetHeight : first.offsetWidth;
+    cam.current.pitch = cam.current.size + GAP;
     cam.current.x = cam.current.target = selRef.current * cam.current.pitch; // a new size: jump rather than travel
     paint();
-  }, [paint]);
+  }, [paint, vertical]);
   useLayoutEffect(() => { measure(); }, [n, measure]);
   useEffect(() => {
     const el = stripRef.current;
@@ -113,21 +119,21 @@ export function MerchStrip({ items, cur }: { items: ShelfItem[]; cur: MerchCurre
   function down(e: React.PointerEvent) {
     const c = cam.current;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    c.dragging = false; c.moved = false; c.startX = e.clientX; c.startCam = c.x; c.vel = 0; c.lastX = e.clientX; c.lastT = performance.now();
+    c.dragging = false; c.moved = false; c.startX = along(e); c.startCam = c.x; c.vel = 0; c.lastX = along(e); c.lastT = performance.now();
     (e.currentTarget as HTMLElement).dataset.down = "1";
   }
   function move(e: React.PointerEvent) {
     const el = e.currentTarget as HTMLElement;
     const c = cam.current;
     if (el.dataset.down !== "1") return;
-    const dx = e.clientX - c.startX;
-    if (!c.moved && Math.abs(dx) > 6) { c.moved = true; c.dragging = true; if (c.raf) { cancelAnimationFrame(c.raf); c.raf = 0; } try { el.setPointerCapture(e.pointerId); } catch { /* fine without capture */ } touched(); }
+    const d = along(e) - c.startX;
+    if (!c.moved && Math.abs(d) > 6) { c.moved = true; c.dragging = true; if (c.raf) { cancelAnimationFrame(c.raf); c.raf = 0; } try { el.setPointerCapture(e.pointerId); } catch { /* fine without capture */ } touched(); }
     if (!c.moved) return;
     const t = performance.now();
-    const v = ((c.lastX - e.clientX) / Math.max(1, t - c.lastT)) * 1000; // camera px/s (the camera moves against the pointer)
+    const v = ((c.lastX - along(e)) / Math.max(1, t - c.lastT)) * 1000; // camera px/s (the camera moves against the pointer)
     c.vel = c.vel * 0.6 + v * 0.4;
-    c.lastX = e.clientX; c.lastT = t;
-    c.x = clampCamera(c.startCam - dx, c.pitch, n);
+    c.lastX = along(e); c.lastT = t;
+    c.x = clampCamera(c.startCam - d, c.pitch, n);
     paint();
   }
   function up(e: React.PointerEvent) {
@@ -147,18 +153,19 @@ export function MerchStrip({ items, cur }: { items: ShelfItem[]; cur: MerchCurre
     if (i !== selRef.current) { e.preventDefault(); choose(i); } // the chosen item's link opens it
   }
   function key(e: React.KeyboardEvent) {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
     e.preventDefault();
     touched();
-    const j = stepIndex(selRef.current, n, e.key === "ArrowRight" ? 1 : -1);
+    const j = stepIndex(selRef.current, n, step);
     choose(j);
     cardRefs.current[j]?.focus();
   }
 
   return (
-    <section ref={rootRef} className="merch-shelf" aria-roledescription="carousel" aria-label="All items" onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovering(true); }} onPointerLeave={() => setHovering(false)} onFocus={() => touched()}>
-      <div ref={stripRef} className="merch-strip" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} role="group" aria-label="Drag, flick or use the arrow keys to slide through the items" data-testid="merch-strip">
-        <div ref={trackRef} className="merch-track">
+    <section ref={rootRef} className={`merch-shelf${vertical ? " merch-shelf-v" : ""}`} aria-roledescription="carousel" aria-label="All items" onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovering(true); }} onPointerLeave={() => setHovering(false)} onFocus={() => touched()}>
+      <div ref={stripRef} className={`merch-strip${vertical ? " merch-strip-v" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} role="group" aria-label="Drag, flick or use the arrow keys to slide through the items" data-testid="merch-strip">
+        <div ref={trackRef} className={`merch-track${vertical ? " merch-track-v" : ""}`}>
           {items.map((it, i) => (
             <Link
               key={it.slug}

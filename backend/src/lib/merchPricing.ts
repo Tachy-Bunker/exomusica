@@ -1,23 +1,29 @@
 import type { MerchDiscount, MerchGiftCard, MerchShippingZone } from "@prisma/client";
 
 // The merch arithmetic lives here, on the server only: the browser shows a quote, but the order is priced from these numbers.
-// All money is USD cents. Shipping: a zone's base price, plus its per-item price for every item after the first. Free above a subtotal if the zone says so.
+// All money is USD cents. Shipping is by weight: the parcel is the items' packed weights (times quantity) plus the zone's packaging. It is billed at the
+// larger of that and its volumetric weight (the items' sizes, times quantity). The zone's first weight band that holds the billed weight sets the price.
+// Free above a subtotal if the zone says so.
 
 export const MAX_QTY = 20;
 export const MAX_LINES = 50;
 const ANYWHERE = "*";
+/** Volumetric weight: mm³ ÷ 5000 is grams (the same as cm³ ÷ 5000 is kg). Check this divisor against La Poste's rule before relying on it. */
+export const MM3_PER_VOLUMETRIC_GRAM = 5000;
 
-export interface PriceProduct { slug: string; name: string; priceCents: number; stock: number | null; active: boolean }
+export interface PriceProduct { slug: string; name: string; priceCents: number; stock: number | null; active: boolean; weightG: number | null; lengthMm: number | null; widthMm: number | null; heightMm: number | null }
 export interface PricedLine { slug: string; name: string; qty: number; unitCents: number; lineCents: number }
 export interface Priced {
   lines: PricedLine[];
   itemCount: number;
   subtotalCents: number;
   shippingCents: number;
+  parcelGrams: number; // the weight the postage was worked out from (0 when shipping is free)
   discountCents: number;
   giftCents: number;
   totalCents: number;
 }
+export interface WeightBand { upToG: number; cents: number }
 export class MerchError extends Error {}
 
 export function zoneCodes(z: MerchShippingZone): string[] {
@@ -29,6 +35,20 @@ export function zoneFor(zones: MerchShippingZone[], country: string): MerchShipp
   const c = country.trim().toUpperCase();
   const ordered = [...zones].sort((a, b) => a.position - b.position);
   return ordered.find((z) => zoneCodes(z).includes(c)) ?? ordered.find((z) => zoneCodes(z).includes(ANYWHERE)) ?? null;
+}
+
+/** A zone's weight bands, lightest first. Anything in the stored list that isn't a band is ignored. */
+export function zoneBands(z: MerchShippingZone): WeightBand[] {
+  const raw: unknown = z.bands;
+  if (!Array.isArray(raw)) return [];
+  const whole = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : NaN);
+  return raw
+    .map((b) => {
+      const o = (b ?? {}) as Record<string, unknown>;
+      return { upToG: whole(o.upToG), cents: whole(o.cents) };
+    })
+    .filter((b) => b.upToG > 0 && b.cents >= 0)
+    .sort((a, b) => a.upToG - b.upToG);
 }
 
 export function discountAmount(d: MerchDiscount, subtotalCents: number): number {
@@ -43,6 +63,33 @@ export function discountProblem(d: MerchDiscount, subtotalCents: number, now: nu
   if (d.maxUses !== null && d.uses >= d.maxUses) return "That discount code has been used up.";
   if (subtotalCents < d.minSubtotalCents) return `That code needs at least $${(d.minSubtotalCents / 100).toFixed(2)} in the cart.`;
   return null;
+}
+
+/** The weight a cart is billed at: its packed weight plus the zone's packaging, or its volumetric weight if that is more. Every item needs a weight and a size. */
+export function billableGrams(lines: PricedLine[], products: Map<string, PriceProduct>, zone: MerchShippingZone): { grams: number; billable: number } {
+  let grams = 0;
+  let mm3 = 0;
+  for (const l of lines) {
+    const p = products.get(l.slug);
+    if (!p || p.weightG === null || p.lengthMm === null || p.widthMm === null || p.heightMm === null) {
+      throw new MerchError(`We're still working out the postage for ${l.name}. Try again later, or write to us.`);
+    }
+    grams += p.weightG * l.qty;
+    mm3 += p.lengthMm * p.widthMm * p.heightMm * l.qty;
+  }
+  const packed = grams + zone.packagingG;
+  return { grams: packed, billable: Math.max(packed, Math.ceil(mm3 / MM3_PER_VOLUMETRIC_GRAM)) };
+}
+
+/** What the cart's shipping costs to this zone: free above the zone's threshold, otherwise the first band that holds the billed weight. */
+export function shippingFor(zone: MerchShippingZone, lines: PricedLine[], products: Map<string, PriceProduct>, subtotalCents: number): { cents: number; parcelGrams: number } {
+  if (zone.freeOverCents !== null && subtotalCents >= zone.freeOverCents) return { cents: 0, parcelGrams: 0 };
+  const bands = zoneBands(zone);
+  if (bands.length === 0) throw new MerchError(`We don't have postage for ${zone.name} yet.`);
+  const parcel = billableGrams(lines, products, zone);
+  const band = bands.find((b) => b.upToG >= parcel.billable);
+  if (!band) throw new MerchError(`That order is too heavy or too big for one parcel to ${zone.name}. Write to us and we'll sort it out.`);
+  return { cents: band.cents, parcelGrams: parcel.billable };
 }
 
 /** Prices a cart. Duplicate lines are merged. Throws MerchError with a sentence the customer can read. */
@@ -70,11 +117,9 @@ export function priceCart(
   const itemCount = lines.reduce((n, l) => n + l.qty, 0);
   const subtotalCents = lines.reduce((n, l) => n + l.lineCents, 0);
   if (!zone) throw new MerchError("We don't ship to that country yet.");
-  const shippingCents = zone.freeOverCents !== null && subtotalCents >= zone.freeOverCents
-    ? 0
-    : zone.baseCents + zone.perItemCents * Math.max(0, itemCount - 1);
+  const shipping = shippingFor(zone, lines, products, subtotalCents);
   const discountCents = discount ? discountAmount(discount, subtotalCents) : 0;
-  const beforeGift = subtotalCents - discountCents + shippingCents;
+  const beforeGift = subtotalCents - discountCents + shipping.cents;
   const giftCents = gift && gift.active ? Math.min(gift.balanceCents, beforeGift) : 0;
-  return { lines, itemCount, subtotalCents, shippingCents, discountCents, giftCents, totalCents: beforeGift - giftCents };
+  return { lines, itemCount, subtotalCents, shippingCents: shipping.cents, parcelGrams: shipping.parcelGrams, discountCents, giftCents, totalCents: beforeGift - giftCents };
 }

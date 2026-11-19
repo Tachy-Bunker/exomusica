@@ -8,6 +8,7 @@ const glows = new Set<Glow>();
 let raf = 0;
 let last = 0;
 const SPEED = 0.22; // noise units per second: slow, drifting
+const FLY_OPACITY = 0.45; // the orbs are at most 45% opaque; they still twinkle below that
 const FRAME_MS = 1000 / 30;
 
 /** Where fly #seed is at time t, as fractions of the button's half-size (-1..1 around it) and a brightness 0..1. Pure: tested. */
@@ -30,7 +31,7 @@ function frame(now: number) {
       for (const f of g.flies) {
         const p = flyPosition(f.seed, g.calm ? t * 0.25 : t);
         f.el.style.transform = `translate(${(p.x * r).toFixed(1)}px, ${(p.y * rh).toFixed(1)}px)`;
-        f.el.style.opacity = p.glow.toFixed(2);
+        f.el.style.opacity = (p.glow * FLY_OPACITY).toFixed(2);
       }
     }
   }

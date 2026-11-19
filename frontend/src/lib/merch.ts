@@ -6,7 +6,7 @@ import { api } from "./api";
 // Prices come from the server; the client only converts USD cents into the chosen currency for display.
 
 export interface MerchCurrency { code: string; symbol: string; rate: number }
-export interface MerchZone { name: string; countries: string[]; baseCents: number; perItemCents: number; freeOverCents: number | null }
+export interface MerchZone { name: string; countries: string[]; bands: { upToG: number; cents: number }[]; packagingG: number; freeOverCents: number | null }
 export interface MerchCatalog {
   currencies: MerchCurrency[];
   categories: { slug: string; name: string; intro: string; count: number }[];
@@ -23,6 +23,7 @@ export interface MerchQuote {
   itemCount: number;
   subtotalCents: number;
   shippingCents: number;
+  parcelGrams: number;
   discountCents: number;
   giftCents: number;
   totalCents: number;
@@ -79,6 +80,11 @@ export const useMerchCountry = create<{ code: string; set: (code: string) => voi
   set: (code) => { write(KEY_COUNTRY, code); set({ code }); },
 }));
 
+/** A parcel's weight as the shopper reads it: "850 g", "1.25 kg". */
+export function weightLabel(grams: number): string {
+  return grams >= 1000 ? `${Number((grams / 1000).toFixed(2))} kg` : `${grams} g`;
+}
+
 /** The currency the shopper picked, if the store still sells in it; otherwise USD. */
 export function pickCurrency(catalog: MerchCatalog | null, code: string): MerchCurrency {
   return catalog?.currencies.find((c) => c.code === code) ?? catalog?.currencies[0] ?? USD;
@@ -107,6 +113,26 @@ export function loadCatalog(): Promise<MerchCatalog> {
     catalogOnce = api<MerchCatalog>("/api/merch/catalog").catch((e) => { catalogOnce = null; throw e; });
   }
   return catalogOnce;
+}
+
+let productsOnce: Promise<MerchProductCard[]> | null = null;
+/** Every item in the shop, once per visit: the front's row, an item page's row, and the cart's pictures. */
+export function loadProducts(): Promise<MerchProductCard[]> {
+  if (!productsOnce) {
+    productsOnce = api<{ products: MerchProductCard[] }>("/api/merch/products").then((r) => r.products).catch((e) => { productsOnce = null; throw e; });
+  }
+  return productsOnce;
+}
+
+/** The shop's items, or null while they load (an empty list if they can't be loaded). */
+export function useProducts(): MerchProductCard[] | null {
+  const [items, setItems] = useState<MerchProductCard[] | null>(null);
+  useEffect(() => {
+    let on = true;
+    loadProducts().then((p) => on && setItems(p)).catch(() => on && setItems([]));
+    return () => { on = false; };
+  }, []);
+  return items;
 }
 
 export function useCatalog(): { catalog: MerchCatalog | null; failed: boolean } {

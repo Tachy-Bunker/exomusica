@@ -78,7 +78,7 @@ export function ShareModal({ pathname, embedPath, tracks, genreState, view: init
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: "0.5rem" }} onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} data-testid="share-modal" className="share-modal" onClick={(e) => e.stopPropagation()}
-        style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "1rem", maxWidth: 560, width: "100%", maxHeight: "92dvh", overflowY: "auto" }}>
+        style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "1rem", maxWidth: 560, width: "100%", maxHeight: "calc(92dvh / var(--page-zoom, 1))", overflowY: "auto" }}>
         <h3 style={{ marginTop: 0 }}>{title}</h3>
 
         {(isMap || embedPath) && (

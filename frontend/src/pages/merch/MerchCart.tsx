@@ -2,13 +2,14 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../../lib/api";
 import { useDocumentTitle } from "../../lib/useDocumentTitle";
-import { MAX_QTY, money, pickCurrency, shipToOptions, useCatalog, useMerchCart, useMerchCountry, useMerchCurrency } from "../../lib/merch";
+import { MAX_QTY, money, pickCurrency, shipToOptions, useCatalog, useMerchCart, useMerchCountry, useMerchCurrency, useProducts, weightLabel } from "../../lib/merch";
 import { MerchFrame, useQuote, type QuoteBody } from "../../components/merch/MerchShell";
 
 /** The cart and checkout. Every number shown is the server's: the browser only asks and displays. An order is recorded now; payment is taken after the order is confirmed by email. */
 export function MerchCartPage() {
   useDocumentTitle("Cart");
   const { catalog } = useCatalog();
+  const products = useProducts();
   const lines = useMerchCart((s) => s.lines);
   const setQty = useMerchCart((s) => s.setQty);
   const remove = useMerchCart((s) => s.remove);
@@ -17,10 +18,10 @@ export function MerchCartPage() {
   const setCountry = useMerchCountry((s) => s.set);
   const options = shipToOptions(catalog);
   const selected = options.some((o) => o.code === country) ? country : "";
+  const pictures = new Map((products ?? []).map((p) => [p.slug, p.images[0] ?? null]));
 
-  const [discountInput, setDiscountInput] = useState("");
-  const [giftInput, setGiftInput] = useState("");
-  const [codes, setCodes] = useState<{ discountCode?: string; giftCode?: string }>({});
+  const [codeInput, setCodeInput] = useState("");
+  const [codes, setCodes] = useState<{ discountCode?: string }>({});
   const [form, setForm] = useState({ name: "", email: "", address: "" });
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -29,13 +30,10 @@ export function MerchCartPage() {
   const body: QuoteBody | null = lines.length && selected ? { lines, country: selected, currency: cur.code, ...codes } : null;
   const { quote, error, busy } = useQuote(body);
 
-  function applyDiscount() {
-    const c = discountInput.trim().toUpperCase();
-    setCodes((prev) => ({ ...prev, discountCode: c || undefined }));
-  }
-  function applyGift() {
-    const c = giftInput.trim().toUpperCase().replace(/\s+/g, "");
-    setCodes((prev) => ({ ...prev, giftCode: c || undefined }));
+  // One box for both kinds of code: the server finds out which one it is (a discount, or a gift card with a balance).
+  function applyCode() {
+    const c = codeInput.trim().toUpperCase().replace(/\s+/g, "");
+    setCodes(c ? { discountCode: c } : {});
   }
 
   async function place(e: FormEvent) {
@@ -76,19 +74,26 @@ export function MerchCartPage() {
       ) : (
         <div className="merch-cart">
           <ul className="merch-lines">
-            {lines.map((l) => (
-              <li key={l.slug} className="merch-line">
-                <Link to={`/merch/product/${l.slug}`} className="merch-line-name">{quote?.lines.find((q) => q.slug === l.slug)?.name ?? l.slug}</Link>
-                <label className="merch-field">
-                  <span className="sr-only">Quantity</span>
-                  <select value={l.qty} onChange={(e) => setQty(l.slug, Number(e.target.value))}>
-                    {Array.from({ length: MAX_QTY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </label>
-                <span className="merch-line-price">{lineCents(l.slug) !== undefined ? money(lineCents(l.slug) as number, cur) : busy ? "…" : ""}</span>
-                <button type="button" className="btn" onClick={() => remove(l.slug)}>Remove</button>
-              </li>
-            ))}
+            {lines.map((l) => {
+              const name = quote?.lines.find((q) => q.slug === l.slug)?.name ?? l.slug;
+              const picture = pictures.get(l.slug);
+              return (
+                <li key={l.slug} className="merch-line">
+                  <Link to={`/merch/product/${l.slug}`} className="merch-line-pic" tabIndex={-1} aria-hidden="true">
+                    {picture ? <img src={picture} alt="" loading="lazy" decoding="async" /> : <span className="merch-card-blank">{name.slice(0, 1)}</span>}
+                  </Link>
+                  <Link to={`/merch/product/${l.slug}`} className="merch-line-name">{name}</Link>
+                  <label className="merch-field">
+                    <span className="sr-only">Quantity</span>
+                    <select value={l.qty} onChange={(e) => setQty(l.slug, Number(e.target.value))}>
+                      {Array.from({ length: MAX_QTY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </label>
+                  <span className="merch-line-price">{lineCents(l.slug) !== undefined ? money(lineCents(l.slug) as number, cur) : busy ? "…" : ""}</span>
+                  <button type="button" className="btn" onClick={() => remove(l.slug)}>Remove</button>
+                </li>
+              );
+            })}
           </ul>
 
           <section className="merch-ship-to">
@@ -99,18 +104,15 @@ export function MerchCartPage() {
                 {options.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
               </select>
             </label>
+            {options.length === 0 && <p className="home-dim">Shipping destinations aren't set up in the shop yet.</p>}
           </section>
 
           <div className="merch-codes">
             <div className="merch-code-row">
-              <input value={discountInput} onChange={(e) => setDiscountInput(e.target.value)} placeholder="Discount code" aria-label="Discount code" />
-              <button type="button" className="btn" onClick={applyDiscount}>Apply</button>
+              <input value={codeInput} onChange={(e) => setCodeInput(e.target.value)} placeholder="Discount or gift card code" aria-label="Discount or gift card code" />
+              <button type="button" className="btn" onClick={applyCode}>Apply</button>
             </div>
-            <div className="merch-code-row">
-              <input value={giftInput} onChange={(e) => setGiftInput(e.target.value)} placeholder="Gift card code" aria-label="Gift card code" />
-              <button type="button" className="btn" onClick={applyGift}>Apply</button>
-            </div>
-            {codes.discountCode && quote?.discountCode && <p className="home-dim">Discount {quote.discountCode} applied.</p>}
+            {quote?.discountCode && <p className="home-dim">Discount {quote.discountCode} applied.</p>}
             {quote?.giftApplied && <p className="home-dim">Gift card applied.</p>}
           </div>
 
@@ -123,6 +125,7 @@ export function MerchCartPage() {
               <div><dt>Subtotal</dt><dd>{money(quote.subtotalCents, cur)}</dd></div>
               {quote.discountCents > 0 && <div><dt>Discount</dt><dd>−{money(quote.discountCents, cur)}</dd></div>}
               <div><dt>Shipping</dt><dd>{quote.shippingCents === 0 ? "Free" : money(quote.shippingCents, cur)}</dd></div>
+              {quote.parcelGrams > 0 && <div><dt>Parcel</dt><dd>{weightLabel(quote.parcelGrams)}</dd></div>}
               {quote.giftCents > 0 && <div><dt>Gift card</dt><dd>−{money(quote.giftCents, cur)}</dd></div>}
               <div className="merch-grand"><dt>Total</dt><dd>{money(quote.totalCents, cur)}</dd></div>
             </dl>

@@ -76,7 +76,7 @@ export function TopicPage() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "calc(100dvh - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))" }}>
       <p style={{ marginBottom: "0.4rem", flexShrink: 0 }}>
         <Link to="/telemetry">← Telemetry</Link>
       </p>

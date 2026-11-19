@@ -8,9 +8,14 @@ import { mergeActivity, onePerChannel, studyLabel, lastActiveAt, releaseFormat, 
 const CACHE_MS = 30_000;
 const NOT_HIDDEN = { visibility: { not: "HIDDEN" as const } };
 
+// The Releases block shows only official branch albums for now. Member releases and community playlists are hidden there
+// (set this to true to bring them back; the admin's picks keep their order either way).
+const SHOW_COMMUNITY_RELEASES = false;
+
 /** The Releases the admin picked for the homepage (HomeRelease rows), in their order. Albums are branch albums, member releases and community playlists. */
 async function pinnedReleases(): Promise<ActivityItem[]> {
-  const rows = await prisma.homeRelease.findMany({ orderBy: { position: "asc" }, take: 24 });
+  const picked = await prisma.homeRelease.findMany({ orderBy: { position: "asc" }, take: 24 });
+  const rows = picked.filter((r) => SHOW_COMMUNITY_RELEASES || r.kind === "album");
   if (rows.length === 0) return [];
   const ids = (kind: string) => rows.filter((r) => r.kind === kind).map((r) => r.refId);
   const [albumRows, memberRows, playlistRows] = await Promise.all([
@@ -53,7 +58,7 @@ async function buildHome() {
     prisma.album.findMany({
       where: { branch: NOT_HIDDEN },
       orderBy: { createdAt: "desc" },
-      take: 3,
+      take: 9,
       select: { slug: true, title: true, createdAt: true, coverArtUrl: true, branch: { select: { name: true } }, _count: { select: { tracks: true } } },
     }),
     prisma.study.findMany({ orderBy: { updatedAt: "desc" }, take: 3, select: { slug: true, title: true, createdAt: true, updatedAt: true, owner: { select: { username: true } } } }),
@@ -149,9 +154,10 @@ async function buildHome() {
   }));
 
   const none = { by: null, text: "" } as const;
+  const albumItem = (a: (typeof albums)[number]): ActivityItem => ({ ...none, kind: "album", label: "New album", title: a.title, detail: `${a.branch.name} · ${a._count.tracks} track${a._count.tracks === 1 ? "" : "s"}`, href: `/album/${a.slug}`, at: a.createdAt.getTime(), image: a.coverArtUrl, format: releaseFormat(a._count.tracks) });
   const items: ActivityItem[] = [
     ...chatItems,
-    ...albums.map<ActivityItem>((a) => ({ ...none, kind: "album", label: "New album", title: a.title, detail: `${a.branch.name} · ${a._count.tracks} track${a._count.tracks === 1 ? "" : "s"}`, href: `/album/${a.slug}`, at: a.createdAt.getTime(), image: a.coverArtUrl, format: releaseFormat(a._count.tracks) })),
+    ...albums.slice(0, 3).map(albumItem),
     ...memberReleases.map<ActivityItem>((a) => ({ ...none, kind: "album", label: "Member release", title: a.title, by: a.owner.username, detail: `${a._count.tracks} track${a._count.tracks === 1 ? "" : "s"}`, href: `/community-album/${a.slug}`, at: a.createdAt.getTime(), image: a.coverArtUrl, format: releaseFormat(a._count.tracks) })),
     ...playlists.map<ActivityItem>((p) => ({ ...none, kind: "mix", label: "Community playlist", title: p.title, by: p.owner.username, detail: "", href: `/playlist/${p.slug}`, at: p.createdAt.getTime(), image: p.previewImageUrl, format: "Mix" })),
     ...studies.map<ActivityItem>((s) => ({ kind: "study", label: studyLabel(s.createdAt.getTime(), s.updatedAt.getTime()), title: s.title, by: s.owner.username, text: "", detail: "", href: `/study/${s.slug}`, at: s.updatedAt.getTime() })),
@@ -163,8 +169,8 @@ async function buildHome() {
     stats: { members, tracks, studies: studyCount, branches: branches.length },
     branches,
     activity: mergeActivity(items),
-    // The Releases block: the ones the admin picked, in their order; until any are picked, the newest albums and playlists
-    releases: pinned.length ? pinned : items.filter((i) => i.kind === "album" || i.kind === "mix").sort((a, b) => b.at - a.at).slice(0, 9),
+    // The Releases block: the ones the admin picked, in their order; until any are picked, the newest official branch albums
+    releases: pinned.length ? pinned : albums.map(albumItem),
     events: [
       // Calendar events first (8 at most), then up to 4 open calls and challenges, so neither crowds the other out of the row.
       ...eventRows.slice(0, 8).map((e) => ({ title: e.title, at: e.startsAt.getTime(), endAt: e.endsAt?.getTime() ?? null, allDay: e.allDay, place: e.location, calendar: e.calendar.name, href: `/calendar/${e.calendar.slug}`, open: false })),

@@ -1066,7 +1066,7 @@ export function PlaylistSpaceMapPage() {
       onMouseLeave={handleMouseUp}
       style={{
         position: "relative",
-        height: "calc(100dvh - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))",
+        height: "calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))",
         overflow: "hidden",
         borderRadius: "var(--radius)",
         border: "1px solid var(--border)",
@@ -1191,7 +1191,7 @@ export function PlaylistSpaceMapPage() {
                     flexDirection: "column",
                     gap: "0.4rem",
                     minWidth: 200,
-                    maxHeight: "70vh",
+                    maxHeight: "calc(70vh / var(--page-zoom, 1))",
                     overflowY: "auto",
                   }}
                 >

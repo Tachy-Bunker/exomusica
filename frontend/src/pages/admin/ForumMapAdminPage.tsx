@@ -278,7 +278,7 @@ export function ForumMapAdminPage() {
       <svg
         ref={svgRef}
         viewBox={`${-vbSize / 2 - pan.x} ${-vbSize / 2 - pan.y} ${vbSize} ${vbSize}`}
-        style={{ width: "100%", height: "60vh", background: "#0d0a14", borderRadius: "var(--radius)", border: "1px solid var(--border)", cursor: panDrag.current ? "grabbing" : "grab", userSelect: "none" }}
+        style={{ width: "100%", height: "calc(60vh / var(--page-zoom, 1))", background: "#0d0a14", borderRadius: "var(--radius)", border: "1px solid var(--border)", cursor: panDrag.current ? "grabbing" : "grab", userSelect: "none" }}
         onPointerDown={(e) => {
           e.preventDefault();
           onBackgroundPointerDown(e);

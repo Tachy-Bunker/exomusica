@@ -493,7 +493,7 @@ export function ForumMapPage({ embedded = false, onViewAsList }: { embedded?: bo
       ref={containerRef}
       style={{
         position: "relative",
-        height: embedded ? "100%" : "calc(100dvh - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))",
+        height: embedded ? "100%" : "calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))",
         background: "radial-gradient(ellipse at center, var(--bg-elevated) 0%, var(--bg-inset) 70%)",
         overflow: "hidden",
         borderRadius: "var(--radius)",

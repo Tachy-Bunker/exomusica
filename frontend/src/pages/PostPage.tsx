@@ -9,7 +9,7 @@ import { mergeInbox, mergeThread, type Item, type LetterBox, type PmConv, type T
 import type { Doc } from "../lib/letterDoc";
 import { renderMessageContent } from "../lib/formatMessage";
 import { useMentionResolutionStore } from "../lib/mentionResolutionStore";
-import { AttachmentPreview } from "../components/AttachmentPreview";
+import { MessageAttachments } from "../components/AttachmentPreview";
 import { LetterComposer } from "../components/LetterComposer";
 import { LetterView } from "../components/LetterView";
 import { MdBox } from "../components/MdBox";
@@ -150,7 +150,7 @@ export function PostPage() {
               {items.map((it) => it.kind === "msg" ? (
                 <div key={it.key} className={`post-msg${it.m.fromMe ? " me" : ""}`} data-testid="post-msg">
                   {renderMessageContent(it.m.contentRaw, nav, mentionCache)}
-                  {it.m.attachments.map((a) => <AttachmentPreview key={a.id} attachment={a} />)}
+                  <MessageAttachments attachments={it.m.attachments} />
                   <time className="post-time">{when(it.at)}</time>
                 </div>
               ) : (

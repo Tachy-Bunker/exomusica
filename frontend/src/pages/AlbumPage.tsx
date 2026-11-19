@@ -18,6 +18,7 @@ import { ShareAutoplay } from "../components/ShareAutoplay";
 import { OfflineButton } from "../components/OfflineButton";
 import { ShareModal } from "../components/ShareModal";
 import { parseAutoplay } from "../lib/shareState";
+import { releaseLabel } from "../lib/albumRelease";
 import { AlbumRelease, type ReleasePage } from "../components/AlbumRelease";
 import { useAuth } from "../lib/auth";
 
@@ -30,6 +31,7 @@ interface AlbumDetail {
   slug: string;
   title: string;
   composer: string;
+  releasedOn?: string | null;
   coverArtUrl: string | null;
   description: string | null;
   contentMarkdown: string | null;
@@ -123,6 +125,7 @@ export function AlbumPage() {
           >
             {album.composer}
           </p>
+          <p className="home-dim" style={{ margin: 0, fontSize: "0.85rem" }} data-testid="album-release-status">{releaseLabel(album.releasedOn)}</p>
           <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
             {album.links.map((l) => {
               const iconUrl = l.linkIcon?.url ?? l.iconUrl;

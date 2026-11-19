@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
-import { AttachmentPreview } from "../components/AttachmentPreview";
+import { MessageAttachments } from "../components/AttachmentPreview";
 import { renderMessageContent } from "../lib/formatMessage";
 import { useMentionResolutionStore } from "../lib/mentionResolutionStore";
 
@@ -113,9 +113,7 @@ export function PMsPage() {
                   }}
                 >
                   {renderMessageContent(m.contentRaw, navigate, mentionCache)}
-                  {m.attachments.map((a) => (
-                    <AttachmentPreview key={a.id} attachment={a} />
-                  ))}
+                  <MessageAttachments attachments={m.attachments} />
                 </div>
               ))}
             </div>

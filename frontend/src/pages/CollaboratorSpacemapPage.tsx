@@ -65,7 +65,7 @@ export function CollaboratorSpacemapPage() {
   );
 
   return (
-    <div style={{ height: "calc(100dvh - var(--nav-height, 3.6rem) - 3rem)", display: "flex", flexDirection: "column" }}>
+    <div style={{ height: "calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem)", display: "flex", flexDirection: "column" }}>
       <button className="btn" onClick={() => navigate(`/collaborator/${collaborator.slug}`)} style={{ marginBottom: "0.5rem", alignSelf: "flex-start" }}>
         ← Back to {collaborator.name}'s profile
       </button>

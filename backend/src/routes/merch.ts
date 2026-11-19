@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma, type MerchDiscount, type MerchGiftCard } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireAdmin } from "../lib/auth.js";
-import { MAX_LINES, MerchError, discountProblem, priceCart, zoneCodes, zoneFor, type PriceProduct } from "../lib/merchPricing.js";
+import { MAX_LINES, MerchError, discountProblem, priceCart, zoneBands, zoneCodes, zoneFor, type PriceProduct } from "../lib/merchPricing.js";
 
 // The Exomusica merch store. Public: the catalog, a category, a product, a quote and an order. Admin: everything that is edited.
 // Orders are recorded as "awaiting-payment": no payment provider is connected yet.
@@ -41,25 +41,25 @@ function cartLines(v: unknown): { slug: string; qty: number }[] {
 async function priceRequest(b: B, now: number) {
   const lines = cartLines(b.lines);
   const slugs = [...new Set(lines.map((l) => l.slug))];
-  const rows = await prisma.merchProduct.findMany({ where: { slug: { in: slugs } }, select: { slug: true, name: true, priceCents: true, stock: true, active: true } });
+  const rows = await prisma.merchProduct.findMany({ where: { slug: { in: slugs } }, select: { slug: true, name: true, priceCents: true, stock: true, active: true, weightG: true, lengthMm: true, widthMm: true, heightMm: true } });
   const products = new Map<string, PriceProduct>(rows.map((r) => [r.slug, r]));
   const zones = await prisma.merchShippingZone.findMany();
   const zone = zoneFor(zones, str(b.country, 4));
   const plain = priceCart(lines, products, zone, null, null); // checks the lines, stock and the zone first
 
+  // One code box for both kinds: a discount code, or a gift card code when no discount has that code.
   let discount: MerchDiscount | null = null;
-  const code = codeFrom(b.discountCode);
+  let gift: MerchGiftCard | null = null;
+  const code = codeFrom(b.discountCode) || codeFrom(b.giftCode);
   if (code) {
     discount = await prisma.merchDiscount.findUnique({ where: { code } });
-    if (!discount) throw new MerchError("That discount code doesn't exist.");
-    const problem = discountProblem(discount, plain.subtotalCents, now);
-    if (problem) throw new MerchError(problem);
-  }
-  let gift: MerchGiftCard | null = null;
-  const gcode = codeFrom(b.giftCode);
-  if (gcode) {
-    gift = await prisma.merchGiftCard.findUnique({ where: { code: gcode } });
-    if (!gift || !gift.active || gift.balanceCents <= 0) throw new MerchError("That gift card isn't valid or has no balance left.");
+    if (discount) {
+      const problem = discountProblem(discount, plain.subtotalCents, now);
+      if (problem) throw new MerchError(problem);
+    } else {
+      gift = await prisma.merchGiftCard.findUnique({ where: { code } });
+      if (!gift || !gift.active || gift.balanceCents <= 0) throw new MerchError("That isn't a discount code, or a gift card with a balance left.");
+    }
   }
   return { priced: priceCart(lines, products, zone, discount, gift), discount, gift, products };
 }
@@ -78,6 +78,22 @@ function fail(reply: FastifyReply, e: unknown) {
   throw e;
 }
 
+/** Weight bands from the admin, lightest first: [{ upToG, cents }]. Null when a band lacks its grams or price, or the weights don't go up. */
+function bandsFrom(v: unknown): { upToG: number; cents: number }[] | null {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) return null;
+  const out: { upToG: number; cents: number }[] = [];
+  for (const it of v) {
+    const o = (it ?? {}) as B;
+    const upToG = int(o.upToG);
+    const cents = int(o.cents);
+    if (upToG === null || upToG <= 0 || cents === null || cents < 0) return null;
+    if (out.length > 0 && upToG <= out[out.length - 1].upToG) return null;
+    out.push({ upToG, cents });
+  }
+  return out;
+}
+
 /** Country codes from a box: "us, ca gb" becomes "US,CA,GB". "*" means everywhere not listed in another zone. */
 function countriesFrom(v: unknown): string | null {
   const parts = str(v, 2000).toUpperCase().split(/[\s,;]+/).filter((p) => /^[A-Z]{2}$/.test(p) || p === "*");
@@ -85,7 +101,7 @@ function countriesFrom(v: unknown): string | null {
   return unique.length ? unique.join(",") : null;
 }
 
-type ProductFields = { name?: string; slug?: string; categoryId?: number; summary?: string; body?: string; priceCents?: number; images?: string[]; stock?: number | null; featured?: boolean; active?: boolean };
+type ProductFields = { name?: string; slug?: string; categoryId?: number; summary?: string; body?: string; priceCents?: number; images?: string[]; stock?: number | null; featured?: boolean; active?: boolean; weightG?: number | null; lengthMm?: number | null; widthMm?: number | null; heightMm?: number | null };
 function productFields(b: B, creating: boolean): { data: ProductFields } | { error: string } {
   const d: ProductFields = {};
   if (creating || b.name !== undefined) {
@@ -123,6 +139,14 @@ function productFields(b: B, creating: boolean): { data: ProductFields } | { err
   }
   if (typeof b.featured === "boolean") d.featured = b.featured;
   if (typeof b.active === "boolean") d.active = b.active;
+  // The packed weight (grams) and size (millimetres). Blank means not set yet; checkout needs all four.
+  for (const k of ["weightG", "lengthMm", "widthMm", "heightMm"] as const) {
+    if (b[k] === undefined) continue;
+    if (b[k] === null || b[k] === "") { d[k] = null; continue; }
+    const n = int(b[k]);
+    if (n === null || n <= 0 || n > 1_000_000) return { error: "Weight is in grams and the sides in millimetres, as whole numbers above zero." };
+    d[k] = n;
+  }
   return { data: d };
 }
 
@@ -144,7 +168,7 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
       categories: cats.map((c) => ({ slug: c.slug, name: c.name, intro: c.intro, count: c._count.products })),
       shipCountries: [...codes].sort(),
       anywhereElse,
-      zones: [...zones].sort((a, b) => a.position - b.position).map((z) => ({ name: z.name, countries: zoneCodes(z), baseCents: z.baseCents, perItemCents: z.perItemCents, freeOverCents: z.freeOverCents })),
+      zones: [...zones].sort((a, b) => a.position - b.position).map((z) => ({ name: z.name, countries: zoneCodes(z), bands: zoneBands(z), packagingG: z.packagingG, freeOverCents: z.freeOverCents })),
       faq: faq.map((f) => ({ question: f.question, answer: f.answer })),
     };
   });
@@ -318,7 +342,7 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
     if (!(await prisma.merchCategory.findUnique({ where: { id: categoryId } }))) return reply.code(400).send({ error: "That category doesn't exist." });
     try {
       const top = await prisma.merchProduct.aggregate({ where: { categoryId }, _max: { position: true } });
-      const data = { slug: f.data.slug as string, name: f.data.name as string, categoryId, summary: f.data.summary ?? "", body: f.data.body ?? "", priceCents: f.data.priceCents as number, images: f.data.images ?? [], stock: f.data.stock ?? null, featured: f.data.featured ?? false, active: f.data.active ?? true, position: (top._max.position ?? 0) + 1 };
+      const data = { slug: f.data.slug as string, name: f.data.name as string, categoryId, summary: f.data.summary ?? "", body: f.data.body ?? "", priceCents: f.data.priceCents as number, images: f.data.images ?? [], stock: f.data.stock ?? null, weightG: f.data.weightG ?? null, lengthMm: f.data.lengthMm ?? null, widthMm: f.data.widthMm ?? null, heightMm: f.data.heightMm ?? null, featured: f.data.featured ?? false, active: f.data.active ?? true, position: (top._max.position ?? 0) + 1 };
       return reply.code(201).send(await prisma.merchProduct.create({ data }));
     } catch (e) {
       return fail(reply, e);
@@ -377,18 +401,19 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
 
   app.put<{ Body: { items?: unknown } }>("/api/admin/merch/shipping", { preHandler: requireAdmin }, async (req, reply) => {
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
-    const rows: { name: string; countries: string; baseCents: number; perItemCents: number; freeOverCents: number | null; position: number }[] = [];
+    const rows: { name: string; countries: string; bands: { upToG: number; cents: number }[]; packagingG: number; freeOverCents: number | null; position: number }[] = [];
     for (const it of items) {
       const o = (it ?? {}) as B;
       const name = str(o.name, 80) || "Zone";
       const countries = countriesFrom(o.countries);
       if (!countries) return reply.code(400).send({ error: `Zone "${name}" needs country codes, for example US, CA, or * for everywhere else.` });
-      const baseCents = int(o.baseCents) ?? 0;
-      const perItemCents = int(o.perItemCents) ?? 0;
-      if (baseCents < 0 || perItemCents < 0) return reply.code(400).send({ error: `Zone "${name}": prices can't be negative.` });
-      rows.push({ name, countries, baseCents, perItemCents, freeOverCents: int(o.freeOverCents), position: rows.length + 1 });
+      const bands = bandsFrom(o.bands);
+      if (!bands) return reply.code(400).send({ error: `Zone "${name}": each weight band needs grams and a price, lightest first.` });
+      const packagingG = int(o.packagingG) ?? 0;
+      if (packagingG < 0 || packagingG > 100_000) return reply.code(400).send({ error: `Zone "${name}": the packaging is grams, zero or more.` });
+      rows.push({ name, countries, bands, packagingG, freeOverCents: int(o.freeOverCents), position: rows.length + 1 });
     }
-    await prisma.$transaction([prisma.merchShippingZone.deleteMany({}), ...(rows.length ? [prisma.merchShippingZone.createMany({ data: rows })] : [])]);
+    await prisma.$transaction([prisma.merchShippingZone.deleteMany({}), ...(rows.length ? [prisma.merchShippingZone.createMany({ data: rows.map((r) => ({ ...r, bands: r.bands as unknown as Prisma.InputJsonValue })) })] : [])]);
     return { status: "ok", count: rows.length };
   });
 

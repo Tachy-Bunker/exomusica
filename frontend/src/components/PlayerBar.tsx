@@ -527,7 +527,7 @@ export function PlayerBar() {
                 <div style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "var(--text-dim)", marginBottom: "0.3rem" }}>
                   Up next ({queue.length})
                 </div>
-                <div style={{ maxHeight: "30vh", overflowY: "auto" }}>
+                <div style={{ maxHeight: "calc(30vh / var(--page-zoom, 1))", overflowY: "auto" }}>
                   {queue.map((t, i) => (
                     <div
                       key={`${t.id}-${i}`}

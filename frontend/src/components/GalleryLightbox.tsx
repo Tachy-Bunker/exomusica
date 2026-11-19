@@ -5,7 +5,10 @@ export function useLightbox() {
   return { index, open: setIndex, close: () => setIndex(null) };
 }
 
-export function GalleryLightbox({ images, index, onClose, onNavigate }: { images: { url: string }[]; index: number; onClose: () => void; onNavigate: (i: number) => void }) {
+export interface GalleryItem { url: string; kind?: "image" | "video"; alt?: string }
+
+export function GalleryLightbox({ images, index, onClose, onNavigate }: { images: GalleryItem[]; index: number; onClose: () => void; onNavigate: (i: number) => void }) {
+  const item = images[index];
   return (
     <div
       onClick={onClose}
@@ -31,7 +34,9 @@ export function GalleryLightbox({ images, index, onClose, onNavigate }: { images
           ‹
         </button>
       )}
-      <img src={images[index].url} alt="" style={{ maxWidth: "90vw", maxHeight: "90vh", objectFit: "contain" }} />
+      {item.kind === "video"
+        ? <video src={item.url} controls autoPlay onClick={(e) => e.stopPropagation()} style={{ maxWidth: "calc(90vw / var(--page-zoom, 1))", maxHeight: "calc(90vh / var(--page-zoom, 1))" }} />
+        : <img src={item.url} alt={item.alt ?? ""} style={{ maxWidth: "calc(90vw / var(--page-zoom, 1))", maxHeight: "calc(90vh / var(--page-zoom, 1))", objectFit: "contain" }} />}
       {index < images.length - 1 && (
         <button
           className="btn"

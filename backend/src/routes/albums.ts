@@ -108,6 +108,7 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       ogImageUrl: album.ogImageUrl,
       transition: album.transition,
       crossfadeMs: album.crossfadeMs,
+      releasedOn: album.releasedOn,
       branch: album.branch,
       links: album.links,
       gallery: album.galleryImages,
@@ -221,13 +222,21 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.patch<{ Params: { id: string }; Body: Partial<{ title: string; composer: string; description: string; contentMarkdown: string; ogTitle: string | null; ogDescription: string | null; ogImageUrl: string | null; transition: string; crossfadeMs: number }> }>(
+  app.patch<{ Params: { id: string }; Body: Partial<{ title: string; composer: string; description: string; contentMarkdown: string; ogTitle: string | null; ogDescription: string | null; ogImageUrl: string | null; transition: string; crossfadeMs: number; releasedOn: string | null }> }>(
     "/api/admin/albums/:id",
     { preHandler: requireAdmin },
     async (req, reply) => {
-      const data = { ...(req.body ?? {}) };
+      const { releasedOn, ...rest } = req.body ?? {};
+      const data: typeof rest & { releasedOn?: Date | null } = { ...rest };
       if (data.transition !== undefined && !["none", "gapless", "crossfade"].includes(data.transition)) return reply.code(400).send({ error: "transition must be none, gapless or crossfade" });
       if (data.crossfadeMs !== undefined) data.crossfadeMs = Math.max(500, Math.min(12000, Math.round(Number(data.crossfadeMs)) || 3000));
+      if (releasedOn !== undefined) {
+        // A date from the admin's date box (yyyy-mm-dd) is kept at noon UTC, so no time zone moves it to the day before. Empty means WIP.
+        const text = typeof releasedOn === "string" ? releasedOn.trim() : "";
+        const when = text ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T12:00:00Z` : text) : null;
+        if (when && Number.isNaN(when.getTime())) return reply.code(400).send({ error: "The release date isn't a date." });
+        data.releasedOn = when;
+      }
       return prisma.album.update({ where: { id: Number(req.params.id) }, data });
     },
   );

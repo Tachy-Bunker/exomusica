@@ -22,7 +22,7 @@ import { useAmbienceStore } from "../lib/ambienceStore";
 import { useProfileStore } from "../lib/profileStore";
 import { useVolumeMixerStore, playLinkClickSound } from "../lib/volumeMixerStore";
 import { useContentScaleStore } from "../lib/contentScaleStore";
-import { loadZoom } from "../lib/zoomPref";
+import { paintPageZoom, usePageZoom } from "../lib/pageZoom";
 import { openDonate as openSiteDonate } from "../lib/siteActions";
 import { useSiteEffectsStore } from "../lib/siteEffectsStore";
 
@@ -104,6 +104,8 @@ export function Layout() {
   const pipWindow = useChatPipStore((s) => s.pipWindow);
 
   const isDesktop = useIsDesktop();
+  const pageZoom = usePageZoom((s) => (isDesktop ? s.desktop : s.mobile));
+  useEffect(() => { paintPageZoom(pageZoom); }, [pageZoom]);
   const location = useLocation();
   useEffect(() => { installJingles(); }, []);
   useEffect(() => useAudioStore.subscribe((st, prev) => { const t = st.currentTrack; if (t && t.branchSlug && t !== prev.currentTrack) writeLastPlay({ branchSlug: t.branchSlug, title: t.albumTitle || t.title, at: Date.now() }); }), []);
@@ -333,11 +335,10 @@ export function Layout() {
       useSiteEffectsStore.getState().setEffects({ playHighlightColor: s.playHighlightColor === "off" ? null : (s.playHighlightColor ?? "#8fd8ff") });
       setProbeColors({ ...DEFAULT_COLORS, ...(s.probeColors ?? {}) });
       useJingles.getState().setUrls(s.jingleUrls);
-      const zoom = loadZoom();
-      const zd = zoom.desktop ?? s.contentTextScaleDesktop, zm = zoom.mobile ?? s.contentTextScaleMobile;
-      root.setProperty("--content-scale-desktop", String(zd));
-      root.setProperty("--content-scale-mobile", String(zm));
-      useContentScaleStore.getState().setScale(zd, zm);
+      // The site's own text size (the Log, the chat toolbar). The viewer's zoom is applied to the whole page on top of it.
+      root.setProperty("--content-scale-desktop", String(s.contentTextScaleDesktop));
+      root.setProperty("--content-scale-mobile", String(s.contentTextScaleMobile));
+      useContentScaleStore.getState().setScale(s.contentTextScaleDesktop, s.contentTextScaleMobile);
       useSiteEffectsStore.getState().setEffects({
         caInitial: s.caInitial,
         chatOpenSfxUrl: s.chatOpenSfxUrl,

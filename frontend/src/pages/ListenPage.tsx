@@ -34,7 +34,7 @@ export function ListenPage() {
 
   return (
     <div>
-      <div style={{ position: "relative", borderRadius: "var(--radius)", overflow: "hidden", border: "1px solid var(--border)", height: "min(70vh, 560px)" }}>
+      <div style={{ position: "relative", borderRadius: "var(--radius)", overflow: "hidden", border: "1px solid var(--border)", height: "min(calc(70vh / var(--page-zoom, 1)), 560px)" }}>
         {featured?.previewImageUrl ? (
           <img src={featured.previewImageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         ) : (
