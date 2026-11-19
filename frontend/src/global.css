@@ -5811,7 +5811,7 @@ button.dial-slot.empty { padding: 0.1rem 0.4rem; color: var(--text-dim); cursor:
   .sb-section .home-h2-row { position: relative; min-height: 34px; }
   .sb-h2-actions { display: flex; position: absolute; left: 0; top: 50%; transform: translateY(-50%); } /* anchored left: the heading is centred and must not sit under the buttons */
   .sb-h2-actions .sb-head-actions { gap: 0.3rem; margin: 0; }
-  .sb-h2-actions .title-btn { height: 30px; min-width: 30px; padding: 0 0.4rem; }
+  .sb-h2-actions .title-btn { height: 28.5px; min-width: 30px; padding: 0 0.4rem; } /* fix416: 5% shorter than the 30px above */
   .sb-h2-actions .title-btn svg { width: 14px; height: 14px; }
 }
 
@@ -7011,3 +7011,34 @@ label.re-b{display:inline-block;cursor:pointer}
 .merch-zone .hp-tools { grid-column: 1 / -1; }
 .merch-order-address { white-space: pre-line; }
 .merch-preview { border: 1px dashed var(--border, #333); padding: 0.6rem; border-radius: var(--radius, 6px); }
+
+/* fix416: the item page is centred: its picture and buy column, the crumbs and the designed text */
+.merch-product { justify-items: center; text-align: center; width: 100%; max-width: 64rem; margin-inline: auto; }
+.merch-product .merch-gallery { width: min(100%, 30rem); }
+.merch-product .merch-thumbs { justify-content: center; }
+.merch-product .merch-buy { width: min(100%, 34rem); justify-items: center; }
+.merch-product .merch-add { justify-content: center; }
+.merch-crumbs.merch-crumbs-centre { width: 100%; max-width: 64rem; margin-inline: auto; text-align: center; }
+.merch-item-body { width: 100%; max-width: 42rem; margin-inline: auto; text-align: center; }
+.merch-item-body .merch-prose { margin-inline: auto; }
+
+/* fix416: every item in one row that slides, with the motion of the homepage's Featured articles (components/merch/MerchStrip.tsx) */
+.merch-shelf { --merch-w: 200px; --merch-h: 250px; }
+.merch-strip { position: relative; overflow: hidden; padding: 0.7rem 0; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.merch-strip:active { cursor: grabbing; }
+.merch-track { display: flex; gap: 14px; width: max-content; min-width: 100%; padding-inline: calc(50% - var(--merch-w) / 2); will-change: transform; }
+.merch-slide { flex: none; display: block; width: var(--merch-w); height: var(--merch-h); color: var(--text); text-decoration: none; transform-origin: center; will-change: transform, opacity; }
+.merch-slide:focus-visible { outline: 2px solid var(--accent, #7af); outline-offset: 2px; }
+.merch-slide-in { position: relative; display: flex; align-items: flex-end; width: 100%; height: 100%; overflow: hidden; border: 1px solid var(--border, #333); border-radius: var(--radius, 6px); background: var(--bg-elevated, #1a1a1a); animation: merch-bob 6s ease-in-out var(--d, 0s) infinite alternate; }
+.merch-slide.on .merch-slide-in { border-color: var(--accent, #7af); }
+.merch-slide-in > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.merch-slide-in > .merch-card-blank { position: absolute; inset: 0; font-size: 3.5rem; }
+.merch-slide-in::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--bg-elevated, #1a1a1a) 94%, transparent)); }
+.merch-slide-in .merch-badge { z-index: 1; }
+.merch-slide-text { position: relative; z-index: 1; display: grid; gap: 0.1rem; width: 100%; min-width: 0; padding: 0.55rem 0.65rem; font-size: 0.86rem; line-height: 1.25; }
+.merch-slide-text b { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.merch-slide-text span { color: var(--text-dim, #bbb); }
+@keyframes merch-bob { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
+@media (max-width: 700px) { .merch-shelf { --merch-w: 150px; --merch-h: 190px; } }
+/* weak devices and people who ask for calm: no floating */
+@media (hover: none), (prefers-reduced-motion: reduce) { .merch-slide-in { animation: none; } }

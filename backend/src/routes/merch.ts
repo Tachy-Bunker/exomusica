@@ -160,6 +160,17 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
     return { category: { slug: cat.slug, name: cat.name, intro: cat.intro }, products: products.map((p) => ({ ...p, soldOut: p.stock === 0 })) };
   });
 
+  // Every item in the shop, for the front page's sliding row. Same fields as a category's items.
+  app.get("/api/merch/products", async (_req, reply) => {
+    reply.header("Cache-Control", "public, max-age=60");
+    const products = await prisma.merchProduct.findMany({
+      where: { active: true, category: { active: true } },
+      orderBy: [{ category: { position: "asc" } }, { featured: "desc" }, { position: "asc" }, { id: "asc" }],
+      select: { slug: true, name: true, summary: true, priceCents: true, images: true, stock: true, featured: true },
+    });
+    return { products: products.map((p) => ({ ...p, soldOut: p.stock === 0 })) };
+  });
+
   app.get<{ Params: { slug: string } }>("/api/merch/products/:slug", async (req, reply) => {
     const p = await prisma.merchProduct.findUnique({ where: { slug: req.params.slug }, include: { category: { select: { slug: true, name: true, active: true } } } });
     if (!p || !p.active || !p.category.active) return reply.code(404).send({ error: "not found" });

@@ -304,7 +304,7 @@ export function SoundbayPage() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.7-1.7" /></svg>
           </button>
           <PlayGlow active={!isPlaying}><button type="button" className="btn btn-primary icon-btn title-btn" onClick={shuffleAll} disabled={busy} aria-label="Shuffle everything" title="Shuffle everything" data-testid="shuffle-all"><PlayIcon size={18} /></button></PlayGlow>
-          <Link className="btn title-btn" to="/explore" data-testid="open-explorer"><MapIcon size={15} /> Scan map</Link>
+          {desktopPage && <Link className="btn title-btn" to="/explore" data-testid="open-explorer"><MapIcon size={15} /> Scan map</Link>}
           {MAP_VIEW_ENABLED && <Link className="btn title-btn" to="/?map=full" data-testid="open-map"><MapIcon size={15} /> Explore the map</Link>}
         </div>
   );  const branchSection = (id: SectionId, title: string, rows: HomeBranch[]) => rows.length > 0 && (

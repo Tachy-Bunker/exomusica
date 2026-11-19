@@ -4,11 +4,21 @@ import { api } from "../../lib/api";
 import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import { MAX_QTY, money, pickCurrency, useCatalog, useMerchCart, useMerchCurrency, type MerchCurrency, type MerchProductCard, type MerchProductDetail } from "../../lib/merch";
 import { MerchFrame, MerchMarkdown, ShippingCalc } from "../../components/merch/MerchShell";
+import { MerchStrip } from "../../components/merch/MerchStrip";
 
-/** The shop's front: the categories as tiles, shipping, and the questions people ask. */
+/** The shop's front: every item in a sliding row, the categories as tiles, shipping, and the questions people ask. */
 export function MerchHomePage() {
   useDocumentTitle("Merch");
   const { catalog, failed } = useCatalog();
+  const cur = pickCurrency(catalog, useMerchCurrency((s) => s.code));
+  const [items, setItems] = useState<MerchProductCard[] | null>(null);
+  useEffect(() => {
+    let on = true;
+    api<{ products: MerchProductCard[] }>("/api/merch/products")
+      .then((r) => on && setItems(r.products))
+      .catch(() => on && setItems([]));
+    return () => { on = false; };
+  }, []);
   if (!catalog) {
     return <MerchFrame catalog={null}><p className="home-dim" role="status">{failed ? "Couldn't load the shop. Reload to try again." : "Loading…"}</p></MerchFrame>;
   }
@@ -16,8 +26,14 @@ export function MerchHomePage() {
     <MerchFrame catalog={catalog}>
       <section className="merch-hero">
         <h1>Exomusica merch</h1>
-        <p className="home-lede">Clothes and small collectibles from the crew. Pick a category.</p>
+        <p className="home-lede">Clothes and small collectibles from the crew. Slide through everything, or pick a category.</p>
       </section>
+      {items && items.length > 0 && (
+        <section className="merch-all" aria-labelledby="merch-all-h">
+          <h2 id="merch-all-h" className="merch-h2">All items</h2>
+          <MerchStrip items={items} cur={cur} />
+        </section>
+      )}
       {catalog.categories.length === 0 ? <p className="home-dim">Nothing in the shop yet.</p> : (
         <ul className="merch-tiles">
           {catalog.categories.map((c) => (
@@ -165,7 +181,7 @@ export function MerchProductPage() {
   const left = p.stock === null ? MAX_QTY : Math.max(0, Math.min(MAX_QTY, p.stock - inCart));
   return (
     <MerchFrame catalog={catalog}>
-      <nav className="merch-crumbs" aria-label="Breadcrumb">
+      <nav className="merch-crumbs merch-crumbs-centre" aria-label="Breadcrumb">
         <Link to="/merch">Merch</Link> / <Link to={`/merch/${p.category.slug}`}>{p.category.name}</Link> / <span>{p.name}</span>
       </nav>
       <div className="merch-product">
@@ -206,7 +222,7 @@ export function MerchProductPage() {
           )}
         </div>
       </div>
-      {p.body && <MerchMarkdown source={p.body} />}
+      {p.body && <div className="merch-item-body"><MerchMarkdown source={p.body} /></div>}
     </MerchFrame>
   );
 }
