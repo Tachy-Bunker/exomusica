@@ -15,6 +15,7 @@ import { isTypingTarget } from "../lib/isTypingTarget";
 import type { PlayableTrackDTO } from "../lib/types";
 import { AddToPlaylistControl } from "../components/AddToPlaylistControl";
 import { ShareAutoplay } from "../components/ShareAutoplay";
+import { BranchChatEdge, BranchChatSheet } from "../components/BranchChatSheet";
 import { OfflineButton } from "../components/OfflineButton";
 import { ShareModal } from "../components/ShareModal";
 import { parseAutoplay } from "../lib/shareState";
@@ -37,7 +38,7 @@ interface AlbumDetail {
   contentMarkdown: string | null;
   links: { id: number; label: string; url: string; iconUrl: string | null; linkIcon: { url: string } | null }[];
   gallery: { id: number; url: string }[];
-  branch: { slug: string; name: string };
+  branch: { slug: string; name: string; chatSlug?: string | null };
   collaborators: { id: number; slug: string | null; name: string; role: string; bio: string | null; pictureUrl: string | null }[];
   tracks: TrackWithComposers[];
   releasePage?: ReleasePage | null;
@@ -49,6 +50,7 @@ export function AlbumPage() {
   const isDesktop = useIsDesktop();
   const lightbox = useLightbox();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
+  const [chatOpen, setChatOpen] = useState(false); // a phone opens the branch's chat from the grab bars on the right edge
   const { user } = useAuth();
   useHeaderTheme(album?.branch?.slug);
   const play = useAudioStore((s) => s.play);
@@ -300,6 +302,8 @@ export function AlbumPage() {
           onChanged={() => { void api<AlbumDetail>(`/api/albums/${slug}`).then(setAlbum); }}
         />
       )}
+      <BranchChatEdge channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onOpen={() => setChatOpen(true)} />
+      <BranchChatSheet open={chatOpen} channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onClose={() => setChatOpen(false)} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react
 import { Link } from "react-router-dom";
 import { MemberAddIcon } from "../components/ActivityIcons";
 import { InstrumentView } from "../components/InstrumentView";
+import { Observatory } from "../components/Observatory";
 import { MissionStatus } from "../components/MissionStatus";
 import { ScopePanel } from "../components/ScopePanel";
 import { SignalBars, SpaceGlyph } from "../components/SpaceGlyph";
@@ -21,8 +22,8 @@ import { useUrlParams } from "../lib/useUrlParams";
 // The forum map is big: it is only fetched when the Map view is chosen.
 const ForumMap = lazy(() => import("./ForumMapPage").then((m) => ({ default: m.ForumMapPage })));
 
-type View = "instrument" | "list" | "map";
-const VIEWS: { id: View; label: string }[] = [{ id: "list", label: "List" }, { id: "instrument", label: "Instrument" }, { id: "map", label: "Map" }];
+type View = "observatory" | "instrument" | "list" | "map";
+const VIEWS: { id: View; label: string }[] = [{ id: "observatory", label: "Observatory" }, { id: "list", label: "List" }, { id: "instrument", label: "Instrument" }, { id: "map", label: "Map" }];
 const FILTERS: { id: ConversationFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "branch", label: "Branches" },
@@ -63,10 +64,10 @@ export function ConversationsPage() {
   const sort: ConversationSort = SORTS.some((s) => s.id === sortParam) ? (sortParam as ConversationSort) : "recent";
   const query = params.get("q") ?? "";
   const viewParam = params.get("view");
-  const view: View = viewParam === "instrument" || viewParam === "map" ? viewParam : "list"; // the grouped list comes first
+  const view: View = viewParam === "instrument" || viewParam === "map" || viewParam === "list" ? viewParam : "observatory"; // the observatory is the first view, and the default
   // The live data refreshes only while it is shown (not in the Map view), the tab is visible and the visitor is around; the server also
   // keeps one shared copy for 15 seconds and works nothing out unless asked, so an idle tab costs nothing.
-  const refreshNow = useLivePoll(refresh, !!data && view !== "map");
+  const refreshNow = useLivePoll(refresh, !!data && view !== "map" && view !== "observatory");
 
   const all = data?.conversations ?? [];
   const counts = useMemo(() => countByKind(all), [all]);
@@ -81,7 +82,7 @@ export function ConversationsPage() {
 
   const viewSwitch = (
     <div className="view-switch" role="group" aria-label="How to show conversations">
-      {VIEWS.map((v) => <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setParam("view", v.id, "list")} data-testid={`view-${v.id}`}>{v.label}</button>)}
+      {VIEWS.map((v) => <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setParam("view", v.id, "observatory")} data-testid={`view-${v.id}`}>{v.label}</button>)}
     </div>
   );
   return (
@@ -96,7 +97,7 @@ export function ConversationsPage() {
       <section aria-label="Find a conversation">
         <div className="space-controls conv-controls">
           {!phone && viewSwitch}
-          {view !== "map" && (
+          {view !== "map" && view !== "observatory" && (
             <>
               <input type="search" className="space-search" placeholder="Search conversations" aria-label="Search conversations" value={query} onChange={(e) => setParam("q", e.target.value, "")} data-testid="conv-search" />
               {view === "instrument" && (
@@ -121,7 +122,9 @@ export function ConversationsPage() {
         </div>
       </section>
 
-      {view === "map" ? (
+      {view === "observatory" ? (
+        <Observatory />
+      ) : view === "map" ? (
         <div className="conv-map" data-testid="conv-map" aria-label="Forum map">
           <Suspense fallback={<p className="home-dim" style={{ padding: "1rem" }}>Opening the map…</p>}><ForumMap embedded onViewAsList={() => setParam("view", "list", "list")} /></Suspense>
         </div>

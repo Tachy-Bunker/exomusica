@@ -76,7 +76,7 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
     const album = await prisma.album.findUnique({
       where: { slug: req.params.slug },
       include: {
-        branch: { select: { id: true, slug: true, name: true } },
+        branch: { select: { id: true, slug: true, name: true, channel: { select: { slug: true } } } },
         collaborators: { orderBy: { position: "asc" }, include: { collaborator: true } },
         releasePage: { select: { id: true, slug: true, title: true, contentMarkdown: true, updatedAt: true, credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } } } },
         links: { orderBy: { position: "asc" }, include: { linkIcon: true } },
@@ -109,7 +109,7 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       transition: album.transition,
       crossfadeMs: album.crossfadeMs,
       releasedOn: album.releasedOn,
-      branch: album.branch,
+      branch: { id: album.branch.id, slug: album.branch.slug, name: album.branch.name, chatSlug: album.branch.channel?.slug ?? null }, // chatSlug: the branch's chat, for the phone chat bars
       links: album.links,
       gallery: album.galleryImages,
       collaborators: album.collaborators.map((c) => c.collaborator),

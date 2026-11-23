@@ -7075,3 +7075,139 @@ label.re-b{display:inline-block;cursor:pointer}
 @media (max-width: 700px) { .merch-shelf { --merch-w: 150px; --merch-h: 190px; } }
 /* weak devices and people who ask for calm: no floating */
 @media (hover: none), (prefers-reduced-motion: reduce) { .merch-slide-in { animation: none; } }
+
+/* ---- Cyclic strip (CyclicStrip.tsx): a row that slides and wraps round ---- */
+.cs { position: relative; touch-action: pan-y; user-select: none; }
+.cs-row { display: flex; justify-content: center; align-items: center; gap: 0.5rem; }
+.cs-ring { height: 100%; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.cs-item { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+.cs-ring .cs-item { position: absolute; left: 50%; top: 50%; transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.cs-drag .cs-item { transition: none; }
+.cs-in { display: block; transition: transform 0.35s ease, opacity 0.35s ease; transform: scale(0.8); opacity: 0.55; }
+.cs-item.on .cs-in { transform: scale(1); opacity: 1; }
+.cs-item:focus-visible { outline: 2px solid var(--accent-audio); outline-offset: 3px; border-radius: 6px; }
+
+/* ---- Soundbay, redesigned ---- */
+.sbv2-page { max-width: 1180px; }
+.sbv2-head .sb-head-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.sbv2-old { font-size: 0.85rem; }
+.sbv2 { display: grid; gap: 1.1rem 1.4rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: "branches" "nums" "cover" "tracks" "notes" "gallery"; align-items: start; }
+.sbv2-area { transition: opacity 0.2s ease; min-width: 0; }
+.sbv2-area.is-fading { opacity: 0; }
+.sbv2-area.is-idle { opacity: 0.28; pointer-events: none; }
+.sbv2-area-branches { grid-area: branches; }
+.sbv2-area-nums { grid-area: nums; }
+.sbv2-area-cover { grid-area: cover; }
+.sbv2-area-tracks { grid-area: tracks; }
+.sbv2-area-notes { grid-area: notes; }
+.sbv2-area-gallery { grid-area: gallery; }
+@media (min-width: 900px) {
+  .sbv2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-areas: "nums notes" "cover notes" "tracks notes" "gallery gallery" "branches branches"; }
+}
+
+/* the branch ring */
+.sbv2-branches { height: 9.5rem; --cs-w: 104px; }
+.sbv2-branches .cs-item { width: var(--cs-w); }
+.sbv2-branches .cs-row .cs-item { position: relative; }
+@media (min-width: 900px) {
+  .sbv2-branches { height: 12.5rem; --cs-w: 150px; }
+}
+.sbv2-card { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+.sbv2-card-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; background: var(--bg-elevated); border: 1px solid var(--border); }
+.sbv2-card-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sbv2-card-name { font-family: var(--font-display); font-size: 0.95rem; line-height: 1.1; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbv2-branches .cs-item.on .sbv2-card-name { font-size: 1.15rem; color: var(--accent-audio); }
+.sbv2-branches .cs-item.on .sbv2-card-pic { border-color: var(--accent-audio); box-shadow: 0 0 18px rgba(79, 168, 224, 0.35); }
+
+/* album numbers */
+.sbv2-nums { height: 2.6rem; --cs-w: 2.2rem; }
+.sbv2-nums .cs-item { width: 2.2rem; height: 2.2rem; }
+.sbv2-nums .cs-row { justify-content: flex-start; }
+.sbv2-nums .cs-row .cs-item { position: relative; }
+.sbv2-nums .cs-in { transform: scale(0.85); }
+.sbv2-nums .cs-item.on .cs-in { transform: scale(1.12); }
+.sbv2-num { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-elevated); font-family: var(--font-display); font-size: 0.95rem; }
+.sbv2-num:hover { border-color: var(--accent-audio); }
+.sbv2-nums .cs-item.on .sbv2-num { background: var(--accent-audio); border-color: var(--accent-audio); color: #04101c; }
+
+/* cover */
+.sbv2-cover { position: relative; width: min(56vw, 260px); aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--bg-elevated); }
+.sbv2-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sbv2-nocover { display: block; width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, var(--bg-elevated) 30%, var(--bg-inset)); }
+.sbv2-cover-play { position: absolute; right: 0.5rem; bottom: 0.5rem; width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 1px solid var(--accent-audio); background: rgba(6, 9, 17, 0.8); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.sbv2-cover-play:disabled { opacity: 0.4; cursor: default; }
+.sbv2-album-title { margin: 0.5rem 0 0; font-family: var(--font-display); font-size: 1.2rem; line-height: 1.15; }
+@media (min-width: 900px) {
+  .sbv2-cover { width: min(100%, 340px); }
+}
+
+/* tracks: a window of about three, faded at the foot, with a small arrow */
+.sbv2-tracks { position: relative; padding-bottom: 1.1rem; }
+.sbv2-track-list { list-style: none; margin: 0; padding: 0; max-height: 7.5rem; overflow-y: auto; scrollbar-width: none; }
+.sbv2-track-list::-webkit-scrollbar { display: none; }
+.sbv2-tracks.has-more .sbv2-track-list { -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.sbv2-tracks.open .sbv2-track-list { max-height: none; }
+.sbv2-track { display: grid; grid-template-columns: 1.9rem minmax(0, 1fr) auto auto; gap: 0.5rem; align-items: baseline; width: 100%; min-height: 2.5rem; padding: 0.45rem 0.25rem; background: none; border: 0; border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sbv2-track:hover .sbv2-track-t, .sbv2-track.now .sbv2-track-t { color: var(--accent-audio); }
+.sbv2-track-n { font-family: var(--font-display); color: var(--text-dim); font-size: 0.85rem; }
+.sbv2-track-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbv2-track-c { font-size: 0.8rem; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbv2-track-d { font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.sbv2-more { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 1.9rem; height: 1.1rem; display: grid; place-items: center; padding: 0; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-dim); cursor: pointer; }
+.sbv2-more:hover { color: var(--accent-audio); border-color: var(--accent-audio); }
+.sbv2-more.up svg { transform: rotate(180deg); }
+
+/* release notes */
+.sbv2-area-notes { min-height: 12rem; }
+.sbv2-prompt { font-family: var(--font-display); font-size: 1.4rem; color: var(--text-dim); margin: 0.5rem 0; }
+.sbv2-notes-head { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: center; justify-content: space-between; transition: opacity 0.2s ease; }
+.sbv2-notes-head.is-fading { opacity: 0; }
+.sbv2-branch-name { margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; }
+.sbv2-branch-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.sbv2-discuss { font-size: 0.85rem; padding: 0.25rem 0.6rem; }
+.sbv2-notes-body { margin-top: 0.8rem; }
+.sbv2-release { margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--accent-audio); }
+.sbv2-text { margin: 0; white-space: pre-line; line-height: 1.55; }
+
+/* gallery */
+.sbv2-gallery { display: flex; gap: 0.5rem; list-style: none; margin: 0; padding: 0 0 0.3rem; overflow-x: auto; scrollbar-width: thin; }
+.sbv2-gallery li { flex: 0 0 auto; }
+.sbv2-gallery button { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elevated); cursor: zoom-in; overflow: hidden; width: 7.5rem; height: 7.5rem; }
+.sbv2-gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ---- Chat on a phone: two grab bars on the right edge, and a sheet ---- */
+.chat-edge { position: fixed; right: 0; top: 40%; z-index: 40; display: none; flex-direction: column; gap: 0.45rem; }
+@media (max-width: 899px) { .chat-edge { display: flex; } }
+.chat-edge-bar { width: 0.45rem; height: 3.8rem; padding: 0; border: 0; border-radius: 999px 0 0 999px; background: var(--accent-audio); opacity: 0.7; cursor: pointer; box-shadow: 0 0 10px rgba(79, 168, 224, 0.45); }
+.chat-edge-bar:active { opacity: 1; }
+.chat-sheet { position: fixed; top: var(--nav-height, 3.6rem); right: 0; bottom: 0; left: 0; z-index: 70; display: flex; flex-direction: column; background: var(--bg); animation: chatSheetIn 0.22s ease-out; }
+@keyframes chatSheetIn { from { transform: translateX(100%); } to { transform: none; } }
+.chat-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); touch-action: pan-y; }
+.chat-sheet-name { font-family: var(--font-display); font-size: 1.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 0.4rem 0.4rem; }
+
+/* ---- Telemetry: Observatory ---- */
+.obs { display: flex; flex-direction: column; gap: 0.6rem; }
+.obs-view { position: relative; height: calc((100vh - 13rem) / var(--page-zoom, 1)); min-height: 20rem; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: radial-gradient(ellipse at 50% 40%, #0c1426 0%, var(--bg-inset) 75%); touch-action: none; cursor: grab; }
+.obs-view:active { cursor: grabbing; }
+@media (min-width: 900px) { .obs-view { height: calc((100vh - 17rem) / var(--page-zoom, 1)); } }
+.obs-field { position: absolute; left: 50%; top: 50%; width: 1800px; height: 1200px; margin-left: -900px; margin-top: -600px; }
+.obs-field.glide { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.obs-sky { position: absolute; inset: 0; color: #cfe6ff; pointer-events: none; }
+.obs-sky line { stroke: var(--accent-audio); stroke-opacity: 0.28; stroke-width: 1.5; }
+.obs-node { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 0.3rem; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; }
+.obs-dot { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-audio); box-shadow: 0 0 12px var(--accent-audio); }
+.obs-node.seed .obs-dot { width: 8px; height: 8px; opacity: 0.55; }
+.obs-node.on .obs-dot { outline: 2px solid var(--text); outline-offset: 3px; }
+.obs-label { font-size: 0.8rem; max-width: 14ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 6px var(--bg-inset); }
+.obs-hint { position: absolute; left: 0.6rem; bottom: 0.4rem; margin: 0; font-size: 0.75rem; color: var(--text-dim); pointer-events: none; }
+.obs-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.obs-pad { display: grid; grid-template-columns: repeat(3, 2.2rem); gap: 0.2rem; }
+.obs-key { width: 2.2rem; height: 2.2rem; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); font-size: 0.75rem; cursor: pointer; }
+.obs-key.obs-centre { border-color: var(--accent-audio); }
+.obs-act { width: 2.8rem; height: 2.8rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); cursor: pointer; }
+.obs-act:disabled { opacity: 0.28; cursor: default; }
+.obs-act.obs-star.on { color: var(--accent-audio); border-color: var(--accent-audio); }
+.obs-act.obs-console { width: auto; border-radius: var(--radius); padding: 0 0.8rem; font-size: 0.9rem; }
+.obs-act.obs-console kbd { font-size: 0.75rem; opacity: 0.7; }
+.obs-focus { margin-left: auto; font-family: var(--font-display); font-size: 1.2rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -11,6 +11,7 @@ import { HomePage } from "./pages/HomePage";
 import { GAME_RELEASED } from "./lib/roomFirst";
 const MiniChatWindowPage = lazy(() => import("./pages/MiniChatWindowPage").then((m) => ({ default: m.MiniChatWindowPage })));
 const SoundbayPage = lazy(() => import("./pages/SoundbayPage").then((m) => ({ default: m.SoundbayPage })));
+const SoundbayLegacyPage = lazy(() => import("./pages/SoundbayLegacyPage").then((m) => ({ default: m.SoundbayLegacyPage })));
 /** The 3D room is gated by GAME_RELEASED; until then its address lands on the branch page. */
 function RoomGate() {
   const { slug } = useParams();
@@ -179,6 +180,7 @@ export default function App() {
               <Route path="xenolab" element={<ResearchPage />} />
               <Route path="research" element={<Navigate to="/xenolab" replace />} />
               <Route path="soundbay" element={<SoundbayPage />} />
+              <Route path="soundbay-legacy" element={<SoundbayLegacyPage />} />
               <Route path="telemetry" element={<ConversationsPage />} />
               <Route path="conversations" element={<ConversationsRedirect />} />
               <Route path="members" element={<MembersPage />} />
