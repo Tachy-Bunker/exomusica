@@ -4,6 +4,7 @@ import { ttlCache } from "../lib/ttlCache.js";
 import { makeLimiter } from "../lib/resourceAccess.js";
 import { isPublicChannel } from "../lib/publicChannels.js";
 import { cleanEdges, hrefOf, keyOf, mergeNeighbors, parseKey, topPaths, type EntityType, type Neighbor } from "../lib/atlas.js";
+import { coverOf } from "../lib/albumArt.js";
 
 const SHOWN = { in: ["VISIBLE", "BABY_CRYSTALS"] as ("VISIBLE" | "BABY_CRYSTALS")[] };
 const mk = (type: EntityType, id: string | number, title: string, sub?: string, image?: string | null): Neighbor => ({ type, key: keyOf(type, id), title, href: hrefOf(type, String(id)), sub, image: image ?? null });
@@ -42,7 +43,7 @@ export async function describe(keys: string[]): Promise<Neighbor[]> {
   const add = (n: Neighbor) => out.set(n.key, n);
   if (by.branch) for (const b of await prisma.branch.findMany({ where: { slug: { in: by.branch }, visibility: SHOWN }, select: { slug: true, name: true, identityImageUrl: true, coverArtUrl: true } })) add(mk("branch", b.slug, b.name, undefined, b.identityImageUrl ?? b.coverArtUrl));
   if (by.study) for (const s of await prisma.study.findMany({ where: { slug: { in: by.study } }, select: { slug: true, title: true, backgroundUrl: true } })) add(mk("study", s.slug, s.title, undefined, s.backgroundUrl));
-  if (by.album) for (const a of await prisma.album.findMany({ where: { slug: { in: by.album }, branch: { visibility: SHOWN } }, select: { slug: true, title: true, coverArtUrl: true } })) add(mk("album", a.slug, a.title, undefined, a.coverArtUrl));
+  if (by.album) for (const a of await prisma.album.findMany({ where: { slug: { in: by.album }, branch: { visibility: SHOWN } }, select: { slug: true, title: true, coverArtUrl: true } })) add(mk("album", a.slug, a.title, undefined, coverOf(a)));
   if (by.wiki) for (const w of await prisma.wikiPage.findMany({ where: { slug: { in: by.wiki } }, select: { slug: true, title: true } })) add(mk("wiki", w.slug, w.title));
   if (by.news) for (const n of await prisma.blogPost.findMany({ where: { slug: { in: by.news }, publishedAt: { not: null } }, select: { slug: true, title: true, coverImageUrl: true } })) add(mk("news", n.slug, n.title, undefined, n.coverImageUrl));
   if (by.topic) for (const t of await prisma.forumChannel.findMany({ where: { slug: { in: by.topic }, kind: "DISCUSSION" }, select: { slug: true, name: true } })) add(mk("topic", t.slug, t.name));
@@ -81,7 +82,7 @@ async function around(type: EntityType, id: string): Promise<Around | null> {
         neighbors: [
           ...b.children.map((c) => mk("branch", c.slug, c.name, "grows from here", c.identityImageUrl ?? c.coverArtUrl)),
           ...b.studies.map((s) => mk("study", s.slug, s.title, "study", s.backgroundUrl)),
-          ...b.albums.map((a) => mk("album", a.slug, a.title, a.composer, a.coverArtUrl)),
+          ...b.albums.map((a) => mk("album", a.slug, a.title, a.composer, coverOf(a))),
         ],
       };
     }
@@ -127,7 +128,7 @@ async function around(type: EntityType, id: string): Promise<Around | null> {
         title: a.title,
         context: [mk("branch", a.branch.slug, a.branch.name, "branch", a.branch.identityImageUrl ?? a.branch.coverArtUrl)],
         conversation: [a.branch.channel && chatRef(a.branch.channel)].filter((x): x is ChatRef => !!x),
-        neighbors: [...more.map((x) => mk("album", x.slug, x.title, x.composer, x.coverArtUrl)), ...studies.map((x) => mk("study", x.slug, x.title, "study", x.backgroundUrl))],
+        neighbors: [...more.map((x) => mk("album", x.slug, x.title, x.composer, coverOf(x))), ...studies.map((x) => mk("study", x.slug, x.title, "study", x.backgroundUrl))],
       };
     }
     case "wiki": {

@@ -8,6 +8,10 @@ import { trackToDTO } from "../lib/embeds.js";
 import { saveSiteImage, saveGalleryFile, saveTrackFile } from "../lib/storage.js";
 import { isWaveProfile } from "../lib/waveProfile.js";
 import { probeAudioDuration, probeAudioDurationOfBuffer } from "../lib/audioProbe.js";
+import { artLookOf, coverOf, spiralSvg } from "../lib/albumArt.js";
+import { stripSource, unpackPoints } from "../lib/specStrip.js";
+import { drawStrip, readCachedStrip } from "../lib/stripJobs.js";
+import { UPLOADS_DIR } from "../lib/storage.js";
 
 export async function albumRoutes(app: FastifyInstance): Promise<void> {
   // Every track site-wide, shuffled server-side - powers the homepage's
@@ -72,6 +76,27 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  // The picture of an album with no cover: a spiral of its first track's measured spectrum (lib/albumArt.ts). The measurement is
+  // made in the background on first need, so a page never waits for it; until it is there, the picture is a plain spiral.
+  app.get<{ Params: { slug: string }; Querystring: { c?: string; o?: string; t?: string } }>("/api/albums/:slug/art.svg", async (req, reply) => {
+    const album = await prisma.album.findUnique({
+      where: { slug: req.params.slug },
+      select: {
+        slug: true,
+        title: true,
+        branch: { select: { slug: true, identityColor: true, artColor: true, artOpacity: true, artTheme: true } },
+        tracks: { orderBy: [{ position: "asc" }, { id: "asc" }], take: 1, select: { id: true, fileUrl: true } },
+      },
+    });
+    if (!album) return reply.code(404).type("text/plain").send("no such album");
+    const track = album.tracks[0];
+    const packed = track ? await readCachedStrip(track.id, track.fileUrl, 0) : null;
+    if (!packed && track && stripSource(track.fileUrl, UPLOADS_DIR)) drawStrip(track.id, track.fileUrl, 0).catch(() => {}); // measured in the background
+    const points = packed ? unpackPoints(packed) : null;
+    const svg = spiralSvg(points, artLookOf(album.branch, req.query), album.title);
+    return reply.header("cache-control", points ? "public, max-age=600" : "public, max-age=60").type("image/svg+xml; charset=utf-8").send(svg);
+  });
+
   app.get<{ Params: { slug: string } }>("/api/albums/:slug", async (req, reply) => {
     const album = await prisma.album.findUnique({
       where: { slug: req.params.slug },
@@ -100,7 +125,7 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       slug: album.slug,
       title: album.title,
       composer: album.composer,
-      coverArtUrl: album.coverArtUrl,
+      coverArtUrl: coverOf(album),
       description: album.description,
       contentMarkdown: album.contentMarkdown,
       ogTitle: album.ogTitle,

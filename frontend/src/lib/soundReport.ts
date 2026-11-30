@@ -116,6 +116,21 @@ export function kSubEnergies(samples: Float32Array, sr: number): number[] {
   return subEnergy;
 }
 
+/** Every channel's K-weighted 100 ms energies, summed the way BS.1770 adds channels: each counts once, surround channels 1.41, and the LFE
+ *  channel of a 5.1 file not at all. This is the whole file, at the rate it was decoded; a meter reads the same thing. */
+export function channelSubEnergies(channels: Float32Array[], sr: number): number[] {
+  const n = channels.length;
+  let sum: number[] = [];
+  for (let c = 0; c < n; c++) {
+    const w = n === 6 ? (c === 3 ? 0 : c >= 4 ? 1.41 : 1) : 1;
+    if (w === 0) continue;
+    const e = kSubEnergies(channels[c], sr);
+    if (sum.length === 0) sum = e.map((v) => w * v);
+    else for (let i = 0; i < e.length && i < sum.length; i++) sum[i] += w * e[i];
+  }
+  return sum;
+}
+
 /** Gated integrated loudness (BS.1770 / EBU R128) and loudness range from 100 ms energies (summed over channels for multichannel). */
 export function loudnessFromSub(subEnergy: number[]) {
   const lufs = (ms: number) => -0.691 + 10 * Math.log10(ms);
@@ -265,14 +280,15 @@ const percentile = (sorted: number[], q: number) => sorted[Math.min(sorted.lengt
 export function measureSound(
   samples: Float32Array,
   sr: number,
-  meta: { fileName: string; stereo?: StereoInfo | null; truncated?: boolean; reducedRate?: boolean },
+  meta: { fileName: string; stereo?: StereoInfo | null; truncated?: boolean; reducedRate?: boolean; loudSub?: number[] | null },
   stage: (name: string) => void = () => {},
 ): SoundReport {
   const duration = samples.length / sr;
   stage("Levels");
   const lv = levels(samples, sr);
   stage("Loudness");
-  const loud = streamLoudness(samples, sr);
+  // the loudness comes from every channel of the whole file when the caller measured it (the mono mix here is only the first 10 minutes)
+  const loud = meta.loudSub && meta.loudSub.length > 0 ? loudnessFromSub(meta.loudSub) : streamLoudness(samples, sr);
 
   stage("Pitch");
   const p = yinPitch(samples, sr, 0, duration, { hopSec: 0.02 });

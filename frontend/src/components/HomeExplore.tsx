@@ -41,7 +41,9 @@ const GridTile = memo(function GridTile({ b, x, y, on, onChoose }: { b: HomeBran
  * and gentle on arrival, and a card tells you about it. The branch that is playing is followed automatically. The full interactive map opens
  * full screen from the button in the window's corner; nothing heavy loads until then.
  */
-export function HomeExplore({ branches, openFull = false, initialSlug = null }: { branches: HomeBranch[]; openFull?: boolean; initialSlug?: string | null }) {
+export function HomeExplore({ branches: allBranches, openFull = false, initialSlug = null }: { branches: HomeBranch[]; openFull?: boolean; initialSlug?: string | null }) {
+  const branches = useMemo(() => allBranches.filter((b) => b.tracks > 0), [allBranches]); // a branch with no tracks has nothing to show here
+  const trackedSlugs = useMemo(() => new Set(branches.map((b) => b.slug)), [branches]);
   const { user } = useAuth();
   const play = useAudioStore((s) => s.play);
   const addToQueue = useAudioStore((s) => s.addToQueue);
@@ -265,7 +267,7 @@ export function HomeExplore({ branches, openFull = false, initialSlug = null }: 
           <button type="button" className="btn explore-full-close" onClick={closeFullScreen} data-testid="explore-full-close">Close map</button>
           {fullBranches ? (
             <div className="homepage-fill" style={{ height: "calc(100dvh / var(--page-zoom, 1))" }}>
-              <SpaceMap branches={fullBranches} centerLabel={user ? "Log" : "Join"} centerHref={user ? "/wiki" : "/join"} />
+              <SpaceMap branches={fullBranches.filter((b) => trackedSlugs.has(b.slug))} centerLabel={user ? "Log" : "Join"} centerHref={user ? "/wiki" : "/join"} />
             </div>
           ) : (
             <p className="home-dim" style={{ padding: "2rem" }}>Loading the map…</p>

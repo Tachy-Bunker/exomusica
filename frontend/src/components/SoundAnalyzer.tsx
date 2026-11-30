@@ -89,7 +89,7 @@ export function SoundAnalyzer() {
       };
       worker.onerror = () => { setPhase({ name: "error", message: "The analysis stopped unexpectedly." }); worker.terminate(); };
       setPhase({ name: "measuring", file: src.name, stage: "Starting" });
-      worker.postMessage({ samples: d.samples, sampleRate: d.sampleRate, fileName: src.name, stereo: d.stereo, truncated: d.truncated, reducedRate: d.reducedRate }, [d.samples.buffer]);
+      worker.postMessage({ samples: d.samples, sampleRate: d.sampleRate, fileName: src.name, stereo: d.stereo, truncated: d.truncated, reducedRate: d.reducedRate, loudSub: d.loudSub }, [d.samples.buffer]);
     } catch (err) {
       setPhase({ name: "error", message: err instanceof Error ? err.message : "Could not read that file." });
     }

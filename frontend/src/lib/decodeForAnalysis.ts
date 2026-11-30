@@ -1,7 +1,7 @@
 // Decodes a user's audio file for the Analyzer: mono, capped in length, and at a lower rate for big files so weak devices cope.
-import { MAX_ANALYSIS_SEC, type StereoInfo } from "./soundReport";
+import { MAX_ANALYSIS_SEC, channelSubEnergies, type StereoInfo } from "./soundReport";
 
-export interface Decoded { samples: Float32Array; sampleRate: number; stereo: StereoInfo | null; truncated: boolean; reducedRate: boolean }
+export interface Decoded { samples: Float32Array; sampleRate: number; stereo: StereoInfo | null; truncated: boolean; reducedRate: boolean; loudSub: number[] }
 
 export const BIG_FILE_BYTES = 12 * 1024 * 1024;
 
@@ -45,5 +45,7 @@ export async function decodeForAnalysis(blob: Blob): Promise<Decoded> {
   const channels = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
   const max = Math.floor(MAX_ANALYSIS_SEC * buf.sampleRate);
   const { mono, stereo } = mixDown(channels, max);
-  return { samples: mono, sampleRate: buf.sampleRate, stereo, truncated: buf.length > max, reducedRate };
+  // the integrated loudness is measured on every channel of the whole file, not on the mono mix (which is cut short and is half the power of a stereo file)
+  const loudSub = channelSubEnergies(channels, buf.sampleRate);
+  return { samples: mono, sampleRate: buf.sampleRate, stereo, truncated: buf.length > max, reducedRate, loudSub };
 }

@@ -4,6 +4,7 @@ import { PUBLIC_CHANNEL_FILTER, isPublicChannel, plainExcerpt, attachmentOnlyLab
 import { fillTokens, hasTokens } from "../lib/newsTokens.js";
 import { getTokenStats } from "../lib/milestones.js";
 import { mergeActivity, onePerChannel, studyLabel, lastActiveAt, releaseFormat, type ActivityItem } from "../lib/homeFeed.js";
+import { coverOf } from "../lib/albumArt.js";
 
 const CACHE_MS = 30_000;
 const NOT_HIDDEN = { visibility: { not: "HIDDEN" as const } };
@@ -24,7 +25,7 @@ async function pinnedReleases(): Promise<ActivityItem[]> {
     prisma.playlist.findMany({ where: { id: { in: ids("playlist") } }, select: { id: true, slug: true, title: true, previewImageUrl: true, owner: { select: { username: true } } } }),
   ]);
   const byKey = new Map<string, ActivityItem>();
-  for (const a of albumRows) byKey.set(`album:${a.id}`, { kind: "album", label: "Album", title: a.title, by: null, text: "", detail: a.branch.name, href: `/album/${a.slug}`, at: 0, image: a.coverArtUrl, format: releaseFormat(a._count.tracks) });
+  for (const a of albumRows) byKey.set(`album:${a.id}`, { kind: "album", label: "Album", title: a.title, by: null, text: "", detail: a.branch.name, href: `/album/${a.slug}`, at: 0, image: coverOf(a), format: releaseFormat(a._count.tracks) });
   for (const a of memberRows) byKey.set(`member:${a.id}`, { kind: "album", label: "Member release", title: a.title, by: a.owner.username, text: "", detail: "", href: `/community-album/${a.slug}`, at: 0, image: a.coverArtUrl, format: releaseFormat(a._count.tracks) });
   for (const p of playlistRows) byKey.set(`playlist:${p.id}`, { kind: "mix", label: "Community playlist", title: p.title, by: p.owner.username, text: "", detail: "", href: `/playlist/${p.slug}`, at: 0, image: p.previewImageUrl, format: "Mix" });
   return rows.map((r) => byKey.get(`${r.kind}:${r.refId}`)).filter((x): x is ActivityItem => !!x);
@@ -154,7 +155,7 @@ async function buildHome() {
   }));
 
   const none = { by: null, text: "" } as const;
-  const albumItem = (a: (typeof albums)[number]): ActivityItem => ({ ...none, kind: "album", label: "New album", title: a.title, detail: `${a.branch.name} · ${a._count.tracks} track${a._count.tracks === 1 ? "" : "s"}`, href: `/album/${a.slug}`, at: a.createdAt.getTime(), image: a.coverArtUrl, format: releaseFormat(a._count.tracks) });
+  const albumItem = (a: (typeof albums)[number]): ActivityItem => ({ ...none, kind: "album", label: "New album", title: a.title, detail: `${a.branch.name} · ${a._count.tracks} track${a._count.tracks === 1 ? "" : "s"}`, href: `/album/${a.slug}`, at: a.createdAt.getTime(), image: coverOf(a), format: releaseFormat(a._count.tracks) });
   const items: ActivityItem[] = [
     ...chatItems,
     ...albums.slice(0, 3).map(albumItem),

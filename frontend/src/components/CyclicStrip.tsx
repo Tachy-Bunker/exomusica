@@ -79,7 +79,7 @@ export function CyclicStrip({ count, index, onIndex, pitch, visible, label, rend
     }
     const d = ringDistance(i, index, count);
     if (Math.abs(d) > reach) continue;
-    const at = d - frac;
+    const at = d + frac; // the items follow the finger: dragging right moves them right
     items.push(
       <button key={i} type="button" className={`cs-item${on ? " on" : ""}`} style={{ transform: `translate(calc(-50% + ${at.toFixed(3)} * var(--cs-pitch)), -50%)` }} aria-current={on ? "true" : undefined} aria-label={label(i)} onClick={() => click(i)} data-testid={testId ? `${testId}-item` : undefined} tabIndex={on ? 0 : -1}>
         <span className="cs-in">{renderItem(i, on)}</span>

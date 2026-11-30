@@ -18,12 +18,13 @@ import { TypeGlyph } from "./Plate";
  * The radio faceplate under the header: a readout of where you are (every thing has a frequency), its name, what it belongs to (the "up" edge),
  * and the buttons for the things you carry and the terminal. It is the same on every page so the site feels like one instrument.
  */
-export function Faceplate({ focus, section, around, onAround, aroundCount, center }: {
+export function Faceplate({ focus, section, around, onAround, aroundOpen, aroundCount, center }: {
   center?: React.ReactNode;
   focus: { type: Peek["type"]; id: string } | null;
   section: string | null;
   around: Around | null;
   onAround: () => void;
+  aroundOpen: boolean;
   aroundCount: number;
 }) {
   const { user } = useAuth();
@@ -41,13 +42,11 @@ export function Faceplate({ focus, section, around, onAround, aroundCount, cente
   }, [user]);
   const pocketCount = usePocketStore((s) => s.items.length);
   const dragging = useDragStore((s) => !!s.active);
-  const togglePocket = usePocketStore((s) => s.setOpen);
-  const pocketOpen = usePocketStore((s) => s.open);
   const showTerminal = useTerminalStore((s) => s.show);
   const readout = focus ? showFreq(freqOf(focus.type, focus.id)) : "---.---";
   const name = focus ? (around?.title ?? focus.id.replace(/-/g, " ")) : (section ?? "exomusica");
   return (
-    <div className={`faceplate${center ? " has-center" : ""}`} data-testid="faceplate" role="region" aria-label="Where you are">
+    <div className={`faceplate${center ? " has-center" : ""}${focus ? " has-focus" : ""}`} data-testid="faceplate" role="region" aria-label="Where you are">
       <span className="fp-readout" data-testid="fp-readout" aria-label={focus ? `Frequency ${readout}` : "No frequency"}>{readout}<i aria-hidden="true">MHz</i></span>
       <span className="fp-name" data-testid="fp-name">
         {focus && <span className="fp-kind"><TypeGlyph type={focus.type} size={13} /> {TYPE_LABEL[focus.type]}</span>}
@@ -64,10 +63,6 @@ export function Faceplate({ focus, section, around, onAround, aroundCount, cente
       <span className="fp-spacer" />
       {center}
       {center && <span className="fp-spacer" />}
-      <button type="button" className="fp-btn fp-around" onClick={onAround} aria-label={`Around here (${aroundCount})`} data-testid="fp-around" disabled={aroundCount === 0}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg>
-        <span className="fp-btn-label">Around</span>{aroundCount > 0 && <em>{aroundCount}</em>}
-      </button>
       <ZoomMenu />
       {lens.allowed && !classicMode && <span className="fp-tipwrap">
         <button type="button" className={`fp-btn${lens.on ? " fp-on" : ""}`} onClick={lens.toggle} aria-pressed={lens.on} aria-label="Probe mode: examine things and see what travellers left here" aria-describedby="fp-lens-tip" data-testid="fp-lens">
@@ -80,9 +75,10 @@ export function Faceplate({ focus, section, around, onAround, aroundCount, cente
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
         <span className="fp-btn-label">Post</span>{unread + unreadPms > 0 && <em>{unread + unreadPms}</em>}
       </Link>}
-      <button type="button" className={`fp-btn${dragging ? " fp-drop-hot" : ""}`} onDragOver={allowDrop} onDrop={dropToPocket} onClick={() => togglePocket(!pocketOpen)} aria-expanded={pocketOpen} aria-label={`Pocket (${pocketCount})`} data-testid="fp-pocket">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M3 9.5h18" /><path d="M5.2 9.5l1.7 9.6a1 1 0 0 0 1 .9h8.2a1 1 0 0 0 1-.9l1.7-9.6" /><path d="M8.2 9.5L12 4l3.8 5.5" /><path d="M9.6 13v3.8M12 13v3.8M14.4 13v3.8" /></svg>
-        <span className="fp-btn-label">Pocket</span>{pocketCount > 0 && <em>{pocketCount}</em>}
+      {/* Around here and the pocket are one button now: the sheet it opens lists what is around this page and what you carry. Things can be dropped on it. */}
+      <button type="button" className={`fp-btn fp-around${dragging ? " fp-drop-hot" : ""}`} onClick={onAround} onDragOver={allowDrop} onDrop={dropToPocket} aria-expanded={aroundOpen} aria-label={`Around here and your pocket (${aroundCount + pocketCount})`} title="Around here, and your pocket" data-testid="fp-around">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg>
+        <span className="fp-btn-label">Around</span>{aroundCount + pocketCount > 0 && <em>{aroundCount + pocketCount}</em>}
       </button>
       <button type="button" className="fp-btn" onClick={() => showTerminal()} aria-label="Open the Master Terminal (Ctrl+K)" title="Master Terminal · Ctrl+K" data-testid="fp-terminal">
         <span aria-hidden="true" className="fp-prompt">›_</span>

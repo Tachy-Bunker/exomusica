@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { focusOf, hrefOf, keyOf, peekOf, type Entity, type Peek } from "../lib/atlas";
 import { sectionOf } from "../lib/navSections";
@@ -77,6 +77,8 @@ export function AtlasShell() {
   const pocket = usePocketStore();
   const openChat = useChatDockStore((s) => s.openChat);
   const [sheet, setSheet] = useState(false);
+  const aroundOpen = sheet || pocket.open; // "Around here" and the pocket share one sheet
+  const closeAround = useCallback(() => { setSheet(false); pocket.setOpen(false); }, [pocket.setOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const section = sectionOf(loc.pathname);
   const isDesktop = useIsDesktop();
 
@@ -95,7 +97,7 @@ export function AtlasShell() {
 
   return (
     <>
-      <Faceplate focus={focus} section={section ? SECTION_NAME[section] : null} around={around} aroundCount={aroundCount} onAround={() => { setSheet((s) => !s); pocket.setOpen(false); }} center={isDesktop ? <Relations there={there.slice(0, 6)} neighbors={neighbors.slice(0, 8)} /> : undefined} />
+      <Faceplate focus={focus} section={section ? SECTION_NAME[section] : null} around={around} aroundCount={aroundCount} aroundOpen={aroundOpen} onAround={() => (aroundOpen ? closeAround() : setSheet(true))} center={isDesktop ? <Relations there={there.slice(0, 6)} neighbors={neighbors.slice(0, 8)} /> : undefined} />
 
       {/* Wide screens: "you were here" and "nearby" sit in the middle of the faceplate (hover to drop them down); the conversation is the button at the bottom. */}
       {chat && (
@@ -104,28 +106,27 @@ export function AtlasShell() {
         </button>
       )}
 
-      {sheet && (
-        <Panel label="Around here" onClose={() => setSheet(false)} testid="around-sheet">
+      {aroundOpen && (
+        <Panel label="Around here" onClose={closeAround} testid="around-sheet">
           {around && around.context.length > 0 && <><h3>Belongs to</h3>{around.context.map((c) => <Plate key={c.key} peek={c} edge="top"><Take e={c} /></Plate>)}</>}
-          {chat && <><h3>Conversation</h3><button type="button" className="btn" onClick={() => { startChat(chat); setSheet(false); }}>💬 {chat.name}</button></>}
+          {chat && <><h3>Conversation</h3><button type="button" className="btn" onClick={() => { startChat(chat); closeAround(); }}>💬 {chat.name}</button></>}
           {neighbors.length > 0 && <><h3>Nearby</h3>{neighbors.map((n) => <Plate key={n.key} peek={n} edge="right"><Take e={n} /></Plate>)}</>}
           {there.length > 0 && <><h3>You were here</h3>{there.map((t) => <Plate key={`${t.type}:${t.id}`} peek={peekOf({ type: t.type, id: t.id, title: t.title })} edge="left"><Take e={t} /></Plate>)}</>}
           {aroundCount === 0 && <p className="dim">{operator.quiet}</p>}
-        </Panel>
-      )}
-      {pocket.open && (
-        <Panel label="Pocket" onClose={() => pocket.setOpen(false)} testid="pocket-tray">
-          {pocket.items.length === 0 ? <p className="dim">{operator.pocketEmpty}</p> : pocket.items.map((p) => (
-            <Plate key={p.key} peek={peekOf({ type: p.type, id: p.id, title: p.title })} edge="top" onPick={() => { setArrival("top"); pocket.setOpen(false); }}>
-              {hasComposer() && <button type="button" className="plate-take plate-send" onClick={() => insertIntoChat(chatLinkText(p.title, hrefOf(p.type, p.id)))} aria-label={`Paste ${p.title} into the chat`} title="Paste into the chat" data-testid="pocket-send">↵</button>}
-              <button type="button" className="plate-take" onClick={() => pocket.remove(p.key)} aria-label={`Take ${p.title} out of your pocket`} title="Drop" data-testid="pocket-drop">×</button>
-            </Plate>
-          ))}
-          {focusEntity && !pocket.items.some((p) => p.key === keyOf(focusEntity.type, focusEntity.id)) && (
-            <button type="button" className="btn" onClick={() => pocket.add(focusEntity)} data-testid="pocket-take-here">Pick up this page</button>
-          )}
-          {pocket.items.length > 0 && <button type="button" className="btn" onClick={pocket.clear}>Empty pocket</button>}
-          <p className="dim fp-hint">Drag an item into a chat, or press ↵ beside it, to share its link.</p>
+          <section className="fp-pocket" data-testid="pocket-tray" aria-label="Your pocket">
+            <h3>Pocket</h3>
+            {pocket.items.length === 0 ? <p className="dim">{operator.pocketEmpty}</p> : pocket.items.map((p) => (
+              <Plate key={p.key} peek={peekOf({ type: p.type, id: p.id, title: p.title })} edge="top" onPick={() => { setArrival("top"); closeAround(); }}>
+                {hasComposer() && <button type="button" className="plate-take plate-send" onClick={() => insertIntoChat(chatLinkText(p.title, hrefOf(p.type, p.id)))} aria-label={`Paste ${p.title} into the chat`} title="Paste into the chat" data-testid="pocket-send">↵</button>}
+                <button type="button" className="plate-take" onClick={() => pocket.remove(p.key)} aria-label={`Take ${p.title} out of your pocket`} title="Drop" data-testid="pocket-drop">×</button>
+              </Plate>
+            ))}
+            {focusEntity && !pocket.items.some((p) => p.key === keyOf(focusEntity.type, focusEntity.id)) && (
+              <button type="button" className="btn" onClick={() => pocket.add(focusEntity)} data-testid="pocket-take-here">Pick up this page</button>
+            )}
+            {pocket.items.length > 0 && <button type="button" className="btn" onClick={pocket.clear}>Empty pocket</button>}
+            <p className="dim fp-hint">Drag an item into a chat, or press ↵ beside it, to share its link. Drop anything on the Around button to keep it.</p>
+          </section>
         </Panel>
       )}
       <Landmarks focusKey={focusKey} />

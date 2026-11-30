@@ -117,39 +117,11 @@ function TicketStubs({ events }: { events: HomeEvent[] }) {
 }
 
 /** A cover with no picture still gets a colour of its own, from its title. */
-const coverColour = (title: string) => {
-  let h = 0;
-  for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `hsl(${h % 360} 42% 36%)`;
-};
-
-/** Releases as a sleeve wall: square covers, a LP / EP / Single / Mix chip, and the cover slides out to show the record on hover. Covers are real images (lazy and async), so the page only downloads the ones that scroll into view. */
-function SleeveWall({ items }: { items: HomeActivity[] }) {
-  return (
-    <ul className="sleeve-wall" aria-label="Releases">
-      {items.map((a) => (
-        <li key={`${a.kind}-${a.href}`}>
-          <Link to={a.href} className="sleeve">
-            <span className="sleeve-art" aria-hidden="true">
-              <span className="sleeve-disc" />
-              <span className="sleeve-cover" style={a.image ? undefined : { background: coverColour(a.title) }}>
-                {a.image && <img className="sleeve-img" src={a.image} alt="" loading="lazy" decoding="async" />}
-                {a.format && <span className="sleeve-chip">{a.format}</span>}
-              </span>
-            </span>
-            <span className="sleeve-title">{a.title}</span>
-            {a.by && <span className="sleeve-by home-dim">{a.by}</span>}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** The community at a glance: conversations, members, Exo-Events and Releases. Playlists and members' own music are Releases. */
 function HappeningNow({ activity, releases, members, events, crew }: { activity: HomeActivity[]; releases: HomeActivity[]; members: number; events: HomeEvent[]; crew: HomeCrew[] }) {
   const chats = activity.filter((a) => a.kind === "chat").slice(0, 4);
   const other = activity.filter((a) => !["chat", "member", "album", "mix"].includes(a.kind)).slice(0, 6);
+  const rows = [...releases, ...other];
   return (
     <div className="hb-grid" data-testid="activity">
       <section className="hb" aria-labelledby="hb-conv" data-testid="hb-conversations">
@@ -167,8 +139,8 @@ function HappeningNow({ activity, releases, members, events, crew }: { activity:
       </section>
       <section className="hb hb--releases" aria-labelledby="hb-other" data-testid="hb-other">
         <h3 id="hb-other" className="hb-title"><span className="hb-glyph" aria-hidden="true">◆</span>Releases</h3>
-        {releases.length ? <SleeveWall items={releases} /> : <p className="home-dim">Nothing new released yet.</p>}
-        {other.length > 0 && <ul className="hb-list">{other.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul>}
+        {/* Releases are written out like the other kinds of news: title, who, and when. No cover art here. */}
+        {rows.length ? <ul className="hb-list">{rows.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">Nothing new released yet.</p>}
       </section>
     </div>
   );
@@ -248,13 +220,6 @@ export function HomePage() {
               <Link className="home-chip home-chip-alert" to="/pms">New message</Link>
             </div>
           )}
-          {myStudies && myStudies[0] && (
-            <Link className="home-card home-continue" to={`/study/${myStudies[0].slug}`}>
-              <span className="home-card-tag">Continue your latest study</span>
-              <span className="home-card-title">{myStudies[0].title}</span>
-              <span className="home-dim">{timeAgo(new Date(myStudies[0].updatedAt).getTime())}</span>
-            </Link>
-          )}
         </header>
       ) : (
         <header className="home-hero home-hero-guest" data-testid="home-visitor-hero">
@@ -323,6 +288,16 @@ export function HomePage() {
         <section className="home-join" data-testid="home-join-band" aria-label="Join" data-tour="join">
           <p className="home-dim home-join-text">To chat, create studies, share music, and participate in our cause of musical innovation!</p>
           <Link className="btn btn-primary" to="/join" data-testid="join-us">Join us</Link>
+        </section>
+      )}
+
+      {user && myStudies && myStudies[0] && (
+        <section className="home-section" aria-label="Continue your latest study" data-testid="home-continue-section">
+          <Link className="home-card home-continue" to={`/study/${myStudies[0].slug}`} data-testid="home-continue">
+            <span className="home-card-tag">Continue your latest study</span>
+            <span className="home-card-title">{myStudies[0].title}</span>
+            <span className="home-dim">{timeAgo(new Date(myStudies[0].updatedAt).getTime())}</span>
+          </Link>
         </section>
       )}
     </div>

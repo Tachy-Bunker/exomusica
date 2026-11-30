@@ -25,6 +25,15 @@ export function youTubeId(url: string): string | null {
   return m ? m[1] : null;
 }
 
+/** Where a YouTube link starts, in seconds: ?t=90, ?t=1m30s, &start=90 or #t=90 (any of them, in any order); 0 when it has none. */
+export function youTubeStart(url: string): number {
+  const m = url.match(/[?&#](?:t|start)=((?:\d+h)?(?:\d+m)?(?:\d+s?)?)(?![\dA-Za-z])/i);
+  if (!m || !m[1]) return 0;
+  const p = m[1].match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i);
+  if (!p) return 0;
+  return Number(p[1] ?? 0) * 3600 + Number(p[2] ?? 0) * 60 + Number(p[3] ?? 0);
+}
+
 export const isGifUrl = (url: string) => /\.gif(?:[?#]|$)/i.test(url);
 
 const CONSENT_KEY = "exomusica_youtube_consent_v1";

@@ -193,6 +193,9 @@ model Branch {
   identitySecondaryImageUrl String? // the branch's SECONDARY image: the soft background of its tile and of the homepage module when it is chosen
   reactionEmojiIds    Int[]       @default([]) // the emoji this branch's chat offers first when reacting (its own reaction culture)
   identityBgOpacity   Float?      // how strongly the branch's images show as backgrounds (0.05 - 0.9). null = each place's own soft default
+  artColor            String?     // colour of the generated picture for this branch's albums that have no cover (#rrggbb). null = the branch's colour
+  artOpacity          Float?      // how strongly that generated picture's lines show (0.1 - 1). null = full
+  artTheme            String?     // the ground of that picture: "dark" or "light". null = dark
   previewAttachmentId Int?        @unique
   sampleTrackId       Int?        // a track already on the site, offered as the branch's sample (instead of a chat file)
   sampleTrack         Track?      @relation("BranchSampleTrack", fields: [sampleTrackId], references: [id], onDelete: SetNull)

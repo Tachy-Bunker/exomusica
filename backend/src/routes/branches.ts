@@ -5,6 +5,7 @@ import { identityProblem, normalizeColor } from "../lib/branchIdentity.js";
 import { collectBranchImages } from "../lib/branchImages.js";
 import { trackToDTO } from "../lib/embeds.js";
 import { MILESTONES } from "../lib/milestonesCore.js";
+import { coverOf } from "../lib/albumArt.js";
 
 interface CreateBranchBody {
   slug: string;
@@ -146,7 +147,7 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
       slug: a.slug,
       title: a.title,
       composer: a.composer,
-      coverArtUrl: a.coverArtUrl,
+      coverArtUrl: coverOf(a),
       trackCount: a._count.tracks,
       previewTrack: a.tracks[0] ? trackToDTO(a.tracks[0]) : null,
     }));
@@ -224,6 +225,9 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
       identityImageUrl: string | null;
       identitySecondaryImageUrl: string | null;
       identityBgOpacity: number | null;
+      artColor: string | null;
+      artOpacity: number | null;
+      artTheme: "dark" | "light" | null;
       reactionEmojiIds: number[];
     }>;
   }>("/api/admin/branches/:id", { preHandler: requireAdmin }, async (req, reply) => {
@@ -241,6 +245,7 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
     }
     if (typeof data.longDescription === "string") data.longDescription = data.longDescription.trim() || null; // an empty box means none
     if (typeof data.identityColor === "string") data.identityColor = normalizeColor(data.identityColor)!;
+    if (typeof data.artColor === "string") data.artColor = normalizeColor(data.artColor)!;
     const branch = await prisma.branch.update({ where: { id: Number(req.params.id) }, data });
     await prisma.auditLog.create({
       data: { actorId: req.user!.id, action: "branch.update", targetType: "Branch", targetId: branch.id, meta: req.body },

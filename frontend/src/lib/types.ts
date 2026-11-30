@@ -69,6 +69,9 @@ export interface Branch {
   longDescription?: string | null;
   identitySecondaryImageUrl?: string | null;
   identityBgOpacity?: number | null;
+  artColor?: string | null; // colour of the generated picture for albums with no cover (null = the branch's colour)
+  artOpacity?: number | null; // how strongly that picture's lines show (null = full)
+  artTheme?: "dark" | "light" | null; // its ground (null = dark)
   reactionEmojiIds?: number[];
   channel: { id: number; slug: string; discordChannelId: string | null; discordWebhookUrl: string | null } | null;
 }

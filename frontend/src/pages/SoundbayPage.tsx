@@ -42,6 +42,8 @@ interface AlbumDetail {
 }
 
 const FADE_MS = 200;
+/** The shuffle-everything button is hidden for now (its place is the Play all button that was here). */
+const SHOW_SHUFFLE = false;
 let queueToken = 0; // bumped whenever an album is started, so a slower earlier one never queues its tracks after a later choice
 
 /** Holds the last value for a moment after the target changes, so the old content can fade out before the new one fades in. */
@@ -89,7 +91,7 @@ function SoundbayView() {
   const closeChat = () => setChatOpen(false);
 
   // ---- the branch: the first one named in the address (open=...), if it exists
-  const everyBranch = useMemo<HomeBranch[]>(() => home?.branches ?? [], [home]);
+  const everyBranch = useMemo<HomeBranch[]>(() => (home?.branches ?? []).filter((b) => b.tracks > 0), [home]); // a branch with no tracks has nothing to play
   const openRaw = params.get("open");
   const selectedSlug = useMemo(() => parseOpenList(openRaw).find((s) => everyBranch.some((b) => b.slug === s)) ?? null, [openRaw, everyBranch]);
   const selected = everyBranch.find((b) => b.slug === selectedSlug) ?? null;
@@ -244,18 +246,21 @@ function SoundbayView() {
 
   return (
     <div className="home-page space-page sbv2-page" data-testid="soundbay-page" data-open={selected ? 1 : 0}>
-      <header className="home-hero sbv2-head">
-        <h1>Soundbay</h1>
-        <div className="sb-head-actions">
-          <button type="button" className="btn icon-btn title-btn" onClick={copyLink} aria-label="Copy a link to this view" title="Copy a link to this view" data-testid="copy-link">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.7-1.7" /></svg>
-          </button>
-          <button type="button" className="btn btn-primary icon-btn title-btn" onClick={shuffleAll} aria-label="Shuffle everything" title="Shuffle everything" data-testid="shuffle-all"><PlayIcon size={18} /></button>
-          <Link className="btn title-btn sbv2-old" to="/soundbay-legacy">Previous Soundbay</Link>
-        </div>
+      <header className="sbv2-head">
+        <h1 className="sr-only">Soundbay</h1>
+        {SHOW_SHUFFLE && <button type="button" className="btn btn-primary icon-btn title-btn" onClick={shuffleAll} aria-label="Shuffle everything" title="Shuffle everything" data-testid="shuffle-all"><PlayIcon size={18} /></button>}
+        <Link className="btn title-btn sbv2-old" to="/soundbay-legacy">Previous Soundbay</Link>
       </header>
 
       <div className="sbv2" data-idle={idle ? 1 : 0}>
+        {/* Before any branch is chosen: a cue next to the branch row, pointing at it (above on a phone, below on a desktop). */}
+        <div className="sbv2-area sbv2-area-cue" aria-hidden={!idle}>
+          {idle && (
+            <p className={`sbv2-cue${isDesktop ? " below" : ""}`} data-testid="sbv2-cue">
+              {isDesktop ? <><span className="sbv2-cue-text">Tap a branch below</span><CueArrow up={false} /></> : <><CueArrow up /><span className="sbv2-cue-text">Tap a branch above</span></>}
+            </p>
+          )}
+        </div>
         {/* Branches: the ring. Chosen is larger, with its name on its picture. */}
         <div className="sbv2-area sbv2-area-branches" data-testid="sbv2-branches-area">
           {ring.length === 0 ? <p className="home-dim">No branches yet.</p> : (
@@ -312,15 +317,14 @@ function SoundbayView() {
 
         {/* Release notes: the chosen branch and album, and what the album says about itself. */}
         <div className={`sbv2-area sbv2-area-notes${!idle && albumSwap.fading ? " is-fading" : ""}`} data-testid="sbv2-notes">
-          {idle ? (
-            <p className="sbv2-prompt">Choose a branch below…</p>
-          ) : (
+          {idle ? null : (
             <>
               <div className={`sbv2-notes-head${branchSwap.fading ? " is-fading" : ""}`}>
                 <h2 className="sbv2-branch-name">{selected?.name}</h2>
                 <div className="sbv2-branch-actions">
                   {selected?.chatSlug && <button type="button" className="btn sbv2-discuss" onClick={discuss} data-testid="sbv2-discuss">Discussion</button>}
                   <Link className="btn sbv2-discuss" to={`/branch/${selected?.slug ?? ""}`}>Branch page</Link>
+                  <button type="button" className="btn sbv2-discuss" onClick={copyLink} aria-label="Copy a link to this view" title="Copy a link to this view" data-testid="copy-link">Copy link</button>
                 </div>
               </div>
               {shownAlbum ? (
@@ -362,6 +366,15 @@ function SoundbayView() {
         <ShareAutoplay ready tracks={linkedAlbum.tracks.map((t) => ({ id: t.id, source: t.source, title: t.title, composer: t.composer }))} request={autoplayRequest} start={startFrom(linkedAlbum.tracks)} />
       )}
     </div>
+  );
+}
+
+/** The arrow of the cue: up when the branches are above it, down when they are below. */
+function CueArrow({ up }: { up: boolean }) {
+  return (
+    <svg className="sbv2-cue-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {up ? <path d="M12 20V5M5 11l7-7 7 7" /> : <path d="M12 4v15M5 13l7 7 7-7" />}
+    </svg>
   );
 }
 

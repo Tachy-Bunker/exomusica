@@ -19,6 +19,10 @@ export function BranchIdentityAdminPage() {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [secondaryUrl, setSecondaryUrl] = useState<string | null>(null);
   const [bgOpacity, setBgOpacity] = useState<number | null>(null);
+  const [artColor, setArtColor] = useState<string | null>(null);
+  const [artOpacity, setArtOpacity] = useState<number | null>(null);
+  const [artTheme, setArtTheme] = useState<"dark" | "light" | null>(null);
+  const [sampleSlug, setSampleSlug] = useState<string | null>(null); // an album of this branch, to preview the picture on
   const [palette, setPalette] = useState<number[]>([]);
   const { emojis, load: loadEmojis } = useEmojiStore();
   useEffect(() => { void loadEmojis(); }, [loadEmojis]);
@@ -37,9 +41,13 @@ export function BranchIdentityAdminPage() {
       setImageUrl(b?.identityImageUrl ?? null);
       setSecondaryUrl(b?.identitySecondaryImageUrl ?? null);
       setBgOpacity(b?.identityBgOpacity ?? null);
+      setArtColor(isHexColor(b?.artColor) ? b!.artColor! : null);
+      setArtOpacity(b?.artOpacity ?? null);
+      setArtTheme(b?.artTheme === "light" ? "light" : b?.artTheme === "dark" ? "dark" : null);
       setPalette(b?.reactionEmojiIds ?? []);
       // every picture this branch has: its cover, its albums' covers and their gallery images
       if (b) api<BranchPicture[]>(`/api/branches/${b.slug}/images`).then((p) => setPictures(p.slice(0, 40))).catch(() => {});
+      if (b) api<{ slug: string; trackCount: number }[]>(`/api/branches/${b.slug}/albums`).then((l) => setSampleSlug((l.find((a) => a.trackCount > 0) ?? l[0])?.slug ?? null)).catch(() => {});
     });
   }, [id]);
 
@@ -80,7 +88,7 @@ export function BranchIdentityAdminPage() {
     if (!branch) return;
     if (hexText && !isHexColor(hexText)) { setStatus({ kind: "error", text: "A colour looks like #4fa8e0: a # and six letters or digits." }); return; }
     try {
-      await api(`/api/admin/branches/${branch.id}`, { method: "PATCH", body: JSON.stringify({ identityColor: color, identityGlyph: glyph, identityImageUrl: imageUrl, identitySecondaryImageUrl: secondaryUrl, identityBgOpacity: bgOpacity, reactionEmojiIds: palette }) });
+      await api(`/api/admin/branches/${branch.id}`, { method: "PATCH", body: JSON.stringify({ identityColor: color, identityGlyph: glyph, identityImageUrl: imageUrl, identitySecondaryImageUrl: secondaryUrl, identityBgOpacity: bgOpacity, artColor, artOpacity, artTheme, reactionEmojiIds: palette }) });
       setStatus({ kind: "ok", text: "Saved. It shows on Soundbay, the homepage map and the branch page." });
     } catch (e) {
       setStatus({ kind: "error", text: e instanceof ApiError ? e.message : "Couldn't save." });
@@ -164,6 +172,30 @@ export function BranchIdentityAdminPage() {
           })}
           {emojis.length === 0 && <p className="home-dim">No emoji uploaded yet.</p>}
         </div>
+      </fieldset>
+
+      <fieldset className="idn-group" data-testid="identity-art">
+        <legend>Album pictures <span className="home-dim">(for albums with no cover: a spiral drawn from one of their tracks' spectrum)</span></legend>
+        <div className="idn-swatches" role="radiogroup" aria-label="Picture colour">
+          <button type="button" role="radio" aria-checked={artColor === null} className={`idn-swatch idn-auto${artColor === null ? " on" : ""}`} style={{ background: color ?? derivedColor(branch.slug) }} onClick={() => { setArtColor(null); setStatus(null); }} title="The same colour as the branch" data-testid="art-color-auto">Same</button>
+          {PALETTE.map((p) => (
+            <button key={p.hex} type="button" role="radio" aria-checked={artColor === p.hex} aria-label={p.name} title={p.name} className={`idn-swatch${artColor === p.hex ? " on" : ""}`} style={{ background: p.hex }} onClick={() => { setArtColor(p.hex); setStatus(null); }} data-testid={`art-color-${p.hex.slice(1)}`} />
+          ))}
+        </div>
+        <label className="idn-hex">Or another colour <input type="color" value={artColor ?? (isHexColor(color) ? color : "#4fa8e0")} onChange={(e) => { setArtColor(e.target.value); setStatus(null); }} aria-label="Picture colour picker" /></label>
+        <label className="opacity-slider" data-testid="art-opacity">
+          <span>Line strength</span>
+          <input type="range" min={10} max={100} step={1} value={Math.round((artOpacity ?? 1) * 100)} onChange={(e) => { setArtOpacity(Number(e.target.value) / 100); setStatus(null); }} aria-valuetext={`${Math.round((artOpacity ?? 1) * 100)} percent`} />
+          <output>{Math.round((artOpacity ?? 1) * 100)}%</output>
+        </label>
+        <div className="idn-glyphs" role="radiogroup" aria-label="Picture ground">
+          <button type="button" role="radio" aria-checked={artTheme !== "light"} className={`idn-glyph${artTheme !== "light" ? " on" : ""}`} onClick={() => { setArtTheme("dark"); setStatus(null); }} data-testid="art-theme-dark"><span>Dark ground</span></button>
+          <button type="button" role="radio" aria-checked={artTheme === "light"} className={`idn-glyph${artTheme === "light" ? " on" : ""}`} onClick={() => { setArtTheme("light"); setStatus(null); }} data-testid="art-theme-light"><span>Light ground</span></button>
+        </div>
+        {sampleSlug ? (
+          <img className="idn-art-preview" src={`/api/albums/${encodeURIComponent(sampleSlug)}/art.svg?${new URLSearchParams({ ...(artColor ? { c: artColor } : {}), o: String(artOpacity ?? 1), t: artTheme ?? "dark" })}`} alt="Preview of an album picture without a cover" width={140} height={140} data-testid="art-preview" />
+        ) : <p className="home-dim">Add an album to this branch to see its picture here.</p>}
+        <p className="home-dim">The preview shows your changes before you press Save. Albums on the site show the saved picture.</p>
       </fieldset>
 
       <h2 className="home-h2">Preview</h2>

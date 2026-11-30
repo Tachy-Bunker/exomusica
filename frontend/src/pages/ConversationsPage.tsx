@@ -88,7 +88,8 @@ export function ConversationsPage() {
   return (
     <div className="home-page space-page" data-testid="conversations-page">
       <header className="conv-head">
-        <h1>Telemetry</h1>
+        {/* On a desktop the four views take the place of the big title (the title stays for screen readers). */}
+        {phone ? <h1>Telemetry</h1> : <><h1 className="sr-only">Telemetry</h1>{viewSwitch}</>}
         <Link className="conv-members" to="/members" aria-label="Members" title="Members" data-testid="conv-members"><MemberAddIcon size={22} /></Link>
         {phone && viewSwitch}
         {data && <MissionStatus data={data} hereNow={hereNow} now={now} />}
@@ -96,7 +97,6 @@ export function ConversationsPage() {
 
       <section aria-label="Find a conversation">
         <div className="space-controls conv-controls">
-          {!phone && viewSwitch}
           {view !== "map" && view !== "observatory" && (
             <>
               <input type="search" className="space-search" placeholder="Search conversations" aria-label="Search conversations" value={query} onChange={(e) => setParam("q", e.target.value, "")} data-testid="conv-search" />
