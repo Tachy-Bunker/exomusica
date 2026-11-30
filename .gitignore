@@ -4,3 +4,6 @@ dist/
 !.env.example
 *.log
 _scratch/
+# local backups made by scripts/backup.* and by the import's safety copies
+backups/
+backend/backups/

@@ -382,6 +382,8 @@ model Album {
   crossfadeMs Int      @default(3000)   // overlap for "crossfade"
   createdAt   DateTime @default(now())
   releasedOn  DateTime? // the release date; null means work in progress (WIP), the default
+  orderNo     Int?      // the album's place in its branch's Soundbay order (1 is first); null = after the numbered ones, newest first
+  numberLabel String?   // what its release line shows before the date instead of its number, e.g. "V1" or "Findings"
 
   tracks        Track[]
   collaborators AlbumCollaborator[]
@@ -844,6 +846,11 @@ model SiteSettings {
   faviconUrl         String? // site-wide favicon
   ogHomepageTitle       String?
   ogHomepageDescription String?
+  donateNote       String?  @db.Text // the line under the homepage Donate and Merch buttons
+  donateGoalLabel  String?  // what the goal is for, e.g. "New studio microphones"; blank = no goal bar
+  donateGoalTarget Int?     // the goal, in whole units
+  donateGoalRaised Int?     // raised toward it so far; the admin enters it (PayPal does not report it)
+  donateGoalUnit   String?  // a unit shown after the numbers, e.g. "€"
   ogHomepageImageUrl    String?
   ogBranchDefaultTitle       String?
   ogBranchDefaultDescription String?

@@ -19,7 +19,8 @@ import { BranchChatEdge, BranchChatSheet } from "../components/BranchChatSheet";
 import { OfflineButton } from "../components/OfflineButton";
 import { ShareModal } from "../components/ShareModal";
 import { parseAutoplay } from "../lib/shareState";
-import { releaseLabel } from "../lib/albumRelease";
+import { releaseLine } from "../lib/albumRelease";
+import { identityOf } from "../lib/branchIdentity";
 import { AlbumRelease, type ReleasePage } from "../components/AlbumRelease";
 import { useAuth } from "../lib/auth";
 
@@ -42,6 +43,7 @@ interface AlbumDetail {
   collaborators: { id: number; slug: string | null; name: string; role: string; bio: string | null; pictureUrl: string | null }[];
   tracks: TrackWithComposers[];
   releasePage?: ReleasePage | null;
+  numberLabel?: string | null;
 }
 
 export function AlbumPage() {
@@ -127,7 +129,7 @@ export function AlbumPage() {
           >
             {album.composer}
           </p>
-          <p className="home-dim" style={{ margin: 0, fontSize: "0.85rem" }} data-testid="album-release-status">{releaseLabel(album.releasedOn)}</p>
+          <p className="home-dim" style={{ margin: 0, fontSize: "0.85rem" }} data-testid="album-release-status">{releaseLine(album.releasedOn, album.numberLabel)}</p>
           <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
             {album.links.map((l) => {
               const iconUrl = l.linkIcon?.url ?? l.iconUrl;
@@ -295,12 +297,14 @@ export function AlbumPage() {
         </>
       )}
       {album.id && (
+        <div className="branch-tint" style={{ ["--branch-accent" as string]: identityOf({ slug: album.branch.slug, color: (album.branch as { identityColor?: string | null }).identityColor ?? null }).color } as React.CSSProperties}>
         <AlbumRelease
           albumId={album.id}
           page={album.releasePage ?? null}
           isAdmin={!!user?.isAdmin}
           onChanged={() => { void api<AlbumDetail>(`/api/albums/${slug}`).then(setAlbum); }}
         />
+        </div>
       )}
       <BranchChatEdge channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onOpen={() => setChatOpen(true)} />
       <BranchChatSheet open={chatOpen} channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onClose={() => setChatOpen(false)} />

@@ -22,13 +22,16 @@ interface CyclicStripProps {
   renderItem: (i: number, on: boolean) => ReactNode;
   testId?: string;
   className?: string;
+  axis?: "x" | "y"; // y: the ring runs down the page (a column), x: along it (a row). Default x.
 }
 
 /**
  * A row that slides and wraps round like the Featured articles strip: the last item sits next to the first. Drag it, flick it, click an item
  * or use the arrow keys. A short row (everything fits) is laid out in order and does not move.
  */
-export function CyclicStrip({ count, index, onIndex, pitch, visible, label, renderItem, testId, className }: CyclicStripProps) {
+export function CyclicStrip({ count, index, onIndex, pitch, visible, label, renderItem, testId, className, axis = "x" }: CyclicStripProps) {
+  const vertical = axis === "y";
+  const along = (e: { clientX: number; clientY: number }) => (vertical ? e.clientY : e.clientX);
   const drag = useRef<{ x: number; moved: boolean; id: number } | null>(null);
   const justDragged = useRef(false);
   const [dx, setDx] = useState(0); // px dragged so far (0 when at rest)
@@ -38,12 +41,12 @@ export function CyclicStrip({ count, index, onIndex, pitch, visible, label, rend
 
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!cyclic || (e.pointerType === "mouse" && e.button !== 0)) return;
-    drag.current = { x: e.clientX, moved: false, id: e.pointerId };
+    drag.current = { x: along(e), moved: false, id: e.pointerId };
   }
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d) return;
-    const delta = e.clientX - d.x;
+    const delta = along(e) - d.x;
     if (!d.moved && Math.abs(delta) > 6) {
       d.moved = true;
       try { e.currentTarget.setPointerCapture(d.id); } catch { /* fine without capture */ }
@@ -54,16 +57,18 @@ export function CyclicStrip({ count, index, onIndex, pitch, visible, label, rend
     const d = drag.current;
     drag.current = null;
     if (!d || !d.moved) return;
-    const steps = Math.round(-dx / Math.max(1, pitch)); // dragging to the left brings the next item in
+    const steps = Math.round(-dx / Math.max(1, pitch)); // dragging to the left (or up, on a column) brings the next item in
     setDx(0);
     justDragged.current = true; // the click that ends a drag is not a choice
     window.setTimeout(() => { justDragged.current = false; }, 0);
     if (steps !== 0) onIndex(wrapIndex(index + steps, count));
   }
   function keys(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const next = vertical ? "ArrowDown" : "ArrowRight";
+    const prev = vertical ? "ArrowUp" : "ArrowLeft";
+    if (e.key !== next && e.key !== prev) return;
     e.preventDefault();
-    onIndex(wrapIndex(index + (e.key === "ArrowRight" ? 1 : -1), count));
+    onIndex(wrapIndex(index + (e.key === next ? 1 : -1), count));
   }
   function click(i: number) {
     if (justDragged.current) return;
@@ -81,7 +86,7 @@ export function CyclicStrip({ count, index, onIndex, pitch, visible, label, rend
     if (Math.abs(d) > reach) continue;
     const at = d + frac; // the items follow the finger: dragging right moves them right
     items.push(
-      <button key={i} type="button" className={`cs-item${on ? " on" : ""}`} style={{ transform: `translate(calc(-50% + ${at.toFixed(3)} * var(--cs-pitch)), -50%)` }} aria-current={on ? "true" : undefined} aria-label={label(i)} onClick={() => click(i)} data-testid={testId ? `${testId}-item` : undefined} tabIndex={on ? 0 : -1}>
+      <button key={i} type="button" className={`cs-item${on ? " on" : ""}`} style={{ transform: vertical ? `translate(-50%, calc(-50% + ${at.toFixed(3)} * var(--cs-pitch)))` : `translate(calc(-50% + ${at.toFixed(3)} * var(--cs-pitch)), -50%)` }} aria-current={on ? "true" : undefined} aria-label={label(i)} onClick={() => click(i)} data-testid={testId ? `${testId}-item` : undefined} tabIndex={on ? 0 : -1}>
         <span className="cs-in">{renderItem(i, on)}</span>
       </button>,
     );
@@ -89,7 +94,7 @@ export function CyclicStrip({ count, index, onIndex, pitch, visible, label, rend
 
   return (
     <div
-      className={`cs${cyclic ? " cs-ring" : " cs-row"}${dx ? " cs-drag" : ""}${className ? ` ${className}` : ""}`}
+      className={`cs${cyclic ? " cs-ring" : vertical ? " cs-col" : " cs-row"}${vertical ? " cs-v" : ""}${dx ? " cs-drag" : ""}${className ? ` ${className}` : ""}`}
       style={{ ["--cs-pitch" as string]: `${pitch}px` }}
       onPointerDown={down}
       onPointerMove={move}

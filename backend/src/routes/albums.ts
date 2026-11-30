@@ -76,6 +76,25 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  // The Releases page: every official album, grouped by branch. Each group lists its albums newest release first. Words and dates only (no pictures),
+  // so the page is light to load. The number is the album's place in the branch's Soundbay order, the same number Soundbay shows.
+  app.get("/api/releases", async (_req, reply) => {
+    const rows = await prisma.album.findMany({
+      where: { branch: { visibility: { not: "HIDDEN" }, hidden: false } },
+      select: { slug: true, title: true, composer: true, releasedOn: true, orderNo: true, numberLabel: true, createdAt: true, branch: { select: { slug: true, name: true } }, _count: { select: { tracks: true } } },
+      orderBy: [{ branch: { name: "asc" } }, { releasedOn: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    });
+    const soundbayOrder = [...rows].sort((a, b) => (a.orderNo ?? Infinity) - (b.orderNo ?? Infinity) || b.createdAt.getTime() - a.createdAt.getTime());
+    const number = new Map(soundbayOrder.map((a, i) => [a.slug, i + 1]));
+    const groups = new Map<string, { branch: { slug: string; name: string }; albums: { slug: string; title: string; composer: string; releasedOn: string | null; number: number; numberLabel: string | null; tracks: number }[] }>();
+    for (const a of rows) {
+      let g = groups.get(a.branch.slug);
+      if (!g) groups.set(a.branch.slug, (g = { branch: { slug: a.branch.slug, name: a.branch.name }, albums: [] }));
+      g.albums.push({ slug: a.slug, title: a.title, composer: a.composer, releasedOn: a.releasedOn ? a.releasedOn.toISOString() : null, number: number.get(a.slug) ?? 0, numberLabel: a.numberLabel, tracks: a._count.tracks });
+    }
+    return reply.header("cache-control", "public, max-age=120").send({ groups: [...groups.values()] });
+  });
+
   // The picture of an album with no cover: a spiral of its first track's measured spectrum (lib/albumArt.ts). The measurement is
   // made in the background on first need, so a page never waits for it; until it is there, the picture is a plain spiral.
   app.get<{ Params: { slug: string }; Querystring: { c?: string; o?: string; t?: string } }>("/api/albums/:slug/art.svg", async (req, reply) => {
@@ -101,7 +120,7 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
     const album = await prisma.album.findUnique({
       where: { slug: req.params.slug },
       include: {
-        branch: { select: { id: true, slug: true, name: true, channel: { select: { slug: true } } } },
+        branch: { select: { id: true, slug: true, name: true, identityColor: true, channel: { select: { slug: true } } } },
         collaborators: { orderBy: { position: "asc" }, include: { collaborator: true } },
         releasePage: { select: { id: true, slug: true, title: true, contentMarkdown: true, updatedAt: true, credits: { orderBy: { position: "asc" }, select: { role: true, collaborator: { select: { id: true, slug: true, name: true, role: true, pictureUrl: true } } } } } },
         links: { orderBy: { position: "asc" }, include: { linkIcon: true } },
@@ -134,7 +153,9 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       transition: album.transition,
       crossfadeMs: album.crossfadeMs,
       releasedOn: album.releasedOn,
-      branch: { id: album.branch.id, slug: album.branch.slug, name: album.branch.name, chatSlug: album.branch.channel?.slug ?? null }, // chatSlug: the branch's chat, for the phone chat bars
+      orderNo: album.orderNo,
+      numberLabel: album.numberLabel,
+      branch: { id: album.branch.id, slug: album.branch.slug, name: album.branch.name, identityColor: album.branch.identityColor, chatSlug: album.branch.channel?.slug ?? null }, // chatSlug: the branch's chat, for the phone chat bars
       links: album.links,
       gallery: album.galleryImages,
       collaborators: album.collaborators.map((c) => c.collaborator),
@@ -247,12 +268,17 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.patch<{ Params: { id: string }; Body: Partial<{ title: string; composer: string; description: string; contentMarkdown: string; ogTitle: string | null; ogDescription: string | null; ogImageUrl: string | null; transition: string; crossfadeMs: number; releasedOn: string | null }> }>(
+  app.patch<{ Params: { id: string }; Body: Partial<{ title: string; composer: string; description: string; contentMarkdown: string; ogTitle: string | null; ogDescription: string | null; ogImageUrl: string | null; transition: string; crossfadeMs: number; releasedOn: string | null; orderNo: number | null; numberLabel: string | null }> }>(
     "/api/admin/albums/:id",
     { preHandler: requireAdmin },
     async (req, reply) => {
-      const { releasedOn, ...rest } = req.body ?? {};
-      const data: typeof rest & { releasedOn?: Date | null } = { ...rest };
+      const { releasedOn, orderNo, numberLabel, ...rest } = req.body ?? {};
+      const data: typeof rest & { releasedOn?: Date | null; orderNo?: number | null; numberLabel?: string | null } = { ...rest };
+      if (orderNo !== undefined) {
+        if (orderNo !== null && (!Number.isInteger(orderNo) || orderNo < 1 || orderNo > 999)) return reply.code(400).send({ error: "The album's number must be a whole number from 1 to 999, or blank." });
+        data.orderNo = orderNo;
+      }
+      if (numberLabel !== undefined) data.numberLabel = typeof numberLabel === "string" && numberLabel.trim() ? numberLabel.trim().slice(0, 40) : null;
       if (data.transition !== undefined && !["none", "gapless", "crossfade"].includes(data.transition)) return reply.code(400).send({ error: "transition must be none, gapless or crossfade" });
       if (data.crossfadeMs !== undefined) data.crossfadeMs = Math.max(500, Math.min(12000, Math.round(Number(data.crossfadeMs)) || 3000));
       if (releasedOn !== undefined) {

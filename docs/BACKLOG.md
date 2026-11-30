@@ -599,3 +599,26 @@ Frontend `tsc --noEmit` and `vite build` pass; backend `tsc -p .` passes. One mi
 - Files over 12 MB are decoded at 22.05 kHz for the analyzer; the loudness for those is measured at that rate, so the top octave is less exact than on a normal file. Full-rate decoding would need more memory.
 - Album pictures are cached by the browser for 10 minutes after the first measurement; a changed colour appears on the site within that time.
 - Donate and Merch buttons: ideas were given in chat, not built.
+
+## Round 2026-11-30 (second): Soundbay, releases, donate goal, Discord profiles, backup and import
+
+Frontend `tsc --noEmit` and `vite build` pass; backend `tsc -p .` passes. Two migrations: `20261130110000_album_order_and_donate_goal` (Album.orderNo and numberLabel; SiteSettings donate note and goal). Docker: the backend image gains `postgresql-client` and `unzip`; compose gains a `backups` volume. Not checked in a browser: every item below is unverified on screen.
+
+**Built**
+- Soundbay: no page header (Previous Soundbay link removed; /soundbay-legacy stays by its address); the album numbers are a column beside the cover on a phone, sized to the cover's height; the play button is 150% on a phone and 250% on a desktop; the tracklist shows three rows and an arrow for four or more (desktop and phone alike, no scrolling); tracks are numbered from 1; Contribute replaces Branch page and goes to `/xenolab?tab=contribute&branch=<slug>`; the branch description sits between the title and the release line on a desktop and above the buttons on a phone (where the title is hidden); the album's release article follows its description after a small dim bar.
+- Release line: `V1 - 9 September 2026`, `Findings - 7 July 2026`, `V3 - WIP`. The number is the album's place in Soundbay's order; the admin can type a label instead (Album.numberLabel). `lib/albumRelease.ts` `releaseLine`. Shown on Soundbay and the album page.
+- Album order: the admin sets "Number in its branch" (Album.orderNo); albums with none come after the numbered ones, newest first.
+- Branch pictures: "Generated spiral" is an option for the main and the secondary picture in the branch Identity panel (`identityImageUrl` / `identitySecondaryImageUrl` = `/api/albums/<slug>/art.svg`); it shows in Soundbay and on the homepage.
+- Chat grab bar (phone): only the right-hand bar is left (the left one is removed); it is 3x its old width, so it is easy to grab.
+- Donate and Merch (homepage): a line under the buttons, and a goal bar when the admin sets one (Admin → Donate and goal). The raised amount is typed by the admin, since PayPal does not report it. The donate and merch buttons take the branch's colour inside a Soundbay branch and on album pages (`.branch-tint`).
+- Releases: the homepage block shows the three latest; the "Releases" heading opens `/releases`, every official release grouped by branch (`GET /api/releases`, words and dates only, each group laid out on scroll).
+- Telemetry: the empty search row is gone on the observatory and the map views.
+- Admin → Discord bridge → "Import all Discord profiles": for each ghost account with a Discord id, the Discord name, picture and bio (when Discord shares one) in batches of 100. Discord does not give bots most bios, so most accounts keep none.
+- Admin → Backup and import: upload `database.dump` (and optionally `uploads.zip`), type `replace`, import. The current data is saved first as `backups/before-import-<time>.dump`; the database becomes the dump's; the zip is unpacked where the uploads are (same addresses); the server restarts. Not a row-by-row merge (ids would clash); see docs/BACKUP.md.
+- Scripts: `scripts/backup-data.sh` (run on the server; writes `backups/<time>/database.dump` and `uploads.zip`) and `scripts/backup-data.ps1` (Windows: runs the script on the server over SSH and copies it down). The older daily cron script `scripts/backup.sh` is unchanged. Docs: `docs/BACKUP.md`.
+
+**Open**
+- Owner to check on screen: the Soundbay column, cue, fades and tracklist arrow; the release article and separator; the homepage releases and goal bar; the Releases page; the generated picture as a branch picture.
+- Discord profile bios: most accounts will have none; the import takes whatever Discord shares.
+- The import replaces the database; a row-level merge into a live database is not built.
+- Generated pictures take about one visit to appear the first time (the spectrum is measured in the background).

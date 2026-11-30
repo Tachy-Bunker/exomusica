@@ -62,6 +62,7 @@ export function BranchIdentityAdminPage() {
     setImageUrl(url);
     setStatus(null);
     if (!url) return;
+    if (url.startsWith("/api/")) { setStatus({ kind: "ok", text: "The generated picture: it uses the album pictures' colour and look (set in the Album pictures group)." }); return; }
     const avg = await colorFromImageUrl(url);
     if (avg) { pickColor(avg); setStatus({ kind: "ok", text: `The branch's colour is now ${avg}, the average of this picture. You can still change it above.` }); }
     else setStatus({ kind: "error", text: "Couldn't read this picture's colours, so the colour is unchanged. Choose one above if you like." });
@@ -97,6 +98,7 @@ export function BranchIdentityAdminPage() {
 
   if (!branch) return <p>Loading…</p>;
   const shown = identityOf({ slug: branch.slug, color, glyph, seed: branch.visibility === "BABY_CRYSTALS" });
+  const artUrl = sampleSlug ? `/api/albums/${encodeURIComponent(sampleSlug)}/art.svg` : null; // the generated picture of one of this branch's albums
   return (
     <div style={{ maxWidth: 720 }} data-testid="identity-page">
       <p><Link to="/admin/branches">← Branches</Link></p>
@@ -136,7 +138,10 @@ export function BranchIdentityAdminPage() {
               <img src={c.url} alt="" width={44} height={44} style={{ objectFit: "cover", borderRadius: 8 }} /><span>{c.label}</span>
             </button>
           ))}
-          {imageUrl && !pictures.some((c) => c.url === imageUrl) && (
+          {artUrl && (
+            <button type="button" role="radio" aria-checked={imageUrl === artUrl} className={`idn-glyph${imageUrl === artUrl ? " on" : ""}`} onClick={() => chooseMain(artUrl)} data-testid="image-generated"><img src={artUrl} alt="" width={44} height={44} style={{ objectFit: "cover", borderRadius: 8 }} /><span>Generated spiral</span></button>
+          )}
+          {imageUrl && !imageUrl.startsWith("/api/") && !pictures.some((c) => c.url === imageUrl) && (
             <button type="button" role="radio" aria-checked className="idn-glyph on" data-testid="image-uploaded"><img src={imageUrl} alt="" width={44} height={44} style={{ objectFit: "cover", borderRadius: 8 }} /><span>Uploaded</span></button>
           )}
         </div>
@@ -148,6 +153,9 @@ export function BranchIdentityAdminPage() {
         <legend>Secondary image <span className="home-dim">(optional: the soft background of its tile on the homepage grid, and of the whole module while it is chosen)</span></legend>
         <div className="idn-glyphs" role="radiogroup" aria-label="Secondary image">
           <button type="button" role="radio" aria-checked={secondaryUrl === null} className={`idn-glyph${secondaryUrl === null ? " on" : ""}`} onClick={() => { setSecondaryUrl(null); setStatus(null); }} data-testid="secondary-none"><span>None</span></button>
+          {artUrl && (
+            <button type="button" role="radio" aria-checked={secondaryUrl === artUrl} className={`idn-glyph${secondaryUrl === artUrl ? " on" : ""}`} onClick={() => { setSecondaryUrl(artUrl); setStatus(null); }} data-testid="secondary-generated"><img src={artUrl} alt="" width={44} height={44} style={{ objectFit: "cover", borderRadius: 8 }} /><span>Generated spiral</span></button>
+          )}
           {pictures.map((c, i) => (
             <button key={c.url} type="button" role="radio" aria-checked={secondaryUrl === c.url} className={`idn-glyph${secondaryUrl === c.url ? " on" : ""}`} onClick={() => { setSecondaryUrl(c.url); setStatus(null); }} data-testid={`secondary-existing-${i}`} title={c.label}>
               <img src={c.url} alt="" width={44} height={44} style={{ objectFit: "cover", borderRadius: 8 }} /><span>{c.label}</span>

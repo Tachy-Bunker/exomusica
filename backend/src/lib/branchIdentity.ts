@@ -8,7 +8,8 @@ export const isHexColor = (s: unknown): s is string => typeof s === "string" && 
 export const isGlyph = (s: unknown): s is BranchGlyph => typeof s === "string" && (BRANCH_GLYPHS as readonly string[]).includes(s);
 
 /** A picture is an address on this site's uploads, or a plain https address: never anything that could carry script or break out of a style. */
-export const isImageUrl = (s: unknown): s is string => typeof s === "string" && s.length <= 500 && /^(\/uploads\/|https:\/\/)[^\s"'<>()\\]+$/.test(s);
+export const isImageUrl = (s: unknown): s is string => typeof s === "string" && s.length <= 500
+  && (/^(\/uploads\/|https:\/\/)[^\s"'<>()\\]+$/.test(s) || /^\/api\/albums\/[A-Za-z0-9._~%-]+\/art\.svg$/.test(s)); // or an album's generated picture
 
 export const isBgOpacity = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0.05 && n <= 0.9;
 export const isArtOpacity = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0.1 && n <= 1;

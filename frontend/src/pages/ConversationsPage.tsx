@@ -95,9 +95,10 @@ export function ConversationsPage() {
         {data && <MissionStatus data={data} hereNow={hereNow} now={now} />}
       </header>
 
+      {view !== "map" && view !== "observatory" && (
       <section aria-label="Find a conversation">
         <div className="space-controls conv-controls">
-          {view !== "map" && view !== "observatory" && (
+          {(
             <>
               <input type="search" className="space-search" placeholder="Search conversations" aria-label="Search conversations" value={query} onChange={(e) => setParam("q", e.target.value, "")} data-testid="conv-search" />
               {view === "instrument" && (
@@ -121,6 +122,7 @@ export function ConversationsPage() {
           )}
         </div>
       </section>
+      )}
 
       {view === "observatory" ? (
         <Observatory />

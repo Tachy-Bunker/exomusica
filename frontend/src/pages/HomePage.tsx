@@ -18,6 +18,7 @@ import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { GAME_RELEASED } from "../lib/roomFirst";
 
 interface MyStudy { slug: string; title: string; status: string; updatedAt: string; owner: string }
+interface DonateInfo { donateNote: string | null; donateGoalLabel: string | null; donateGoalTarget: number | null; donateGoalRaised: number | null; donateGoalUnit: string | null }
 
 function ActivityRow({ a }: { a: HomeActivity }) {
   const Icon = ACTIVITY_ICON[a.kind];
@@ -121,7 +122,7 @@ function TicketStubs({ events }: { events: HomeEvent[] }) {
 function HappeningNow({ activity, releases, members, events, crew }: { activity: HomeActivity[]; releases: HomeActivity[]; members: number; events: HomeEvent[]; crew: HomeCrew[] }) {
   const chats = activity.filter((a) => a.kind === "chat").slice(0, 4);
   const other = activity.filter((a) => !["chat", "member", "album", "mix"].includes(a.kind)).slice(0, 6);
-  const rows = [...releases, ...other];
+  const rows = releases.slice(0, 3); // the three latest releases; all of them are on the Releases page
   return (
     <div className="hb-grid" data-testid="activity">
       <section className="hb" aria-labelledby="hb-conv" data-testid="hb-conversations">
@@ -138,7 +139,7 @@ function HappeningNow({ activity, releases, members, events, crew }: { activity:
         <TicketStubs events={events} />
       </section>
       <section className="hb hb--releases" aria-labelledby="hb-other" data-testid="hb-other">
-        <h3 id="hb-other" className="hb-title"><span className="hb-glyph" aria-hidden="true">◆</span>Releases</h3>
+        <h3 id="hb-other" className="hb-title"><span className="hb-glyph" aria-hidden="true">◆</span><Link to="/releases">Releases</Link></h3>
         {/* Releases are written out like the other kinds of news: title, who, and when. No cover art here. */}
         {rows.length ? <ul className="hb-list">{rows.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">Nothing new released yet.</p>}
       </section>
@@ -196,6 +197,9 @@ export function HomePage() {
   const hasUnreadPms = useProfileStore((s) => s.hasUnreadPms);
   const [myStudies, setMyStudies] = useState<MyStudy[] | null>(null);
 
+  const [donate, setDonate] = useState<DonateInfo | null>(null);
+  useEffect(() => { api<DonateInfo>("/api/site-settings").then(setDonate).catch(() => {}); }, []);
+
   // Only members' own work needs another request, and only after the page has appeared.
   useEffect(() => {
     if (!user) { setMyStudies(null); return; }
@@ -207,6 +211,7 @@ export function HomePage() {
   useEffect(() => { if (home && params.get("branch")) document.getElementById("home-explore")?.scrollIntoView({ block: "start" }); }, [home]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stats = home?.stats;
+  const goalPct = donate?.donateGoalTarget ? Math.min(100, Math.round(((donate.donateGoalRaised ?? 0) * 100) / donate.donateGoalTarget)) : 0;
   return (
     <div className="home-page" data-testid="home-page">
       <TourGuide />
@@ -257,6 +262,17 @@ export function HomePage() {
         <button type="button" className="btn nav-donate home-support-btn" onClick={() => openDonate("Homepage")}>💛 Donate</button>
         <Link className="btn home-support-btn" to="/merch">Merch 👚</Link>
       </div>
+      {donate && (donate.donateNote || (donate.donateGoalLabel && donate.donateGoalTarget)) ? (
+        <div className="home-support-info" data-testid="home-support-info">
+          {donate.donateNote && <p className="home-support-note">{donate.donateNote}</p>}
+          {donate.donateGoalLabel && donate.donateGoalTarget ? (
+            <div className="home-goal">
+              <div className="home-goal-bar" role="progressbar" aria-label={donate.donateGoalLabel} aria-valuemin={0} aria-valuemax={donate.donateGoalTarget} aria-valuenow={Math.min(donate.donateGoalRaised ?? 0, donate.donateGoalTarget)}><i style={{ width: `${goalPct}%` }} /></div>
+              <p className="home-dim home-goal-text">{donate.donateGoalLabel}: {(donate.donateGoalRaised ?? 0).toLocaleString()} of {donate.donateGoalTarget.toLocaleString()}{donate.donateGoalUnit ? ` ${donate.donateGoalUnit}` : ""} ({goalPct}%)</p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {home && <FeaturedArticles />}
 

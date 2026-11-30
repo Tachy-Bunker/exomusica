@@ -45,7 +45,7 @@ export function BranchChatEdge({ channelSlug, name, onOpen }: { channelSlug: str
   }
   return (
     <div className="chat-edge" data-testid="branch-chat-edge">
-      {[0, 1].map((k) => (
+      {[0].map((k) => (
         <button key={k} type="button" className="chat-edge-bar" aria-label={`Open the chat of ${name}`} title={`Chat: ${name}`} onClick={onOpen} onPointerDown={down} onPointerMove={move} onPointerUp={() => { start.current = null; }} onPointerCancel={() => { start.current = null; }} />
       ))}
     </div>

@@ -80,6 +80,8 @@ export function DiscordBridgePage() {
     <div style={{ maxWidth: 560 }}>
       <h1>Discord bridge</h1>
 
+      <GhostProfiles />
+
       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1rem" }}>
         <span style={{ width: 10, height: 10, borderRadius: "50%", background: statusColor, display: "inline-block" }} />
         <strong>{statusLabel}</strong>
@@ -170,5 +172,44 @@ export function DiscordBridgePage() {
       </button>
       {presenceSaved && <span style={{ marginLeft: "0.6rem", fontSize: "0.85rem", color: "var(--accent-audio)" }}>Saved ✓</span>}
     </div>
+  );
+}
+
+/** Fills in the Discord name, picture and bio of every account that came from Discord (the ghosts). Runs in batches until all are done. */
+function GhostProfiles() {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  async function importAll() {
+    setBusy(true);
+    setNote("Starting…");
+    let after = 0;
+    let updated = 0;
+    let skipped = 0;
+    try {
+      for (;;) {
+        const r = await api<{ updated: number; skipped: number; nextAfterId: number; done: boolean }>("/api/admin/discord-bridge/import-profiles", { method: "POST", body: JSON.stringify({ afterId: after }) });
+        updated += r.updated;
+        skipped += r.skipped;
+        after = r.nextAfterId;
+        setNote(`${updated} imported so far${skipped ? `, ${skipped} skipped` : ""}…`);
+        if (r.done) break;
+      }
+      setNote(`Done: ${updated} profile${updated === 1 ? "" : "s"} imported${skipped ? `, ${skipped} skipped (Discord no longer knows those accounts)` : ""}.`);
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "The import stopped.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section style={{ margin: "1rem 0", maxWidth: 720 }} data-testid="ghost-profiles">
+      <h2 style={{ fontSize: "1rem" }}>Discord profiles of imported accounts</h2>
+      <p className="home-dim">
+        For every account that came from Discord (the ghosts): its Discord name, its picture, and its bio when Discord shares one (most do not).
+        The site username stays as it is, so mentions still work, and messages still link to the same account by its Discord id.
+      </p>
+      <button type="button" className="btn" onClick={importAll} disabled={busy} data-testid="ghost-profiles-import">{busy ? "Importing…" : "Import all Discord profiles"}</button>
+      {note && <p role="status" className="home-dim">{note}</p>}
+    </section>
   );
 }

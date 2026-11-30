@@ -232,6 +232,24 @@ export async function sendDiscordDM(identity: DiscordIdentity, message: string):
   }
 }
 
+/** Whether the bot is connected right now (the profile import needs it). */
+export const discordBotReady = (): boolean => client !== null && client.isReady();
+
+/** A Discord account's name, picture (a PNG) and bio. Discord only gives a bio when it shares one; most accounts have none, so it is null then. */
+export async function fetchDiscordProfile(discordId: string): Promise<{ username: string; avatarPng: Buffer | null; bio: string | null }> {
+  if (!client) throw new Error("the Discord bot is not connected");
+  const user = await client.users.fetch(discordId, { force: true });
+  let avatarPng: Buffer | null = null;
+  try {
+    const res = await fetch(user.displayAvatarURL({ extension: "png", size: 256 }));
+    if (res.ok) avatarPng = Buffer.from(await res.arrayBuffer());
+  } catch {
+    avatarPng = null; // no picture this time: the name still updates
+  }
+  const bio = (user as unknown as { bio?: string | null }).bio;
+  return { username: user.username, avatarPng, bio: typeof bio === "string" && bio.trim() ? bio.trim().slice(0, 500) : null };
+}
+
 /** Same identity resolution as sendDiscordDM, for borrowing a real
  *  Discord avatar on a forwarded message. */
 export async function findDiscordAvatarUrl(identity: DiscordIdentity): Promise<string | null> {

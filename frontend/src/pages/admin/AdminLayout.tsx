@@ -66,6 +66,8 @@ export function AdminLayout() {
         <AdminNavLink to="discord-import" label="Discord import" att={att} />
         <AdminNavLink to="storage" label="Storage" att={att} />
         <AdminNavLink to="discord-bridge" label="Discord bridge" att={att} />
+        <AdminNavLink to="backup" label="Backup and import" att={att} />
+        <AdminNavLink to="donate" label="Donate and goal" att={att} />
         <AdminNavLink to="collaborators" label="Collaborators" att={att} />
         <AdminNavLink to="embeds" label="Favicon & Embeds" att={att} />
         <AdminNavLink to="icon-library" label="Icon Library" att={att} />

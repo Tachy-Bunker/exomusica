@@ -31,6 +31,8 @@ interface AlbumDetail {
   transition?: string;
   crossfadeMs?: number;
   releasedOn?: string | null;
+  orderNo?: number | null;
+  numberLabel?: string | null;
   branch?: { id: number; slug: string; name: string };
   coverArtUrl: string | null;
   ogTitle?: string | null;
@@ -69,7 +71,7 @@ export function AlbumsAdminPage() {
   const [studyChoices, setStudyChoices] = useState<{ slug: string; title: string }[]>([]);
   const [sketchChoices, setSketchChoices] = useState<{ id: number; attachment: { filename: string } }[]>([]);
   const [editingAlbumInfo, setEditingAlbumInfo] = useState(false);
-  const [albumEditForm, setAlbumEditForm] = useState({ title: "", composer: "", description: "", contentMarkdown: "", ogTitle: "", ogDescription: "", ogImageUrl: "", transition: "none", crossfadeSec: 3, releasedOn: "" });
+  const [albumEditForm, setAlbumEditForm] = useState({ title: "", composer: "", description: "", contentMarkdown: "", ogTitle: "", ogDescription: "", ogImageUrl: "", transition: "none", crossfadeSec: 3, releasedOn: "", orderNo: "", numberLabel: "" });
   const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   async function handleContentMediaUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -154,13 +156,15 @@ export function AlbumsAdminPage() {
       transition: detail.transition ?? "none",
       crossfadeSec: Math.round((detail.crossfadeMs ?? 3000) / 100) / 10,
       releasedOn: detail.releasedOn ? detail.releasedOn.slice(0, 10) : "",
+      orderNo: detail.orderNo ? String(detail.orderNo) : "",
+      numberLabel: detail.numberLabel ?? "",
     });
     setEditingAlbumInfo(true);
   }
 
   async function saveAlbumInfo() {
     if (!detail) return;
-    await api(`/api/admin/albums/${detail.id}`, { method: "PATCH", body: JSON.stringify({ ...albumEditForm, crossfadeSec: undefined, crossfadeMs: Math.round(albumEditForm.crossfadeSec * 1000) }) });
+    await api(`/api/admin/albums/${detail.id}`, { method: "PATCH", body: JSON.stringify({ ...albumEditForm, crossfadeSec: undefined, crossfadeMs: Math.round(albumEditForm.crossfadeSec * 1000), orderNo: albumEditForm.orderNo.trim() ? Number(albumEditForm.orderNo) : null, numberLabel: albumEditForm.numberLabel.trim() || null }) });
     setEditingAlbumInfo(false);
     loadDetail(detail.slug);
     loadAlbums();
@@ -431,6 +435,15 @@ export function AlbumsAdminPage() {
               </div>
               <div className="field">
                 <input value={albumEditForm.composer} onChange={(e) => setAlbumEditForm((f) => ({ ...f, composer: e.target.value }))} placeholder="composer" />
+              </div>
+              <div className="field" style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }} data-testid="album-order">
+                <label>Number in its branch{" "}
+                  <input type="number" min={1} max={999} value={albumEditForm.orderNo} onChange={(e) => setAlbumEditForm((f) => ({ ...f, orderNo: e.target.value }))} style={{ width: "5rem" }} />
+                </label>
+                <label>Shown instead of the number{" "}
+                  <input value={albumEditForm.numberLabel} onChange={(e) => setAlbumEditForm((f) => ({ ...f, numberLabel: e.target.value }))} placeholder="e.g. V1 or Findings" maxLength={40} style={{ width: "11rem" }} />
+                </label>
+                <span className="home-dim">Soundbay shows the albums in this order. Leave the number blank to put it after the numbered ones. The label, if set, is what the release line shows, e.g. "V1 - 9 September 2026".</span>
               </div>
               <div className="field" style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }} data-testid="album-release-date">
                 <label>Release date{" "}

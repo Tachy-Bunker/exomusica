@@ -139,7 +139,7 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
           take: 1,
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ orderNo: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }], // Soundbay's order: the album's number, then the newest first
     });
 
     return albums.map((a) => ({
@@ -148,6 +148,9 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
       title: a.title,
       composer: a.composer,
       coverArtUrl: coverOf(a),
+      orderNo: a.orderNo,
+      numberLabel: a.numberLabel,
+      releasedOn: a.releasedOn,
       trackCount: a._count.tracks,
       previewTrack: a.tracks[0] ? trackToDTO(a.tracks[0]) : null,
     }));

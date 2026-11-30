@@ -4,7 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireAdmin } from "../lib/auth.js";
 import { saveSoundFile, saveSiteImage } from "../lib/storage.js";
 import { verifySmtpConnection } from "../lib/mailer.js";
-import { restartDiscordBotIfNeeded, getDiscordBridgeStatus } from "../lib/discordBot.js";
+import { restartDiscordBotIfNeeded, getDiscordBridgeStatus, discordBotReady, fetchDiscordProfile } from "../lib/discordBot.js";
 
 import { probeColorsProblem } from "../lib/probe.js";
 import { Prisma } from "@prisma/client";
@@ -22,6 +22,11 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
         scanSfxUrl: true,
         defaultWikiPage: { select: { slug: true } },
         albumReleaseParent: { select: { slug: true } },
+        donateNote: true,
+        donateGoalLabel: true,
+        donateGoalTarget: true,
+        donateGoalRaised: true,
+        donateGoalUnit: true,
         textColorPrimary: true,
         textColorSecondary: true,
         chatTitleColor: true,
@@ -174,6 +179,29 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
   // Admin-only view - includes whether a password is set (as a boolean,
   // never the value itself) so the form can show "configured" without
   // ever round-tripping the actual secret back to the browser.
+  // Ghost accounts that came from Discord: each one's Discord name, picture and bio (when Discord shares one). A batch of up to 100 per press,
+  // from the account after afterId, so the page presses again until done is true. The user id stays the same: messages still link to it.
+  app.post<{ Body: { afterId?: number; limit?: number } }>("/api/admin/discord-bridge/import-profiles", { preHandler: requireAdmin }, async (req, reply) => {
+    if (!discordBotReady()) return reply.code(409).send({ error: "The Discord bot is not connected. Set its token and save the bridge first." });
+    const afterId = Math.max(0, Math.floor(Number(req.body?.afterId) || 0));
+    const limit = Math.max(1, Math.min(100, Math.floor(Number(req.body?.limit) || 100)));
+    const rows = await prisma.user.findMany({ where: { isGhost: true, discordId: { not: null }, id: { gt: afterId } }, select: { id: true, discordId: true }, orderBy: { id: "asc" }, take: limit });
+    let updated = 0;
+    let skipped = 0;
+    for (const r of rows) {
+      try {
+        const p = await fetchDiscordProfile(r.discordId as string);
+        const avatarUrl = p.avatarPng ? (await saveSiteImage(`discord-${r.discordId}.png`, "image/png", p.avatarPng, "avatars")).url : null;
+        await prisma.user.update({ where: { id: r.id }, data: { discordUsername: p.username, ...(avatarUrl ? { avatarUrl } : {}), ...(p.bio ? { bio: p.bio } : {}) } });
+        updated++;
+      } catch {
+        skipped++; // an account Discord no longer knows (or a picture that would not save): left as it is
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300)); // gentle on Discord's rate limit
+    }
+    return { updated, skipped, nextAfterId: rows.length ? rows[rows.length - 1].id : afterId, done: rows.length < limit };
+  });
+
   app.get("/api/admin/discord-bridge/status", { preHandler: requireAdmin }, async () => {
     const settings = await prisma.siteSettings.findUnique({ where: { id: 1 } });
     return {
@@ -228,6 +256,11 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
     Body: Partial<{
       defaultFontId: number | null;
       defaultWikiPageId: number | null;
+      donateNote: string | null;
+      donateGoalLabel: string | null;
+      donateGoalTarget: number | null;
+      donateGoalRaised: number | null;
+      donateGoalUnit: string | null;
       textColorPrimary: string | null;
       textColorSecondary: string | null;
       chatTitleColor: string | null;
@@ -303,6 +336,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
       if (body[k] !== undefined && body[k] !== null && !isHexColor(body[k])) return reply.code(400).send({ error: `${k} must be a colour like #5ef2d0` });
     }
     for (const key of [
+      "donateNote", "donateGoalLabel", "donateGoalTarget", "donateGoalRaised", "donateGoalUnit",
       "visorColor",
       "visorMineColor",
       "probeColors",

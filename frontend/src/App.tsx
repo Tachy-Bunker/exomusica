@@ -106,6 +106,9 @@ const NewsletterAdminPage = lazy(() => import("./pages/admin/NewsletterAdminPage
 const DiscordImportPage = lazy(() => import("./pages/admin/DiscordImportPage").then((m) => ({ default: m.DiscordImportPage })));
 const StorageAdminPage = lazy(() => import("./pages/admin/StorageAdminPage").then((m) => ({ default: m.StorageAdminPage })));
 const DiscordBridgePage = lazy(() => import("./pages/admin/DiscordBridgePage").then((m) => ({ default: m.DiscordBridgePage })));
+const BackupAdminPage = lazy(() => import("./pages/admin/BackupAdminPage").then((m) => ({ default: m.BackupAdminPage })));
+const DonateAdminPage = lazy(() => import("./pages/admin/DonateAdminPage").then((m) => ({ default: m.DonateAdminPage })));
+const ReleasesPage = lazy(() => import("./pages/ReleasesPage").then((m) => ({ default: m.ReleasesPage })));
 const CollaboratorsAdminPage = lazy(() => import("./pages/admin/CollaboratorsAdminPage").then((m) => ({ default: m.CollaboratorsAdminPage })));
 const EmbedsAdminPage = lazy(() => import("./pages/admin/EmbedsAdminPage").then((m) => ({ default: m.EmbedsAdminPage })));
 const IconLibraryAdminPage = lazy(() => import("./pages/admin/IconLibraryAdminPage").then((m) => ({ default: m.IconLibraryAdminPage })));
@@ -181,6 +184,7 @@ export default function App() {
               <Route path="research" element={<Navigate to="/xenolab" replace />} />
               <Route path="soundbay" element={<SoundbayPage />} />
               <Route path="soundbay-legacy" element={<SoundbayLegacyPage />} />
+              <Route path="releases" element={<ReleasesPage />} />
               <Route path="telemetry" element={<ConversationsPage />} />
               <Route path="conversations" element={<ConversationsRedirect />} />
               <Route path="members" element={<MembersPage />} />
@@ -266,6 +270,8 @@ export default function App() {
                 <Route path="discord-import" element={<DiscordImportPage />} />
                 <Route path="storage" element={<StorageAdminPage />} />
                 <Route path="discord-bridge" element={<DiscordBridgePage />} />
+                <Route path="backup" element={<BackupAdminPage />} />
+                <Route path="donate" element={<DonateAdminPage />} />
                 <Route path="collaborators" element={<CollaboratorsAdminPage />} />
                 <Route path="embeds" element={<EmbedsAdminPage />} />
                 <Route path="icon-library" element={<IconLibraryAdminPage />} />

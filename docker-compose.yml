@@ -19,6 +19,7 @@ services:
     depends_on: [postgres]
     volumes:
       - uploads:/app/uploads # 65MB/user quota is enforced in app code, not disk quota
+      - backups:/app/backups # safety copies made before a data import; never served to the public
     networks: [internal, web]
 
   # frontend/ is built as part of the Caddy image (see Dockerfile.caddy) —
@@ -44,4 +45,5 @@ networks:
 volumes:
   pgdata:
   uploads:
+  backups:
   caddy_data:
