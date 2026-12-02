@@ -723,3 +723,24 @@ Frontend `tsc --noEmit` passes. No migration, no backend change. Not checked in 
 
 **Open**
 - Check on screen: the fixed-height layout at a few window sizes, the 2x2 gallery, the hover room in the ring, the cover size.
+
+## Round 2026-12-02 (sixth): Soundbay spacing, the ring, the first track's spectrogram border
+
+Frontend `tsc --noEmit` and `vite build` pass. No migration, no backend change. Not checked in a browser.
+
+**Built**
+- Collaborators: anyone the album gives a custom credit (an admin override) is shown, alongside the composers and artists. The credits are one line: a phone shows two and the rest scroll sideways.
+- Album title: up to three lines, then cut (desktop and phone).
+- Border above the tracklist: the first track's spectrogram, painted in the branch colour with the player's own ramp (`loadStrip`, `rampFor`, `paintStrip`).
+- Desktop: the page's bottom padding (2rem, from `.home-page`) is gone, so the ring sits at the foot of the window. The collapsed tracklist shrinks to the room the cover leaves, so its arrow is never under the ring.
+- Desktop ring: 80% of the old pitch and size, no names. The centre branch and the one under the pointer grow back to full size with their name (a 0.25 s exponential ease).
+- Desktop entry: before a branch is chosen the ring is big (12.5 rem) in the middle of the page, names on. Choosing one moves it to the foot with a 0.5 s ease.
+- Buttons and links: phone at 65% of the previous size, desktop at 85% (Discussion, Donate and the streaming links, copy icon included).
+
+**Choices made (change if wrong)**
+- "Custom credit" = any album collaborator with an override, whatever its text.
+- The entry ring shows every name; only the chosen-state ring hides names until hover.
+- The border is the first track only (the album's first, as asked), and shows nothing when the server can't measure its spectrogram.
+
+**Open**
+- Check on screen: the entry-to-foot movement, the border's height, the phone's 65% sizes, the two-card credit row.

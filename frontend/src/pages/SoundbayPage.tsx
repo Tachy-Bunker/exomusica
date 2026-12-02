@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CyclicStrip } from "../components/CyclicStrip";
 import { BranchChatEdge, BranchChatSheet } from "../components/BranchChatSheet";
@@ -14,6 +14,7 @@ import { releaseLine } from "../lib/albumRelease";
 import { identityOf } from "../lib/branchIdentity";
 import { useChatDockStore } from "../lib/chatDockStore";
 import { useHome, type HomeBranch } from "../lib/home";
+import { loadStrip, paintStrip, rampFor, STRIP_H, STRIP_W, type Strip } from "../lib/specStrip";
 import { openDonate } from "../lib/siteActions";
 import { sortBranches } from "../lib/soundbay";
 import { branchAutoplaySlug, parseAutoplay, parseOpenList } from "../lib/shareState";
@@ -33,7 +34,7 @@ import { useUrlParams } from "../lib/useUrlParams";
  * the right edge opens the branch's chat. The previous page is kept at /soundbay-legacy.
  */
 
-interface CreditRow { id: number; slug: string | null; name: string; role: string; pictureUrl: string | null }
+interface CreditRow { id: number; slug: string | null; name: string; role: string; pictureUrl: string | null; creditOverride?: string | null }
 interface AlbumLite { slug: string; title: string; composer?: string | null; coverArtUrl: string | null; trackCount?: number; orderNo?: number | null; numberLabel?: string | null; releasedOn?: string | null }
 interface AlbumDetail {
   slug: string;
@@ -292,7 +293,8 @@ function SoundbayView() {
   const [galleryAt, setGalleryAt] = useState<number | null>(null);
   const shownAlbum = albumSwap.value;
   const galleryImages = (shownAlbum?.gallery ?? []).filter((g) => !/\.(mp4|mov)$/i.test(g.url));
-  const mainCredits = (shownAlbum?.collaborators ?? []).filter((c) => isMainCredit(c.role));
+  // Shown: the main credits, and anyone the album gives a custom credit (an override set in the admin).
+  const mainCredits = (shownAlbum?.collaborators ?? []).filter((c) => isMainCredit(c.role) || !!c.creditOverride);
   const article = shownAlbum?.releasePage?.contentMarkdown?.trim() ? shownAlbum.releasePage.contentMarkdown : null;
 
   if (!home) return <div className="home-page space-page sbv2-page"><div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the branches. Reload to try again." : "Loading…"}</div></div>;
@@ -312,7 +314,7 @@ function SoundbayView() {
           <a key={l.id} className="btn" href={l.url} target="_blank" rel="noreferrer">{l.label}</a>
         );
       })}
-      <button type="button" className="sbv2-copy" onClick={copyLink} aria-label="Copy a link to this view" title="Copy a link to this view" data-testid="copy-link"><CopyLinkIcon size={isDesktop ? 24 : 35} /></button>
+      <button type="button" className="sbv2-copy" onClick={copyLink} aria-label="Copy a link to this view" title="Copy a link to this view" data-testid="copy-link"><CopyLinkIcon size={isDesktop ? 20 : 23} /></button>
     </div>
   );
 
@@ -370,8 +372,9 @@ function SoundbayView() {
               />
             )}
           </div>
-          {/* Tracks: the first three, faded at the foot. An arrow opens the whole list in a window of its own (only with four or more tracks). */}
+          {/* Tracks: the first album track's spectrogram, in the branch's colour, is the border above the list. The first three tracks show, faded at the foot; an arrow opens the rest in a window of its own (only with four or more tracks). */}
           <div className={`sbv2-area sbv2-area-tracks${albumSwap.fading ? " is-fading" : ""}`}>
+            {shownAlbum && shownAlbum.tracks.length > 0 && branchColor && <SpecBorder key={shownAlbum.tracks[0].id} track={shownAlbum.tracks[0]} color={branchColor} />}
             {shownAlbum && <TrackList album={shownAlbum} nowId={nowTrackId} onPlay={(i) => playTrack(shownAlbum, i)} open={tracksOpen} onToggle={() => setTracksOpen((o) => !o)} />}
           </div>
         </div>
@@ -386,7 +389,7 @@ function SoundbayView() {
                   <div className="sbv2-notes-head">
                     {selected?.blurb && <p className="sbv2-branch-blurb">{selected.blurb}</p>}
                     <div className="sbv2-branch-actions">
-                      {selected?.chatSlug && <button type="button" className="btn sbv2-discuss" onClick={discuss} data-testid="sbv2-discuss"><ChatIcon size={isDesktop ? 24 : 31} /> Discussion</button>}
+                      {selected?.chatSlug && <button type="button" className="btn sbv2-discuss" onClick={discuss} data-testid="sbv2-discuss"><ChatIcon size={20} /> Discussion</button>}
                       {SHOW_CONTRIBUTE && <Link className="btn sbv2-discuss" to={`/xenolab?tab=contribute&branch=${encodeURIComponent(selected?.slug ?? "")}`} data-testid="sbv2-contribute">Contribute</Link>}
                       <button type="button" className="btn nav-donate sbv2-discuss" onClick={() => openDonate("Soundbay")} title="Donate" data-testid="sbv2-donate">
                         {isDesktop ? <>💛<span className="sbv2-donate-text"> Donate</span></> : <><span className="sbv2-donate-text">Donate </span>💛</>}
@@ -433,32 +436,35 @@ function SoundbayView() {
           )}
         </div>
 
-        {/* Before any branch is chosen: a cue next to the branch row, pointing at it (above on a phone, just above the ring on a desktop). */}
-        <div className="sbv2-area sbv2-area-cue" aria-hidden={!idle}>
-          {idle && (
-            <p className={`sbv2-cue${isDesktop ? " below" : ""}`} data-testid="sbv2-cue">
-              {isDesktop ? <><span className="sbv2-cue-text">Tap a branch below</span><CueArrow up={false} /></> : <><CueArrow up /><span className="sbv2-cue-text">Tap a branch above</span></>}
-            </p>
-          )}
-        </div>
+        {/* The dock: on a desktop it is pinned to the foot of the window (and, before a branch is chosen, sits big in the middle); a phone shows it in the flow. */}
+        <div className="sbv2-dock">
+          {/* Before any branch is chosen: a cue next to the branch row, pointing at it (above on a phone, just above the ring on a desktop). */}
+          <div className="sbv2-area sbv2-area-cue" aria-hidden={!idle}>
+            {idle && (
+              <p className={`sbv2-cue${isDesktop ? " below" : ""}`} data-testid="sbv2-cue">
+                {isDesktop ? <><span className="sbv2-cue-text">Tap a branch below</span><CueArrow up={false} /></> : <><CueArrow up /><span className="sbv2-cue-text">Tap a branch above</span></>}
+              </p>
+            )}
+          </div>
 
-        {/* Branches: the ring. Centred is the branch the ring opens on; chosen is the one whose albums are shown. */}
-        <div className="sbv2-area sbv2-area-branches" data-testid="sbv2-branches-area">
-          {ring.length === 0 ? <p className="home-dim">No branches with tracks yet.</p> : (
-            <CyclicStrip
-              count={ring.length}
-              index={focusIdx}
-              chosen={selectedIdx}
-              ring
-              onIndex={(i) => chooseBranch(ring[i].slug)}
-              pitch={isDesktop ? 124 : 132}
-              visible={isDesktop ? 9 : 3}
-              label={(i) => ring[i].name}
-              renderItem={(i, on) => <BranchCard b={ring[i]} on={on} small={isDesktop} />}
-              testId="sbv2-branches"
-              className="sbv2-branches"
-            />
-          )}
+          {/* Branches: the ring. Centred is the branch the ring opens on (always shown at full size); chosen is the one whose albums are shown. */}
+          <div className="sbv2-area sbv2-area-branches" data-testid="sbv2-branches-area">
+            {ring.length === 0 ? <p className="home-dim">No branches with tracks yet.</p> : (
+              <CyclicStrip
+                count={ring.length}
+                index={focusIdx}
+                chosen={selectedIdx}
+                ring
+                onIndex={(i) => chooseBranch(ring[i].slug)}
+                pitch={isDesktop ? (idle ? 176 : 99) : 132}
+                visible={isDesktop ? 9 : 3}
+                label={(i) => ring[i].name}
+                renderItem={(i, on) => <BranchCard b={ring[i]} on={on} small={isDesktop} />}
+                testId="sbv2-branches"
+                className="sbv2-branches"
+              />
+            )}
+          </div>
         </div>
       </div>
 
@@ -475,6 +481,24 @@ function SoundbayView() {
       )}
     </div>
   );
+}
+
+/** The first track's spectrogram, painted in the branch's colour with the player's own ramp: the border above the tracklist. Nothing when the server can't measure it. */
+function SpecBorder({ track, color }: { track: PlayableTrackDTO; color: string }) {
+  const [strip, setStrip] = useState<Strip | null>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { id, source } = track;
+  useEffect(() => {
+    let alive = true;
+    loadStrip(id, source).then((s) => { if (alive) setStrip(s); });
+    return () => { alive = false; };
+  }, [id, source]);
+  useEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    if (ctx && strip && strip !== "none") paintStrip(ctx, strip, rampFor(color));
+  }, [strip, color]);
+  if (!strip || strip === "none") return null;
+  return <canvas ref={ref} className="sbv2-spec" width={STRIP_W} height={STRIP_H} aria-hidden data-testid="sbv2-spec" />;
 }
 
 /** The album's title, a link to the album. */

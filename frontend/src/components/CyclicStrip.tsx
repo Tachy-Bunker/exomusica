@@ -82,14 +82,14 @@ export function CyclicStrip({ count, index, onIndex, pitch, visible, label, rend
   for (let i = 0; i < count; i++) {
     const on = i === current;
     if (!cyclic) {
-      items.push(<button key={i} type="button" className={`cs-item${on ? " on" : ""}`} aria-current={on ? "true" : undefined} aria-label={label(i)} onClick={() => click(i)} data-testid={testId ? `${testId}-item` : undefined}><span className="cs-in">{renderItem(i, on)}</span></button>);
+      items.push(<button key={i} type="button" className={`cs-item${on ? " on" : ""}${i === index ? " mid" : ""}`} aria-current={on ? "true" : undefined} aria-label={label(i)} onClick={() => click(i)} data-testid={testId ? `${testId}-item` : undefined}><span className="cs-in">{renderItem(i, on)}</span></button>);
       continue;
     }
     const d = ringDistance(i, index, count);
     if (Math.abs(d) > reach) continue;
     const at = d + frac; // the items follow the finger: dragging right moves them right
     items.push(
-      <button key={i} type="button" className={`cs-item${on ? " on" : ""}`} style={{ transform: vertical ? `translate(-50%, calc(-50% + ${at.toFixed(3)} * var(--cs-pitch)))` : `translate(calc(-50% + ${at.toFixed(3)} * var(--cs-pitch)), -50%)` }} aria-current={on ? "true" : undefined} aria-label={label(i)} onClick={() => click(i)} data-testid={testId ? `${testId}-item` : undefined} tabIndex={on ? 0 : -1}>
+      <button key={i} type="button" className={`cs-item${on ? " on" : ""}${i === index ? " mid" : ""}`} style={{ transform: vertical ? `translate(-50%, calc(-50% + ${at.toFixed(3)} * var(--cs-pitch)))` : `translate(calc(-50% + ${at.toFixed(3)} * var(--cs-pitch)), -50%)` }} aria-current={on ? "true" : undefined} aria-label={label(i)} onClick={() => click(i)} data-testid={testId ? `${testId}-item` : undefined} tabIndex={on ? 0 : -1}>
         <span className="cs-in">{renderItem(i, on)}</span>
       </button>,
     );

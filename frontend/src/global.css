@@ -7101,11 +7101,11 @@ label.re-b{display:inline-block;cursor:pointer}
 .cs-ring.cs-v { mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent); }
 
 /* ---- Soundbay, redesigned ---- */
-.sbv2-page { max-width: 1180px; --sbv2-ring-area: 7.5rem; --sbv2-cue-h: 1.6rem; --sbv2-cover-w: 340px; }
+.sbv2-page { max-width: 1180px; --sbv2-cue-h: 1.6rem; --sbv2-cover-w: 340px; }
 .sbv2-head { display: flex; justify-content: flex-end; margin: 0 0 0.4rem; }
 /* phone: the ring on top, then the cue, the cover with its album numbers beside it, the title and credits under it, the tracklist, the notes, the article and the pictures */
 .sbv2 { display: grid; gap: 1rem 1.2rem; grid-template-columns: minmax(0, 1fr) 2.8rem; grid-template-areas: "branches branches" "cue cue" "cover nums" "tracks tracks" "main main" "article article" "gallery gallery"; align-items: start; }
-.sbv2-left, .sbv2-right, .sbv2-top { display: contents; }
+.sbv2-left, .sbv2-right, .sbv2-top, .sbv2-dock { display: contents; }
 .sbv2-area { transition: opacity 0.2s ease; min-width: 0; }
 .sbv2-area.is-fading { opacity: 0; }
 .sbv2-area-branches { grid-area: branches; }
@@ -7116,7 +7116,6 @@ label.re-b{display:inline-block;cursor:pointer}
 .sbv2-area-main { grid-area: main; }
 .sbv2-area-article { grid-area: article; }
 .sbv2-area-gallery-pane { grid-area: gallery; }
-
 
 /* The cue before a branch is chosen: an accent arrow that bobs toward the branch row, with a dim line of text. */
 .sbv2-cue { margin: 0.2rem 0 0; display: inline-flex; flex-direction: column; align-items: center; gap: 0.15rem; font-family: var(--font-display); font-size: 1.05rem; color: var(--text-dim); animation: sbv2-cue-up 1.6s ease-in-out infinite; }
@@ -7147,8 +7146,8 @@ label.re-b{display:inline-block;cursor:pointer}
 .sbv2-num:hover { border-color: var(--accent-audio); }
 .sbv2-nums-v .cs-item.on .sbv2-num { background: var(--accent-audio); border-color: var(--accent-audio); color: #04101c; }
 
-/* the album's title (a link), and "in" before the branch's name (desktop) */
-.sbv2-album-title { display: block; margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the album's title (a link): up to three lines, then cut */
+.sbv2-album-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 a.sbv2-album-title:hover { color: var(--accent-audio); }
 .sbv2-in { font-weight: 400; color: var(--text-dim); }
 .sbv2-branch-name { display: none; margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; }
@@ -7161,19 +7160,24 @@ a.sbv2-album-title:hover { color: var(--accent-audio); }
 .sbv2-cover-play { position: absolute; right: 0.5rem; bottom: 0.5rem; width: 3.9rem; height: 3.9rem; border-radius: 50%; border: 1px solid var(--accent-audio); background: rgba(6, 9, 17, 0.8); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .sbv2-cover-play:disabled { opacity: 0.4; cursor: default; }
 
-/* the main credits, in the album page's style (picture, name, role), with no heading */
-.sbv2-credits { display: flex; flex-wrap: wrap; gap: 0.8rem; list-style: none; margin: 0.6rem 0 0; padding: 0; }
-.sbv2-credits.centred { justify-content: center; }
-.sbv2-credit { display: grid; justify-items: center; gap: 0.15rem; max-width: 9rem; color: inherit; text-decoration: none; }
+/* the main credits (and custom ones), in the album page's style (picture, name, role), on one line: a phone shows two, the rest scroll sideways */
+.sbv2-credits { display: flex; flex-wrap: nowrap; gap: 0.8rem; list-style: none; margin: 0.6rem auto 0; padding: 0 0 0.3rem; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.sbv2-credits li { flex: 0 0 auto; }
+.sbv2-credit { display: grid; justify-items: center; gap: 0.15rem; width: 7.5rem; color: inherit; text-decoration: none; }
 a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
 .sbv2-credit-pic { display: block; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; background: var(--bg-elevated); border: 1px solid var(--border); }
 .sbv2-credit-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sbv2-credit-name { font-family: var(--font-display); font-size: 0.9rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .sbv2-credit-role { font-size: 0.8rem; color: var(--accent-forum); text-align: center; overflow-wrap: anywhere; }
-/* a phone: the title on the left, the credits anchored to the right, at the title's height */
+/* a phone: the title on the left, the credits anchored to the right at the title's height */
 .sbv2-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; margin-top: 0.5rem; min-width: 0; }
-.sbv2-meta .sbv2-album-title { flex: 1 1 auto; min-width: 0; font-size: 1.8rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.sbv2-meta .sbv2-credits { flex: 0 0 auto; justify-content: flex-end; max-width: 55%; margin-top: 0; }
+.sbv2-meta .sbv2-album-title { flex: 1 1 auto; min-width: 0; font-size: 1.8rem; }
+.sbv2-meta .sbv2-credits { flex: 0 0 55%; width: 55%; max-width: 55%; margin: 0; }
+.sbv2-meta .sbv2-credits li { width: 42%; }
+.sbv2-meta .sbv2-credit { width: 100%; }
+
+/* the spectrogram border above the tracklist: the first track, in the branch's colour */
+.sbv2-spec { display: block; width: 100%; height: 0.8rem; flex: 0 0 auto; border-radius: 3px; margin-bottom: 0.45rem; }
 
 /* tracks: the first three, faded at the foot, with an arrow to open the rest in a window (shown only with four or more) */
 .sbv2-tracks { position: relative; padding-bottom: 1.1rem; }
@@ -7213,13 +7217,14 @@ a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
 .sbv2-gallery li { flex: 0 0 auto; }
 .sbv2-gallery button { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elevated); cursor: zoom-in; overflow: hidden; width: 7.5rem; height: 7.5rem; }
 .sbv2-gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sbv2-gallery button.is-more img { transition: opacity 0.2s ease; }
 
 /* desktop: the window is the page. The left column (title, cover, tracklist) and the right column (the 72/28 top, then the article) fill the height
-   above the ring, which is pinned at the foot. Only the tracklist and the article scroll. */
+   above the dock. The dock (the ring, and its cue) sits at the foot of the window; before a branch is chosen it sits big in the middle. Only the
+   tracklist and the article scroll. */
 @media (min-width: 900px) {
-  .sbv2-page { --sbv2-cover-w: clamp(180px, calc(100dvh / var(--page-zoom, 1) - 40rem), 340px); height: calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px)); display: flex; flex-direction: column; overflow: hidden; }
-  .sbv2 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: calc(var(--sbv2-cover-w) + 1.2rem + 2.8rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; column-gap: 1.6rem; row-gap: 0.5rem; align-items: stretch; }
+  .sbv2-page { --sbv2-cover-w: clamp(180px, calc(100dvh / var(--page-zoom, 1) - 40rem), 340px); height: calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px)); display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+  .sbv2 { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: calc(var(--sbv2-cover-w) + 1.2rem + 2.8rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) calc(var(--sbv2-cue-h) + 5.2rem); column-gap: 1.6rem; row-gap: 0; align-items: stretch; --ring-h: 5.2rem; --dock-h: calc(var(--sbv2-cue-h) + var(--ring-h)); --dock-top: calc(100% - var(--dock-h)); }
+  .sbv2[data-idle="1"] { --ring-h: 12.5rem; --dock-top: calc(50% - var(--dock-h) / 2); }
   .sbv2-left { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: var(--sbv2-cover-w) 2.8rem; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 1.2rem; row-gap: 0.5rem; min-height: 0; min-width: 0; }
   .sbv2-right { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .sbv2-top { display: flex; gap: 1.2rem; align-items: stretch; flex: 0 0 auto; min-width: 0; }
@@ -7231,33 +7236,41 @@ a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
   .sbv2-area-main { flex: 72 1 0; min-width: 0; display: grid; gap: 0.4rem; align-content: start; }
   .sbv2-area-gallery-pane { flex: 28 1 0; min-width: 0; min-height: 9rem; position: relative; }
   .sbv2-area-article { flex: 1 1 0; min-height: 6rem; margin-top: 1rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.3rem; }
-  .sbv2-area-cue { grid-column: 1 / -1; grid-row: 2; min-height: var(--sbv2-cue-h); align-items: flex-end; }
-  .sbv2-area-branches { grid-column: 1 / -1; grid-row: 3; height: var(--sbv2-ring-area); }
+  /* the dock: pinned to the foot (or centred, before a branch is chosen); it moves with a short exponential ease when that changes */
+  .sbv2-dock { display: flex; flex-direction: column; position: absolute; left: 0; right: 0; top: var(--dock-top); height: var(--dock-h); z-index: 25; transition: top 0.5s cubic-bezier(0.16, 1, 0.3, 1), height 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+  .sbv2-area-cue { flex: 0 0 auto; min-height: var(--sbv2-cue-h); align-items: flex-end; }
+  .sbv2-area-branches { flex: 0 0 auto; height: var(--ring-h); transition: height 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease; }
   .sbv2-cover-play { width: 4.4rem; height: 4.4rem; right: 0.5rem; bottom: 0.5rem; }
   .sbv2-cover.shrunk { width: 60%; }
-  /* the tracklist: when open it takes the height the cover leaves, and the rest scrolls inside it */
-  .sbv2-tracks.open { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .sbv2-tracks.open .sbv2-track-list { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
-  /* the branch name and the title line up: both are one line of the same size */
-  .sbv2-branch-name { display: block; }
-  .sbv2-album-title, .sbv2-branch-name { font-size: 1.6rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* the tracklist: the list shrinks to the room the cover leaves; when open it takes that room and the rest scrolls inside it */
+  .sbv2-tracks { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .sbv2-track-list { flex: 0 1 auto; min-height: 0; max-height: 7.5rem; }
+  .sbv2-tracks.open { flex: 1 1 auto; }
+  .sbv2-tracks.open .sbv2-track-list { flex: 1 1 auto; max-height: none; overflow-y: auto; }
+  .sbv2-album-title, .sbv2-branch-name { font-size: 1.6rem; line-height: 1.1; }
+  .sbv2-branch-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sbv2-in { font-size: 1rem; line-height: 1.1; }
-  /* the buttons, release line, description and links: 170%, 150%, 190% and 150% of their old size, centred in their column (the description aside) */
-  .sbv2-discuss { font-size: 1.445rem; padding: 0.425rem 1.02rem; gap: 0.6rem; }
+  /* the buttons and links: 170% and 150% of their old size, then 85%; the release line 150%, the description 190%. Centred in their column. */
+  .sbv2-discuss { font-size: 1.228rem; padding: 0.361rem 0.867rem; gap: 0.51rem; }
   .sbv2-branch-actions { justify-content: center; }
   .sbv2-release { font-size: 1.275rem; text-align: center; }
   .sbv2-text { font-size: 1.33em; }
   .sbv2-links { justify-content: center; }
-  .sbv2-links .btn { font-size: 1.275rem; padding: 0.38rem 0.9rem; }
-  .sbv2-links .album-link-icon, .sbv2-copy { width: 51px; height: 51px; }
-  .sbv2-donate-text { white-space: nowrap; }
-  /* the ring: a strip of small branches; the one under the pointer grows (the strip is tall enough for it, so nothing is cut) */
+  .sbv2-links .btn { font-size: 1.084rem; padding: 0.323rem 0.765rem; }
+  .sbv2-links .album-link-icon, .sbv2-copy { width: 43px; height: 43px; }
+  /* the ring: small branches, 80% of their old size and gap, with no text; the centre one, and the one under the pointer, grow back to full size with its name */
   .sbv2-branches { height: 100%; width: 100%; --cs-w: 7.5rem; }
-  .sbv2-card.small { gap: 0.2rem; width: 100%; }
-  .sbv2-card.small .sbv2-card-pic { width: 2.9rem; flex: 0 0 auto; transform-origin: 50% 100%; transition: transform 0.25s ease, box-shadow 0.25s ease; }
-  .sbv2-card.small .sbv2-card-name { font-size: 0.75rem; max-width: 7.5rem; }
-  .sbv2-branches .cs-item.on .sbv2-card.small .sbv2-card-name { font-size: 0.85rem; }
-  .sbv2-branches .cs-item:hover .sbv2-card-pic, .sbv2-branches .cs-item:focus-visible .sbv2-card-pic { transform: scale(1.5); z-index: 2; }
+  .sbv2-branches .cs-in { transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+  .sbv2-branches .cs-item.mid .cs-in, .sbv2-branches .cs-item:hover .cs-in { transform: scale(1); opacity: 1; }
+  .sbv2-card.small { position: relative; width: 100%; gap: 0; }
+  .sbv2-card.small .sbv2-card-pic { width: 2.9rem; flex: 0 0 auto; transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease; }
+  .sbv2-card.small .sbv2-card-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 0.2rem; max-width: 9rem; font-size: 0.85rem; opacity: 0; transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+  .sbv2-branches .cs-item.mid .sbv2-card-name, .sbv2-branches .cs-item:hover .sbv2-card-name { opacity: 1; }
+  /* before a branch is chosen: the ring is big, in the middle of the page, and every name shows */
+  .sbv2[data-idle="1"] .sbv2-branches { --cs-w: 9.5rem; }
+  .sbv2[data-idle="1"] .sbv2-branches .cs-in { transform: scale(1); opacity: 1; }
+  .sbv2[data-idle="1"] .sbv2-card.small .sbv2-card-pic { width: 9rem; }
+  .sbv2[data-idle="1"] .sbv2-card.small .sbv2-card-name { opacity: 1; font-size: 1.15rem; }
   /* the pictures: a 2x2 grid that fills the top's height; a fourth one dimmed under "& more" when there are more */
   .sbv2-gallery { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 0.4rem; overflow: hidden; }
   .sbv2-gallery li { position: relative; min-width: 0; min-height: 0; }
@@ -7265,17 +7278,17 @@ a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
   .sbv2-gallery button.is-more img { opacity: 0.35; }
   .sbv2-pics-more { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-size: 1.1rem; color: var(--text); pointer-events: none; }
 }
-/* a phone: the blurb, buttons, release and description centred; the buttons and the links at 220% */
+
+/* a phone: the blurb, buttons, release and description centred; the buttons and links at 65% of the 220% they were */
 @media (max-width: 899px) {
   .sbv2-branch-blurb { text-align: center; margin-bottom: 0.45rem; }
   .sbv2-branch-actions { justify-content: center; }
-  .sbv2-discuss { font-size: 1.87rem; padding: 0.55rem 1.32rem; gap: 0.75rem; }
+  .sbv2-discuss { font-size: 1.22rem; padding: 0.36rem 0.86rem; gap: 0.49rem; }
   .sbv2-release, .sbv2-text { text-align: center; }
   .sbv2-links { justify-content: center; }
-  .sbv2-links .btn { font-size: 1.87rem; padding: 0.55rem 1.32rem; }
-  .sbv2-links .album-link-icon, .sbv2-copy { width: 75px; height: 75px; }
+  .sbv2-links .btn { font-size: 1.22rem; padding: 0.36rem 0.86rem; }
+  .sbv2-links .album-link-icon, .sbv2-copy { width: 49px; height: 49px; }
   .sbv2-track-t { white-space: normal; overflow-wrap: anywhere; } /* no hover on a phone: a long title wraps instead */
-  .sbv2-tracks.open .sbv2-track-list { max-height: max(12rem, calc(100dvh - 19rem)); }
 }
 
 /* ---- Chat on a phone: two grab bars on the right edge, and a sheet ---- */
