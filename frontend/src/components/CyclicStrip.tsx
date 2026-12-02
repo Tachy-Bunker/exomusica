@@ -23,19 +23,22 @@ interface CyclicStripProps {
   testId?: string;
   className?: string;
   axis?: "x" | "y"; // y: the ring runs down the page (a column), x: along it (a row). Default x.
+  chosen?: number; // the item marked as on (chosen); defaults to index. Lets the centred item differ from the chosen one (-1 = none).
+  ring?: boolean; // always a ring, even when everything fits (so the centred item is the middle one)
 }
 
 /**
  * A row that slides and wraps round like the Featured articles strip: the last item sits next to the first. Drag it, flick it, click an item
- * or use the arrow keys. A short row (everything fits) is laid out in order and does not move.
+ * or use the arrow keys. A short row (everything fits) is laid out in order and does not move, unless it is asked to be a ring.
  */
-export function CyclicStrip({ count, index, onIndex, pitch, visible, label, renderItem, testId, className, axis = "x" }: CyclicStripProps) {
+export function CyclicStrip({ count, index, onIndex, pitch, visible, label, renderItem, testId, className, axis = "x", chosen, ring = false }: CyclicStripProps) {
   const vertical = axis === "y";
+  const current = chosen ?? index; // the marked item
   const along = (e: { clientX: number; clientY: number }) => (vertical ? e.clientY : e.clientX);
   const drag = useRef<{ x: number; moved: boolean; id: number } | null>(null);
   const justDragged = useRef(false);
   const [dx, setDx] = useState(0); // px dragged so far (0 when at rest)
-  const cyclic = count > visible;
+  const cyclic = ring || count > visible;
   const frac = dx / Math.max(1, pitch); // how many items the drag has moved the ring by
   const reach = Math.ceil(visible / 2) + 2; // items further than this from the middle are never drawn
 
@@ -72,12 +75,12 @@ export function CyclicStrip({ count, index, onIndex, pitch, visible, label, rend
   }
   function click(i: number) {
     if (justDragged.current) return;
-    if (i !== index) onIndex(i);
+    if (i !== current) onIndex(i);
   }
 
   const items: ReactNode[] = [];
   for (let i = 0; i < count; i++) {
-    const on = i === index;
+    const on = i === current;
     if (!cyclic) {
       items.push(<button key={i} type="button" className={`cs-item${on ? " on" : ""}`} aria-current={on ? "true" : undefined} aria-label={label(i)} onClick={() => click(i)} data-testid={testId ? `${testId}-item` : undefined}><span className="cs-in">{renderItem(i, on)}</span></button>);
       continue;

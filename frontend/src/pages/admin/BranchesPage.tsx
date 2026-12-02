@@ -10,6 +10,39 @@ interface Font {
   name: string;
 }
 
+/** The branch Soundbay centres in its ring when the page opens with nothing chosen. Blank = the first branch in the ring. */
+function SoundbayOpeningPick({ branches }: { branches: Branch[] }) {
+  const [slug, setSlug] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ soundbayOpenBranchSlug: string | null }>("/api/site-settings")
+      .then((s) => { setSlug(s.soundbayOpenBranchSlug ?? ""); setLoaded(true); })
+      .catch(() => setLoaded(true));
+  }, []);
+  async function change(next: string) {
+    setSlug(next);
+    setSaved(null);
+    try {
+      await api("/api/admin/site-settings", { method: "PATCH", body: JSON.stringify({ soundbayOpenBranchSlug: next || null }) });
+      setSaved("Saved.");
+    } catch (err) {
+      setSaved(err instanceof ApiError ? err.message : "Could not save.");
+    }
+  }
+  return (
+    <section style={{ maxWidth: 520, marginBottom: "2rem" }}>
+      <h2 style={{ fontSize: "1rem" }}>Soundbay opens centred on</h2>
+      <p className="home-dim" style={{ marginTop: 0 }}>The branch in the middle of Soundbay's ring when the page opens with nothing chosen. Blank = the first branch in the ring.</p>
+      <select value={slug} onChange={(e) => void change(e.target.value)} disabled={!loaded} aria-label="Branch Soundbay opens centred on">
+        <option value="">The first branch</option>
+        {branches.map((b) => <option key={b.slug} value={b.slug}>{b.name}</option>)}
+      </select>
+      {saved && <span className="home-dim" role="status"> {saved}</span>}
+    </section>
+  );
+}
+
 export function BranchesPage() {
   const [branches, setBranchesRaw] = useState<Branch[]>([]);
   const setBranches = (b: Branch[]) => setBranchesRaw(b);
@@ -163,6 +196,7 @@ export function BranchesPage() {
   return (
     <div>
       <h1>Branches</h1>
+      <SoundbayOpeningPick branches={branches} />
 
       <form onSubmit={handleSubmit} style={{ maxWidth: 420, marginBottom: "2rem" }}>
         <div className="field">

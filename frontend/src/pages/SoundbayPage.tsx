@@ -6,6 +6,7 @@ import { BranchEmblem } from "../components/BranchEmblem";
 import { GalleryLightbox } from "../components/GalleryLightbox";
 import { ShareAutoplay } from "../components/ShareAutoplay";
 import { renderArticle } from "../components/ArticleView";
+import { ChatIcon } from "../components/ActivityIcons";
 import { PauseIcon, PlayIcon } from "../components/Icons";
 import { api } from "../lib/api";
 import { useAudioStore } from "../lib/audioStore";
@@ -13,6 +14,7 @@ import { releaseLine } from "../lib/albumRelease";
 import { identityOf } from "../lib/branchIdentity";
 import { useChatDockStore } from "../lib/chatDockStore";
 import { useHome, type HomeBranch } from "../lib/home";
+import { openDonate } from "../lib/siteActions";
 import { sortBranches } from "../lib/soundbay";
 import { branchAutoplaySlug, parseAutoplay, parseOpenList } from "../lib/shareState";
 import { useToastStore } from "../lib/toastStore";
@@ -22,13 +24,16 @@ import { useIsDesktop } from "../lib/useIsDesktop";
 import { useUrlParams } from "../lib/useUrlParams";
 
 /**
- * Soundbay. Branches run along the bottom (on a phone, the top) as a sliding ring. The chosen branch's albums are the numbers beside
- * the cover (a column on a phone, a row above the cover on a desktop); the tracks, the release notes and the pictures are the chosen album's.
- * Nothing is chosen until a branch is, so the page opens with a cue pointing at the branches. Choosing a branch, an album or a track fades
- * the old content out and the new one in. Chat is the dock on a desktop; on a phone, the grab bar on the right edge opens the branch's chat.
+ * Soundbay. Branches run along the bottom as a sliding ring (on a phone, the top). On a desktop the ring is pinned to the bottom of the window,
+ * above the player, so it is always there. The chosen branch's albums are the numbers beside the cover (a column, on a phone and a desktop); the
+ * album's title sits above the cover on a desktop (and below it on a phone), with its main credits; the tracks, the release notes and the pictures
+ * are the chosen album's. The branch's name sits on the right of the title row, with "in" between. Nothing is chosen until a branch is; the ring
+ * opens centred on the branch the owner picked in the admin (or the first one). Choosing a branch, an album or a track fades the old content out
+ * and the new one in. Chat is the dock on a desktop; on a phone, the grab bar on the right edge opens the branch's chat.
  * The previous page is kept at /soundbay-legacy.
  */
 
+interface CreditRow { id: number; slug: string | null; name: string; role: string; pictureUrl: string | null }
 interface AlbumLite { slug: string; title: string; composer?: string | null; coverArtUrl: string | null; trackCount?: number; orderNo?: number | null; numberLabel?: string | null; releasedOn?: string | null }
 interface AlbumDetail {
   slug: string;
@@ -41,15 +46,24 @@ interface AlbumDetail {
   branch: { slug: string; name: string; chatSlug: string | null };
   tracks: PlayableTrackDTO[];
   gallery: { id: number; url: string }[];
+  links: { id: number; label: string; url: string; iconUrl: string | null; linkIcon: { url: string } | null }[];
+  collaborators: CreditRow[];
   releasePage?: { slug: string; title: string; contentMarkdown: string } | null;
 }
 
 const FADE_MS = 200;
 /** The shuffle-everything button is hidden for now. Set to true to show it again. */
 const SHOW_SHUFFLE = false;
-/** How many albums the phone's number column shows at once; the buttons shrink to fit the cover's height. */
+/** The Contribute button is hidden for now. Set to true to show it again. */
+const SHOW_CONTRIBUTE = false;
+/** How many albums the number column shows at once; the buttons shrink to fit the cover's height. */
 const NUMBER_COLUMN_SHOWN = 6;
+/** The branch ring on a desktop: a thin strip, pinned to the bottom. Its pitch (px from one branch to the next). */
+const DESKTOP_RING_PITCH = 124;
 let queueToken = 0; // bumped whenever an album is started, so a slower earlier one never queues its tracks after a later choice
+
+/** A main credit: the collaborator's credit on this album is Artist (its role here, which the admin can set per album). */
+const isMainCredit = (role: string): boolean => /^artists?$/i.test(role.trim());
 
 /** Holds the last value for a moment after the target changes, so the old content can fade out before the new one fades in. */
 function useSwapped<T>(target: T): { value: T; fading: boolean } {
@@ -110,6 +124,14 @@ function SoundbayView() {
   const [chatOpen, setChatOpen] = useState(false);
   const closeChat = () => setChatOpen(false);
 
+  // The branch the owner chose to be centred when the page opens with nothing chosen (admin: Branches).
+  const [openingSlug, setOpeningSlug] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api<{ soundbayOpenBranchSlug: string | null }>("/api/site-settings").then((s) => alive && setOpeningSlug(s.soundbayOpenBranchSlug ?? null)).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
   // ---- the branch: the first one named in the address (open=...), if it exists. A branch with no tracks has nothing to play, so it is not shown.
   const everyBranch = useMemo<HomeBranch[]>(() => (home?.branches ?? []).filter((b) => b.tracks > 0), [home]);
   const openRaw = params.get("open");
@@ -119,7 +141,8 @@ function SoundbayView() {
     const plain = sortBranches(everyBranch.filter((b) => !b.seed), "tracks"); // growing seeds are not in the ring
     return selected?.seed ? [...plain, selected] : plain;
   }, [everyBranch, selected]);
-  const selectedIdx = selected ? ring.findIndex((b) => b.slug === selected.slug) : -1;
+  const selectedIdx = selected ? ring.findIndex((b) => b.slug === selected.slug) : -1; // -1: nothing chosen
+  const focusIdx = selectedIdx >= 0 ? selectedIdx : Math.max(0, ring.findIndex((b) => b.slug === openingSlug)); // the branch in the middle of the ring
   const branchColor = selected ? identityOf({ slug: selected.slug, color: selected.color, glyph: selected.glyph, seed: selected.seed }).color : undefined;
 
   // ---- the branch's albums (fetched when a branch is chosen), in Soundbay's order
@@ -142,7 +165,7 @@ function SoundbayView() {
   }, [albums]); // eslint-disable-line react-hooks/exhaustive-deps
   const albumSlug = albums && albums.length > 0 ? albums[Math.min(albumIdx, albums.length - 1)].slug : null;
 
-  // ---- the album's full details (tracks, notes, pictures, release article)
+  // ---- the album's full details (tracks, notes, links, credits, pictures, release article)
   const [detail, setDetail] = useState<AlbumDetail | null>(null);
   useEffect(() => {
     if (!albumSlug) return;
@@ -164,7 +187,11 @@ function SoundbayView() {
   const branchSwap = useSwapped<string | null>(selectedSlug);
   const albumsSwap = useSwapped<AlbumLite[] | null>(albums);
   const albumSwap = useSwapped<AlbumDetail | null>(detailReady);
-  const idle = !selectedSlug; // nothing chosen: the album parts stay dimmed and blank
+  const idle = !selectedSlug; // nothing chosen: the album parts are blank
+
+  // The tracklist's open state lives here, because an open tracklist makes the cover smaller.
+  const [tracksOpen, setTracksOpen] = useState(false);
+  useEffect(() => { setTracksOpen(false); }, [albumSlug]);
 
   // ---- choices
   const chooseBranch = (slug: string) => {
@@ -257,20 +284,36 @@ function SoundbayView() {
     setCurrentPlaylist(null);
   };
 
-  // ---- the album's number column, beside the cover on a phone: as tall as the cover, its buttons sized to fit it
+  // ---- the album's number column, beside the cover: as tall as the cover, its buttons sized to fit it. Shrinks with the cover.
   const [coverEl, setCoverEl] = useState<HTMLElement | null>(null);
   const coverH = useHeightOf(coverEl);
-  const numberPitch = isDesktop ? 46 : coverH > 0 ? Math.max(24, Math.min(46, coverH / NUMBER_COLUMN_SHOWN)) : 40;
+  const numberPitch = coverH > 0 ? Math.max(24, Math.min(46, coverH / NUMBER_COLUMN_SHOWN)) : 40;
 
   const [galleryAt, setGalleryAt] = useState<number | null>(null);
   const shownAlbum = albumSwap.value;
   const galleryImages = (shownAlbum?.gallery ?? []).filter((g) => !/\.(mp4|mov)$/i.test(g.url));
+  const mainCredits = (shownAlbum?.collaborators ?? []).filter((c) => isMainCredit(c.role));
 
   if (!home) return <div className="home-page space-page sbv2-page"><div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the branches. Reload to try again." : "Loading…"}</div></div>;
 
   const albumsShown = albumsSwap.value ?? [];
   const shownNumber = shownAlbum ? albumsShown.findIndex((a) => a.slug === shownAlbum.slug) + 1 : 0; // the album's number in its branch's order
   const rootStyle = branchColor ? ({ ["--branch-accent" as string]: branchColor } as CSSProperties) : undefined;
+
+  /** The album's streaming and download links, then the copy-link icon at their end. Shown with or without an album. */
+  const linksRow = (album: AlbumDetail | null) => (
+    <div className="sbv2-links" data-testid="sbv2-links">
+      {album?.links.map((l) => {
+        const iconUrl = l.linkIcon?.url ?? l.iconUrl;
+        return iconUrl ? (
+          <a key={l.id} className="album-link-icon" href={l.url} target="_blank" rel="noreferrer" title={l.label}><img src={iconUrl} alt={l.label} /></a>
+        ) : (
+          <a key={l.id} className="btn" href={l.url} target="_blank" rel="noreferrer">{l.label}</a>
+        );
+      })}
+      <button type="button" className="sbv2-copy" onClick={copyLink} aria-label="Copy a link to this view" title="Copy a link to this view" data-testid="copy-link"><CopyLinkIcon /></button>
+    </div>
+  );
 
   return (
     <div className="home-page space-page sbv2-page" data-testid="soundbay-page" data-open={selected ? 1 : 0}>
@@ -282,7 +325,22 @@ function SoundbayView() {
       )}
 
       <div className={`sbv2${branchColor ? " branch-tint" : ""}`} data-idle={idle ? 1 : 0} style={rootStyle}>
-        {/* Before any branch is chosen: a cue next to the branch row, pointing at it (above on a phone, below on a desktop). */}
+        {/* The title row on a desktop: the album's title above its cover, "in", then the branch's name. A phone shows the title under the cover instead. */}
+        {isDesktop && (
+          <>
+            <div className={`sbv2-area sbv2-area-head-title${albumSwap.fading ? " is-fading" : ""}`}>
+              {shownAlbum && <AlbumTitle album={shownAlbum} />}
+            </div>
+            <div className={`sbv2-area sbv2-area-head-in${albumSwap.fading ? " is-fading" : ""}`} aria-hidden="true">
+              {shownAlbum && selected && <span className="sbv2-in">in</span>}
+            </div>
+            <div className={`sbv2-area sbv2-area-head-branch${branchSwap.fading ? " is-fading" : ""}`}>
+              {selected && <h2 className="sbv2-branch-name">{selected.name}</h2>}
+            </div>
+          </>
+        )}
+
+        {/* Before any branch is chosen: a cue next to the branch row, pointing at it (above on a phone, above the strip on a desktop). */}
         <div className="sbv2-area sbv2-area-cue" aria-hidden={!idle}>
           {idle && (
             <p className={`sbv2-cue${isDesktop ? " below" : ""}`} data-testid="sbv2-cue">
@@ -291,89 +349,96 @@ function SoundbayView() {
           )}
         </div>
 
-        {/* Branches: the ring. Chosen is larger, with its name on its picture. */}
+        {/* Branches: the ring. Centred is the branch the ring opens on; chosen is the one whose albums are shown. */}
         <div className="sbv2-area sbv2-area-branches" data-testid="sbv2-branches-area">
           {ring.length === 0 ? <p className="home-dim">No branches with tracks yet.</p> : (
             <CyclicStrip
               count={ring.length}
-              index={selectedIdx}
+              index={focusIdx}
+              chosen={selectedIdx}
+              ring
               onIndex={(i) => chooseBranch(ring[i].slug)}
-              pitch={isDesktop ? 176 : 132}
-              visible={isDesktop ? 6 : 3}
+              pitch={isDesktop ? DESKTOP_RING_PITCH : 132}
+              visible={isDesktop ? 9 : 3}
               label={(i) => ring[i].name}
-              renderItem={(i, on) => <BranchCard b={ring[i]} on={on} />}
+              renderItem={(i, on) => <BranchCard b={ring[i]} on={on} small={isDesktop} />}
               testId="sbv2-branches"
               className="sbv2-branches"
             />
           )}
         </div>
 
-        {/* Album numbers: a row above the cover on a desktop; a column beside the cover on a phone. A short column sits still; a long one slides round. */}
-        <div className={`sbv2-area sbv2-area-nums${albumsSwap.fading ? " is-fading" : ""}${idle ? " is-idle" : ""}`} style={!isDesktop && coverH > 0 ? { height: coverH } : undefined}>
+        {/* Album numbers: a column beside the cover, as tall as the cover. A short column sits still; a long one slides round. */}
+        <div className={`sbv2-area sbv2-area-nums${albumsSwap.fading ? " is-fading" : ""}`} style={coverH > 0 ? { height: coverH } : undefined}>
           {albumsShown.length > 0 && (
             <CyclicStrip
               count={albumsShown.length}
               index={albumIdx}
               onIndex={chooseAlbum}
               pitch={numberPitch}
-              visible={isDesktop ? 7 : NUMBER_COLUMN_SHOWN}
-              axis={isDesktop ? "x" : "y"}
+              visible={NUMBER_COLUMN_SHOWN}
+              axis="y"
               label={(i) => `Album ${i + 1}: ${albumsShown[i].title}`}
               renderItem={(i) => <span className="sbv2-num">{i + 1}</span>}
               testId="sbv2-albums"
-              className={isDesktop ? "sbv2-nums" : "sbv2-nums-v"}
+              className="sbv2-nums-v"
             />
           )}
         </div>
 
-        {/* Cover, with the play button at its corner. */}
-        <div className={`sbv2-area sbv2-area-cover${albumSwap.fading ? " is-fading" : ""}${idle ? " is-idle" : ""}`}>
+        {/* Cover, with the play button at its corner. A desktop shows the main credits under it; a phone shows the title and them beneath. */}
+        <div className={`sbv2-area sbv2-area-cover${albumSwap.fading ? " is-fading" : ""}`}>
           {shownAlbum && (
             <>
-              <div className="sbv2-cover" ref={setCoverEl}>
+              <div className={`sbv2-cover${tracksOpen ? " shrunk" : ""}`} ref={setCoverEl}>
                 {shownAlbum.coverArtUrl ? <img src={shownAlbum.coverArtUrl} alt="" decoding="async" /> : <span className="sbv2-nocover" aria-hidden="true" />}
                 <button type="button" className="sbv2-cover-play" onClick={() => playAlbum(shownAlbum)} disabled={shownAlbum.tracks.length === 0} aria-label={audioPlaying && nowAlbum === shownAlbum.slug ? `Pause ${shownAlbum.title}` : `Play ${shownAlbum.title}`} data-testid="sbv2-album-play">
                   {audioPlaying && nowAlbum === shownAlbum.slug ? <PauseIcon size={isDesktop ? 45 : 27} /> : <PlayIcon size={isDesktop ? 45 : 27} />}
                 </button>
               </div>
-              <p className="sbv2-album-title">{shownAlbum.title}{shownAlbum.composer ? <span className="home-dim"> · {shownAlbum.composer}</span> : null}</p>
+              {isDesktop ? (
+                <Credits people={mainCredits} centred />
+              ) : (
+                <div className="sbv2-meta">
+                  <AlbumTitle album={shownAlbum} />
+                  <Credits people={mainCredits} />
+                </div>
+              )}
             </>
           )}
         </div>
 
-        {/* Tracks: the first three, faded at the foot. An arrow opens the whole list (only when there are four or more tracks). */}
-        <div className={`sbv2-area sbv2-area-tracks${albumSwap.fading ? " is-fading" : ""}${idle ? " is-idle" : ""}`}>
-          {shownAlbum && <TrackList album={shownAlbum} nowId={nowTrackId} onPlay={(i) => playTrack(shownAlbum, i)} />}
+        {/* Tracks: the first three, faded at the foot. An arrow opens the whole list in a window of its own (only when there are four or more tracks). */}
+        <div className={`sbv2-area sbv2-area-tracks${albumSwap.fading ? " is-fading" : ""}`}>
+          {shownAlbum && <TrackList album={shownAlbum} nowId={nowTrackId} onPlay={(i) => playTrack(shownAlbum, i)} open={tracksOpen} onToggle={() => setTracksOpen((o) => !o)} />}
         </div>
 
-        {/* The branch (its name and description, and what you can do with it), then the album's release line, notes and article. */}
-        <div className={`sbv2-area sbv2-area-notes${!idle && albumSwap.fading ? " is-fading" : ""}`} data-testid="sbv2-notes">
+        {/* The branch (its name on a desktop is in the title row; its blurb and buttons here), then the album's release line, notes, links and article. */}
+        <div className={`sbv2-area sbv2-area-notes${albumSwap.fading ? " is-fading" : ""}`} data-testid="sbv2-notes">
           {idle ? null : (
             <>
               <div className={`sbv2-notes-head${branchSwap.fading ? " is-fading" : ""}`}>
-                <h2 className="sbv2-branch-name">{selected?.name}</h2>
                 {selected?.blurb && <p className="sbv2-branch-blurb">{selected.blurb}</p>}
                 <div className="sbv2-branch-actions">
-                  {selected?.chatSlug && <button type="button" className="btn sbv2-discuss" onClick={discuss} data-testid="sbv2-discuss">Discussion</button>}
-                  <Link className="btn sbv2-discuss" to={`/xenolab?tab=contribute&branch=${encodeURIComponent(selected?.slug ?? "")}`} data-testid="sbv2-contribute">Contribute</Link>
-                  <button type="button" className="btn sbv2-discuss" onClick={copyLink} aria-label="Copy a link to this view" title="Copy a link to this view" data-testid="copy-link">Copy link</button>
+                  {selected?.chatSlug && <button type="button" className="btn sbv2-discuss" onClick={discuss} data-testid="sbv2-discuss"><ChatIcon size={14} /> Discussion</button>}
+                  {SHOW_CONTRIBUTE && <Link className="btn sbv2-discuss" to={`/xenolab?tab=contribute&branch=${encodeURIComponent(selected?.slug ?? "")}`} data-testid="sbv2-contribute">Contribute</Link>}
+                  <button type="button" className="btn nav-donate sbv2-discuss" onClick={() => openDonate("Soundbay")} title="Donate" data-testid="sbv2-donate">💛<span className="nav-donate-label"> Donate</span></button>
                 </div>
               </div>
               {shownAlbum ? (
                 <div className="sbv2-notes-body">
                   <p className="sbv2-release">{releaseLine(shownAlbum.releasedOn, shownAlbum.numberLabel || (shownNumber > 0 ? shownNumber : null))}</p>
                   {shownAlbum.description ? <p className="sbv2-text">{shownAlbum.description}</p> : <p className="home-dim">No release notes yet.</p>}
+                  {linksRow(shownAlbum)}
                   {shownAlbum.releasePage?.contentMarkdown?.trim() ? (
-                    <>
-                      <span className="sbv2-sep" aria-hidden="true" />
-                      <div className="sbv2-article" data-testid="sbv2-article">{renderArticle(shownAlbum.releasePage.contentMarkdown, (p) => navigate(p))}</div>
-                    </>
+                    <div className="sbv2-article" data-testid="sbv2-article">{renderArticle(shownAlbum.releasePage.contentMarkdown, (p) => navigate(p))}</div>
                   ) : null}
                 </div>
-              ) : albums && albums.length === 0 ? (
-                <p className="home-dim">No albums yet.</p>
               ) : (
-                <p className="home-dim" aria-hidden="true">&nbsp;</p>
+                <>
+                  {albums && albums.length === 0 ? <p className="home-dim">No albums yet.</p> : <p className="home-dim" aria-hidden="true">&nbsp;</p>}
+                  {linksRow(null)}
+                </>
               )}
             </>
           )}
@@ -407,6 +472,30 @@ function SoundbayView() {
   );
 }
 
+/** The album's title, a link to the album. */
+function AlbumTitle({ album }: { album: AlbumDetail }) {
+  return <Link className="sbv2-album-title" to={`/album/${album.slug}`} title={album.title} data-testid="sbv2-album-title">{album.title}</Link>;
+}
+
+/** The main credits, in the album page's style (picture, name, role), with no heading. */
+function Credits({ people, centred = false }: { people: CreditRow[]; centred?: boolean }) {
+  if (people.length === 0) return null;
+  return (
+    <ul className={`sbv2-credits${centred ? " centred" : ""}`} data-testid="sbv2-credits">
+      {people.map((c) => {
+        const inner = (
+          <>
+            <span className="sbv2-credit-pic">{c.pictureUrl ? <img src={c.pictureUrl} alt="" loading="lazy" decoding="async" /> : null}</span>
+            <span className="sbv2-credit-name">{c.name}</span>
+            <span className="sbv2-credit-role">{c.role}</span>
+          </>
+        );
+        return <li key={c.id}>{c.slug ? <Link to={`/collaborator/${c.slug}`} className="sbv2-credit">{inner}</Link> : <span className="sbv2-credit">{inner}</span>}</li>;
+      })}
+    </ul>
+  );
+}
+
 /** The arrow of the cue: up when the branches are above it, down when they are below. */
 function CueArrow({ up }: { up: boolean }) {
   return (
@@ -416,13 +505,24 @@ function CueArrow({ up }: { up: boolean }) {
   );
 }
 
-function BranchCard({ b, on }: { b: HomeBranch; on: boolean }) {
+/** The chain-link icon of the legacy Soundbay's copy-link button. */
+function CopyLinkIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.7 1.7" />
+      <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.7-1.7" />
+    </svg>
+  );
+}
+
+function BranchCard({ b, on, small }: { b: HomeBranch; on: boolean; small: boolean }) {
   const idn = identityOf({ slug: b.slug, color: b.color, glyph: b.glyph, seed: b.seed });
   const picture = b.image ?? b.secondaryImage ?? b.coverArtUrl;
+  const emblem = small ? (on ? 30 : 26) : on ? 64 : 44;
   return (
-    <span className="sbv2-card">
+    <span className={`sbv2-card${small ? " small" : ""}`}>
       <span className="sbv2-card-pic">
-        {picture ? <img src={picture} alt="" loading="lazy" decoding="async" draggable={false} /> : <BranchEmblem glyph={idn.glyph} color={idn.color} size={on ? 64 : 44} />}
+        {picture ? <img src={picture} alt="" loading="lazy" decoding="async" draggable={false} /> : <BranchEmblem glyph={idn.glyph} color={idn.color} size={emblem} />}
       </span>
       <span className="sbv2-card-name">{b.name}</span>
     </span>
@@ -431,29 +531,30 @@ function BranchCard({ b, on }: { b: HomeBranch; on: boolean }) {
 
 const COLLAPSED_TRACKS = 3;
 
-/** The tracklist: three rows, then an arrow to open all of them (shown only when there are four or more). Tracks are numbered from 1. */
-function TrackList({ album, nowId, onPlay }: { album: AlbumDetail; nowId: number | null; onPlay: (i: number) => void }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => { setOpen(false); }, [album.slug]);
+/** The tracklist: three rows, then an arrow to open all of them in a window (shown only when there are four or more). Tracks are numbered from 1. */
+function TrackList({ album, nowId, onPlay, open, onToggle }: { album: AlbumDetail; nowId: number | null; onPlay: (i: number) => void; open: boolean; onToggle: () => void }) {
   const expandable = album.tracks.length > COLLAPSED_TRACKS;
   return (
     <div className={`sbv2-tracks${open ? " open" : ""}${expandable && !open ? " has-more" : ""}`}>
       {album.tracks.length === 0 ? <p className="home-dim">No tracks yet.</p> : (
         <ol className="sbv2-track-list" aria-label={`Tracks of ${album.title}`}>
-          {album.tracks.map((t, i) => (
-            <li key={t.id}>
-              <button type="button" className={`sbv2-track${t.id === nowId ? " now" : ""}`} onClick={() => onPlay(i)} data-testid="sbv2-track">
-                <span className="sbv2-track-n">{i + 1}</span>
-                <span className="sbv2-track-t">{t.title}</span>
-                {t.composer && t.composer !== album.composer && <span className="sbv2-track-c home-dim">{t.composer}</span>}
-                <span className="sbv2-track-d home-dim">{fmtDuration(t.durationSeconds)}</span>
-              </button>
-            </li>
-          ))}
+          {album.tracks.map((t, i) => {
+            const credit = t.composer || album.composer; // the whole title, and its collaborators, on hover
+            return (
+              <li key={t.id}>
+                <button type="button" className={`sbv2-track${t.id === nowId ? " now" : ""}`} onClick={() => onPlay(i)} title={credit ? `${t.title} by ${credit}` : t.title} data-testid="sbv2-track">
+                  <span className="sbv2-track-n">{i + 1}</span>
+                  <span className="sbv2-track-t">{t.title}</span>
+                  {t.composer && t.composer !== album.composer && <span className="sbv2-track-c home-dim">{t.composer}</span>}
+                  <span className="sbv2-track-d home-dim">{fmtDuration(t.durationSeconds)}</span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
       {album.tracks.length >= 4 && (
-        <button type="button" className={`sbv2-more${open ? " up" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? "Show fewer tracks" : `Show all ${album.tracks.length} tracks`} data-testid="sbv2-tracks-more">
+        <button type="button" className={`sbv2-more${open ? " up" : ""}`} onClick={onToggle} aria-expanded={open} aria-label={open ? "Show fewer tracks" : `Show all ${album.tracks.length} tracks`} data-testid="sbv2-tracks-more">
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4 L6 8 L10 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       )}

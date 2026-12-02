@@ -40,7 +40,7 @@ interface AlbumDetail {
   ogImageUrl?: string | null;
   links: { id: number; label: string; url: string; iconUrl: string | null; linkIconId: number | null; linkIcon: { id: number; name: string; url: string } | null }[];
   gallery: { id: number; url: string }[];
-  collaborators: { id: number; name: string }[];
+  collaborators: { id: number; name: string; role?: string; defaultRole?: string; creditOverride?: string | null }[];
   tracks: { id: number; title: string; fileUrl: string; format: string; position: number; genres: string[]; lyrics: string | null; fromStudySlug?: string | null; fromSketchId?: number | null; composers: { id: number; roles?: string[] }[] }[];
 }
 
@@ -701,6 +701,7 @@ export function AlbumsAdminPage() {
                     <button className="btn" style={{ fontSize: "0.7rem", padding: "0 0.4rem" }} disabled={i === 0} onClick={() => moveAlbumCollaborator(i, -1)} aria-label={`Move ${c.name} up`}>↑</button>
                     <button className="btn" style={{ fontSize: "0.7rem", padding: "0 0.4rem" }} disabled={i === all.length - 1} onClick={() => moveAlbumCollaborator(i, 1)} aria-label={`Move ${c.name} down`}>↓</button>
                     <span style={{ fontSize: "0.85rem" }}>{c.name}</span>
+                    <CreditOverride key={`${c.id}-${c.creditOverride ?? ""}`} albumId={detail.id} collaboratorId={c.id} name={c.name} defaultRole={c.defaultRole ?? ""} value={c.creditOverride ?? null} onSaved={() => loadDetail(detail.slug)} />
                     <button className="btn btn-danger" style={{ fontSize: "0.7rem", padding: "0 0.4rem" }} onClick={() => removeAlbumCollaborator(c.id)}>
                       Remove
                     </button>
@@ -856,6 +857,37 @@ export function AlbumsAdminPage() {
 }
 
 /** A free-text tag for one person on one track: lower-cased, spaces collapsed, validated before it is sent. */
+/** This album's own credit for a collaborator (e.g. Artist here, whatever their default role is). Blank = the default role. Saved when the field is left. */
+function CreditOverride({ albumId, collaboratorId, name, defaultRole, value, onSaved }: { albumId: number; collaboratorId: number; name: string; defaultRole: string; value: string | null; onSaved: () => void }) {
+  const [text, setText] = useState(value ?? "");
+  async function save() {
+    const next = text.trim();
+    if (next === (value ?? "")) return;
+    try {
+      await api(`/api/admin/albums/${albumId}/collaborators/${collaboratorId}`, { method: "PATCH", body: JSON.stringify({ role: next || null }) });
+      onSaved();
+    } catch (err) {
+      window.alert(err instanceof ApiError ? err.message : "Could not save the credit.");
+      setText(value ?? "");
+    }
+  }
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: "0.3rem", fontSize: "0.75rem", color: "var(--text-dim)" }}>
+      Credit here
+      <input
+        value={text}
+        placeholder={defaultRole || "default role"}
+        maxLength={80}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => void save()}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+        style={{ width: "9rem", fontSize: "0.8rem" }}
+        aria-label={`Credit on this album for ${name}`}
+      />
+    </label>
+  );
+}
+
 function CustomTagField({ onAdd }: { onAdd: (tag: string) => void }) {
   const [draft, setDraft] = useState("");
   const tag = draft.trim().replace(/\s+/g, " ").toLowerCase();

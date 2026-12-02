@@ -660,3 +660,31 @@ Frontend `tsc --noEmit` and `vite build` pass. No new migration. Not checked in 
 - The YouTube pause and play detection uses YouTube's embed messages (`enablejsapi=1`); verify in a browser that starting a YouTube video pauses the music.
 - The embedded spacemap keeps the site's WASD keys on while it is in an article.
 - Owner to check on screen: each placed view, the map, the one-at-a-time behaviour with each player, the resource centring, the editor width.
+
+## Round 2026-12-02 (third): Soundbay layout, album credits, opening branch, homepage columns
+
+Frontend `tsc --noEmit` and `vite build` pass; backend `tsc --noEmit` passes. Migration `20261202120000_album_credit_and_soundbay_opening` (two nullable columns). Not checked in a browser.
+
+**Built**
+- Soundbay desktop: album numbers in a column beside the cover (as on a phone); the album title above the cover, then "in", then the branch name, on one line; the branch ring pinned to the bottom of the window above the player, so it does not move when the content above changes height; branches grow on hover; nothing is dimmed when no branch is chosen.
+- Soundbay tracklist: opening it makes the cover 60% of its size from its top, and the list fills the height in a window that scrolls. The article is a window too (desktop).
+- Soundbay credits: the album's main credits (collaborators whose credit on this album is Artist) under the cover, album-page style, no heading. On a phone, anchored right at the title's height.
+- Soundbay album: the title links to the album; streaming and download links below the description, with the copy-link icon at their end; description at 70% and a little dimmer.
+- Soundbay buttons: Discussion with the legacy chat icon; 💛 Donate (header format) beside it; Contribute hidden (`SHOW_CONTRIBUTE`).
+- Soundbay tracks: hovering a track shows "Title by Collaborators". On a phone, long titles wrap instead.
+- Phone: Discussion and Donate centred; release line and description centred; half a line after the branch blurb.
+- Album credit override: Admin, Albums, Album collaborators, "Credit here" per album (`AlbumCollaborator.role`; blank = the collaborator's default role). `GET /api/albums/:slug` gives `role` (the effective one), `defaultRole`, `creditOverride`. `PATCH /api/admin/albums/:id/collaborators/:collaboratorId`.
+- Soundbay opening branch: Admin, Branches, "Soundbay opens centred on" (`SiteSettings.soundbayOpenBranchSlug`); blank = the first branch in the ring. The ring is always a ring, so the centred branch is the middle one even with few branches.
+- Homepage: Members over Releases in the right column, Telemetry over Exo-Events in the left, same gap. A phone keeps the order Telemetry, Members, Exo-Events, Releases.
+
+**Choices made (change if wrong)**
+- "Main credit" = a collaborator whose credit on this album is "Artist". Set it with the per-album credit field.
+- The Discussion button keeps its text beside the icon.
+- The album title drops the composer name (the credits show the artists).
+- The ring is about 35% of its old height; branches grow on hover.
+- A phone has no hover, so long track titles wrap there instead of previewing.
+- The tracklist window applies on both layouts; the article window on desktop only.
+
+**Open**
+- Not checked in a browser: the pinned ring above the player, the cover shrink, the title row alignment, the credits, the hover size, the opening branch.
+- The pinned ring is `position: fixed`. A transformed ancestor would move it; none was seen in the page's tree.

@@ -158,7 +158,8 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       branch: { id: album.branch.id, slug: album.branch.slug, name: album.branch.name, identityColor: album.branch.identityColor, chatSlug: album.branch.channel?.slug ?? null }, // chatSlug: the branch's chat, for the phone chat bars
       links: album.links,
       gallery: album.galleryImages,
-      collaborators: album.collaborators.map((c) => c.collaborator),
+      // role is the credit this album gives them (its own override, else their default); defaultRole and creditOverride let the admin see both
+      collaborators: album.collaborators.map((c) => ({ ...c.collaborator, role: c.role ?? c.collaborator.role, defaultRole: c.collaborator.role, creditOverride: c.role })),
       releasePage: album.releasePage,
       tracks: album.tracks.map((t) => ({
         ...trackToDTO(t),
@@ -569,6 +570,24 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
     await prisma.album.update({ where: { id: album.id }, data: { releasePageId: page.id } });
     return reply.code(201).send(page);
   });
+
+  // This album's own credit for a collaborator (e.g. "Artist" here, whatever their default role is). Blank clears it back to the default.
+  app.patch<{ Params: { id: string; collaboratorId: string }; Body: { role?: string | null } }>(
+    "/api/admin/albums/:id/collaborators/:collaboratorId",
+    { preHandler: requireAdmin },
+    async (req, reply) => {
+      const albumId = Number(req.params.id);
+      const collaboratorId = Number(req.params.collaboratorId);
+      const raw = req.body?.role;
+      const role = typeof raw === "string" ? raw.trim().slice(0, 80) || null : null;
+      const key = { albumId_collaboratorId: { albumId, collaboratorId } };
+      if (!(await prisma.albumCollaborator.findUnique({ where: key, select: { albumId: true } }))) {
+        return reply.code(404).send({ error: "that collaborator is not on this album" });
+      }
+      await prisma.albumCollaborator.update({ where: key, data: { role } });
+      return reply.code(204).send();
+    },
+  );
 
   app.delete<{ Params: { id: string; collaboratorId: string } }>(
     "/api/admin/albums/:id/collaborators/:collaboratorId",

@@ -124,25 +124,30 @@ function HappeningNow({ activity, releases, members, events, crew }: { activity:
   const other = activity.filter((a) => !["chat", "member", "album", "mix"].includes(a.kind)).slice(0, 6);
   const rows = releases.slice(0, 3); // the three latest releases; all of them are on the Releases page
   return (
+    // Two columns on a desktop: Telemetry over Exo-Events on the left, Members over Releases on the right, so each block sits under the one before it with the same gap.
     <div className="hb-grid" data-testid="activity">
-      <section className="hb" aria-labelledby="hb-conv" data-testid="hb-conversations">
-        <h3 id="hb-conv" className="hb-title"><Link to="/telemetry">Telemetry</Link></h3>
-        {chats.length ? <ul className="hb-list">{chats.map((a, i) => <ActivityRow key={`${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">It's quiet right now. Be the first to start something.</p>}
-      </section>
-      <section className="hb hb--members" aria-labelledby="hb-mem" data-testid="hb-members">
-        <h3 id="hb-mem" className="hb-title"><span className="hb-glyph" aria-hidden="true">◉</span><Link to="/members">Members</Link> <span className="home-dim hb-count">{members.toLocaleString()}</span></h3>
-        <p className="home-dim hb-sub">Who is aboard. Tap a face.</p>
-        <CrewStrip crew={crew} />
-      </section>
-      <section className="hb hb--events" aria-labelledby="hb-cult" data-testid="hb-cult">
-        <h3 id="hb-cult" className="hb-title"><span className="hb-glyph" aria-hidden="true">✦</span><Link to="/cult">Exo-Events</Link></h3>
-        <TicketStubs events={events} />
-      </section>
-      <section className="hb hb--releases" aria-labelledby="hb-other" data-testid="hb-other">
-        <h3 id="hb-other" className="hb-title"><span className="hb-glyph" aria-hidden="true">◆</span><Link to="/releases">Releases</Link></h3>
-        {/* Releases are written out like the other kinds of news: title, who, and when. No cover art here. */}
-        {rows.length ? <ul className="hb-list">{rows.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">Nothing new released yet.</p>}
-      </section>
+      <div className="hb-col">
+        <section className="hb hb--conv" aria-labelledby="hb-conv" data-testid="hb-conversations">
+          <h3 id="hb-conv" className="hb-title"><Link to="/telemetry">Telemetry</Link></h3>
+          {chats.length ? <ul className="hb-list">{chats.map((a, i) => <ActivityRow key={`${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">It's quiet right now. Be the first to start something.</p>}
+        </section>
+        <section className="hb hb--events" aria-labelledby="hb-cult" data-testid="hb-cult">
+          <h3 id="hb-cult" className="hb-title"><span className="hb-glyph" aria-hidden="true">✦</span><Link to="/cult">Exo-Events</Link></h3>
+          <TicketStubs events={events} />
+        </section>
+      </div>
+      <div className="hb-col">
+        <section className="hb hb--members" aria-labelledby="hb-mem" data-testid="hb-members">
+          <h3 id="hb-mem" className="hb-title"><span className="hb-glyph" aria-hidden="true">◉</span><Link to="/members">Members</Link> <span className="home-dim hb-count">{members.toLocaleString()}</span></h3>
+          <p className="home-dim hb-sub">Who is aboard. Tap a face.</p>
+          <CrewStrip crew={crew} />
+        </section>
+        <section className="hb hb--releases" aria-labelledby="hb-other" data-testid="hb-other">
+          <h3 id="hb-other" className="hb-title"><span className="hb-glyph" aria-hidden="true">◆</span><Link to="/releases">Releases</Link></h3>
+          {/* Releases are written out like the other kinds of news: title, who, and when. No cover art here. */}
+          {rows.length ? <ul className="hb-list">{rows.map((a, i) => <ActivityRow key={`${a.kind}-${a.href}-${i}`} a={a} />)}</ul> : <p className="home-dim">Nothing new released yet.</p>}
+        </section>
+      </div>
     </div>
   );
 }

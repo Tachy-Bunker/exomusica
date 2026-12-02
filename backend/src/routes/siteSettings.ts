@@ -97,6 +97,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
         forumMapFireflySpeed: true,
         spotlightCommunityTrackId: true,
         cultActivitiesChannelId: true,
+        soundbayOpenBranchSlug: true,
       },
     });
     return (
@@ -172,6 +173,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
         forumMapFireflySpeed: 1,
         spotlightCommunityTrackId: null,
         cultActivitiesChannelId: null,
+        soundbayOpenBranchSlug: null,
       }
     );
   });
@@ -318,10 +320,18 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
       spotlightCommunityTrackId: number | null;
       cultActivitiesChannelId: number | null;
       albumReleaseParentId: number | null;
+      soundbayOpenBranchSlug: string | null;
     }>;
   }>("/api/admin/site-settings", { preHandler: requireAdmin }, async (req, reply) => {
     const data: Record<string, unknown> = {};
     const body = req.body ?? {};
+    if (body.soundbayOpenBranchSlug !== undefined && body.soundbayOpenBranchSlug !== null) {
+      const slug = String(body.soundbayOpenBranchSlug).trim();
+      if (slug && !(await prisma.branch.findUnique({ where: { slug }, select: { id: true } }))) {
+        return reply.code(400).send({ error: "no branch has that slug" });
+      }
+      body.soundbayOpenBranchSlug = slug || null;
+    }
     if (body.usernameColor !== undefined && body.usernameColor !== null && !isHexColor(body.usernameColor)) {
       return reply.code(400).send({ error: "usernameColor must be a colour like #e8b86f" });
     }
@@ -390,6 +400,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
       "forumMapFireflySpeed",
       "spotlightCommunityTrackId",
       "cultActivitiesChannelId",
+      "soundbayOpenBranchSlug",
     ] as const) {
       if (key in body) data[key] = key === "probeColors" && body[key] === null ? Prisma.DbNull : body[key]; // a Json column is cleared with DbNull, not a bare null
     }

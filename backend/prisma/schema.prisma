@@ -576,6 +576,7 @@ model AlbumCollaborator {
   collaborator   Collaborator @relation(fields: [collaboratorId], references: [id])
 
   position       Int          @default(0) // the album's credit order: the album page and the player list collaborators in this order
+  role           String?      // this album's credit for the collaborator (e.g. "Artist"); null = the collaborator's own default role
 
   @@id([albumId, collaboratorId])
 }
@@ -798,6 +799,7 @@ model SiteSettings {
   spotlightCommunityTrackId Int? // admin-curated "featured this week" pick, shown at the top of /community
   cultActivitiesChannelId Int? // the general chat channel shown on the Cult Activities page
   ambienceUrl    String? // idle-landing ambient loop, plays when nothing else is
+  soundbayOpenBranchSlug String? // the branch centred in Soundbay's ring when the page opens with nothing chosen (null = the first)
   scanSfxUrl     String? // spacemap text-reveal loop (branch lock-on + F/E/T hint)
   defaultWikiPageId Int?
   defaultWikiPage   WikiPage? @relation("DefaultWikiPage", fields: [defaultWikiPageId], references: [id], onDelete: SetNull)

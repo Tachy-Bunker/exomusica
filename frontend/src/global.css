@@ -5168,7 +5168,16 @@ html.player-open { overscroll-behavior-y: none; }
 
 /* Homepage: Happening now as boxes */
 .hb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
-@media (max-width: 800px) { .hb-grid { grid-template-columns: minmax(0, 1fr); } }
+.hb-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+/* a phone: one column, in the order Telemetry, Members, Exo-Events, Releases */
+@media (max-width: 800px) {
+  .hb-grid { display: flex; flex-direction: column; }
+  .hb-col { display: contents; }
+  .hb--conv { order: 1; }
+  .hb--members { order: 2; }
+  .hb--events { order: 3; }
+  .hb--releases { order: 4; }
+}
 .hb { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.8rem 0.95rem; background: var(--bg-elevated); min-width: 0; }
 .hb-title { font-size: 1rem; margin: 0 0 0.5rem; }
 .hb-title a { color: inherit; text-decoration: none; }
@@ -7092,13 +7101,13 @@ label.re-b{display:inline-block;cursor:pointer}
 .cs-ring.cs-v { mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent); }
 
 /* ---- Soundbay, redesigned ---- */
-.sbv2-page { max-width: 1180px; }
+.sbv2-page { max-width: 1180px; --sbv2-ring-area: 5.4rem; --sbv2-cue-h: 1.6rem; }
 .sbv2-head { display: flex; justify-content: flex-end; margin: 0 0 0.4rem; }
-/* phone: branches on top, then the cue, then the cover with its album numbers beside it, the tracks, the notes and the pictures */
+/* phone: branches on top, then the cue, then the cover with its album numbers beside it, the title and credits under it, the tracks, the notes and the pictures */
 .sbv2 { display: grid; gap: 1rem 1.2rem; grid-template-columns: minmax(0, 1fr) 2.8rem; grid-template-areas: "branches branches" "cue cue" "cover nums" "tracks tracks" "notes notes" "gallery gallery"; align-items: start; }
 .sbv2-area { transition: opacity 0.2s ease; min-width: 0; }
 .sbv2-area.is-fading { opacity: 0; }
-.sbv2-area.is-idle { opacity: 0.28; pointer-events: none; }
+.sbv2-area.is-idle { pointer-events: none; }
 .sbv2-area-branches { grid-area: branches; }
 .sbv2-area-cue { grid-area: cue; display: flex; justify-content: center; }
 .sbv2-area-cover { grid-area: cover; }
@@ -7106,9 +7115,18 @@ label.re-b{display:inline-block;cursor:pointer}
 .sbv2-area-tracks { grid-area: tracks; }
 .sbv2-area-notes { grid-area: notes; min-height: 12rem; }
 .sbv2-area-gallery { grid-area: gallery; }
+/* desktop: the title row (title, "in", branch) over the cover and the album numbers and the notes; the ring is pinned to the bottom of the window */
 @media (min-width: 900px) {
-  .sbv2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-areas: "nums notes" "cover notes" "tracks notes" "gallery gallery" "cue cue" "branches branches"; }
-  .sbv2-area-nums { width: auto; align-self: start; }
+  .sbv2 { grid-template-columns: minmax(0, 340px) 2.8rem minmax(0, 1fr); column-gap: 1.2rem; grid-template-areas: "head-title head-in head-branch" "cover nums notes" "tracks tracks notes" "gallery gallery gallery"; padding-bottom: calc(var(--sbv2-ring-area) + var(--sbv2-cue-h) + 1.5rem + var(--player-height, 0px)); }
+  .sbv2[data-idle="1"] .sbv2-area-cover { min-height: 340px; }
+  .sbv2-area-head-title, .sbv2-area-head-in, .sbv2-area-head-branch { align-self: baseline; min-height: 2.1rem; }
+  .sbv2-area-head-title { grid-area: head-title; }
+  .sbv2-area-head-in { grid-area: head-in; }
+  .sbv2-area-head-branch { grid-area: head-branch; }
+  .sbv2-area-nums { width: 2.8rem; }
+  /* pinned: above the player, always in view, and it does not move when the content above changes height */
+  .sbv2-area-branches { position: fixed; left: 0; right: var(--dock-offset, 0px); bottom: var(--player-height, 0px); z-index: 25; box-sizing: border-box; height: var(--sbv2-ring-area); padding: 0.3rem 1rem 0.5rem; display: flex; align-items: flex-end; justify-content: center; background: linear-gradient(to bottom, transparent, var(--bg) 45%); }
+  .sbv2-area-cue { position: fixed; left: 0; right: var(--dock-offset, 0px); bottom: calc(var(--player-height, 0px) + var(--sbv2-ring-area)); height: var(--sbv2-cue-h); align-items: flex-end; z-index: 25; pointer-events: none; }
 }
 /* The cue before a branch is chosen: an accent arrow that bobs toward the branch row, with a dim line of text. */
 .sbv2-cue { margin: 0.2rem 0 0; display: inline-flex; flex-direction: column; align-items: center; gap: 0.15rem; font-family: var(--font-display); font-size: 1.05rem; color: var(--text-dim); animation: sbv2-cue-up 1.6s ease-in-out infinite; }
@@ -7119,12 +7137,17 @@ label.re-b{display:inline-block;cursor:pointer}
 @keyframes sbv2-cue-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 @media (prefers-reduced-motion: reduce) { .sbv2-cue { animation: none; } }
 
-/* the branch ring */
+/* the branch ring: a row on a phone (at the top); a thin strip at the bottom of the window on a desktop, where a branch grows on hover */
 .sbv2-branches { height: 9.5rem; --cs-w: 104px; }
 .sbv2-branches .cs-item { width: var(--cs-w); }
 .sbv2-branches .cs-row .cs-item { position: relative; }
 @media (min-width: 900px) {
-  .sbv2-branches { height: 12.5rem; --cs-w: 150px; }
+  .sbv2-branches { height: 4.6rem; width: 100%; --cs-w: 7.5rem; }
+  .sbv2-card.small { gap: 0.2rem; width: 100%; }
+  .sbv2-card.small .sbv2-card-pic { width: 2.9rem; flex: 0 0 auto; transform-origin: 50% 100%; transition: transform 0.25s ease, box-shadow 0.25s ease; }
+  .sbv2-card.small .sbv2-card-name { font-size: 0.75rem; max-width: 7.5rem; }
+  .sbv2-branches .cs-item.on .sbv2-card.small .sbv2-card-name { font-size: 0.85rem; }
+  .sbv2-branches .cs-item:hover .sbv2-card-pic, .sbv2-branches .cs-item:focus-visible .sbv2-card-pic { transform: scale(1.9); z-index: 2; }
 }
 .sbv2-card { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .sbv2-card-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; background: var(--bg-elevated); border: 1px solid var(--border); }
@@ -7133,64 +7156,85 @@ label.re-b{display:inline-block;cursor:pointer}
 .sbv2-branches .cs-item.on .sbv2-card-name { font-size: 1.15rem; color: var(--accent-audio); }
 .sbv2-branches .cs-item.on .sbv2-card-pic { border-color: var(--accent-audio); box-shadow: 0 0 18px rgba(79, 168, 224, 0.35); }
 
-/* album numbers: a row above the cover on a desktop, a column beside it on a phone (its buttons are sized from the cover's height) */
-.sbv2-nums { height: 2.6rem; --cs-w: 2.2rem; }
-.sbv2-nums .cs-item { width: 2.2rem; height: 2.2rem; }
-.sbv2-nums .cs-row { justify-content: flex-start; }
-.sbv2-nums .cs-row .cs-item { position: relative; }
-.sbv2-nums .cs-in { transform: scale(0.85); }
-.sbv2-nums .cs-item.on .cs-in { transform: scale(1.12); }
+/* album numbers: a column beside the cover, on a phone and a desktop (its buttons are sized from the cover's height) */
 .sbv2-nums-v { height: 100%; width: 100%; }
 .sbv2-nums-v .cs-item { width: calc(var(--cs-pitch) * 0.86); height: calc(var(--cs-pitch) * 0.86); }
 .sbv2-nums-v .cs-in { width: 100%; height: 100%; }
 .sbv2-nums-v .sbv2-num { width: 100%; height: 100%; font-size: calc(var(--cs-pitch) * 0.36); }
 .sbv2-num { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-elevated); font-family: var(--font-display); font-size: 0.95rem; }
 .sbv2-num:hover { border-color: var(--accent-audio); }
-.sbv2-nums .cs-item.on .sbv2-num, .sbv2-nums-v .cs-item.on .sbv2-num { background: var(--accent-audio); border-color: var(--accent-audio); color: #04101c; }
+.sbv2-nums-v .cs-item.on .sbv2-num { background: var(--accent-audio); border-color: var(--accent-audio); color: #04101c; }
 
-/* cover, and the play button at its corner: 150% of the old size on a phone, 250% on a desktop */
-.sbv2-cover { position: relative; width: 100%; aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--bg-elevated); }
+/* the title row (desktop): the title above the cover, "in" over the numbers, the branch's name over the notes; all on one line */
+.sbv2-album-title { display: block; margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.sbv2-album-title:hover { color: var(--accent-audio); }
+.sbv2-in { font-size: 1rem; font-weight: 400; line-height: 1.1; color: var(--text-dim); }
+.sbv2-branch-name { margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* cover, and the play button at its corner. A tracklist that is open makes the cover 60% of its size, from its top. */
+.sbv2-cover { position: relative; width: 100%; aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--bg-elevated); transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+.sbv2-cover.shrunk { width: 60%; }
 .sbv2-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sbv2-nocover { display: block; width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, var(--bg-elevated) 30%, var(--bg-inset)); }
 .sbv2-cover-play { position: absolute; right: 0.5rem; bottom: 0.5rem; width: 3.9rem; height: 3.9rem; border-radius: 50%; border: 1px solid var(--accent-audio); background: rgba(6, 9, 17, 0.8); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .sbv2-cover-play:disabled { opacity: 0.4; cursor: default; }
-.sbv2-album-title { margin: 0.5rem 0 0; font-family: var(--font-display); font-size: 1.2rem; line-height: 1.15; }
 @media (min-width: 900px) {
   .sbv2-cover { width: min(100%, 340px); }
   .sbv2-cover-play { width: 6.5rem; height: 6.5rem; right: 0.7rem; bottom: 0.7rem; }
 }
 
-/* tracks: the first three, faded at the foot, with an arrow to open the rest (shown only with four or more) */
+/* the main credits, in the album page's style (picture, name, role) with no heading */
+.sbv2-credits { display: flex; flex-wrap: wrap; gap: 0.8rem; list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.sbv2-credits.centred { justify-content: center; }
+.sbv2-credit { display: grid; justify-items: center; gap: 0.15rem; max-width: 9rem; color: inherit; text-decoration: none; }
+a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
+.sbv2-credit-pic { display: block; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; background: var(--bg-elevated); border: 1px solid var(--border); }
+.sbv2-credit-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sbv2-credit-name { font-family: var(--font-display); font-size: 0.9rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.sbv2-credit-role { font-size: 0.8rem; color: var(--accent-forum); text-align: center; overflow-wrap: anywhere; }
+/* a phone: the title on the left, the credits anchored to the right, at the title's height */
+.sbv2-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; margin-top: 0.5rem; min-width: 0; }
+.sbv2-meta .sbv2-album-title { flex: 1 1 auto; min-width: 0; font-size: 1.8rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sbv2-meta .sbv2-credits { flex: 0 0 auto; justify-content: flex-end; max-width: 55%; margin-top: 0; }
+
+/* tracks: the first three, faded at the foot, with an arrow to open the rest in a window (shown only with four or more) */
 .sbv2-tracks { position: relative; padding-bottom: 1.1rem; }
-.sbv2-track-list { list-style: none; margin: 0; padding: 0; max-height: 7.5rem; overflow: hidden; }
+.sbv2-track-list { list-style: none; margin: 0; padding: 0; max-height: 7.5rem; overflow: hidden; transition: max-height 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
 .sbv2-tracks.has-more .sbv2-track-list { -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
-.sbv2-tracks.open .sbv2-track-list { max-height: none; }
+.sbv2-tracks.open .sbv2-track-list { max-height: max(12rem, calc(100dvh - 19rem)); overflow-y: auto; overscroll-behavior: contain; }
 .sbv2-track { display: grid; grid-template-columns: 1.9rem minmax(0, 1fr) auto auto; gap: 0.5rem; align-items: baseline; width: 100%; min-height: 2.5rem; padding: 0.45rem 0.25rem; background: none; border: 0; border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sbv2-track:hover .sbv2-track-t, .sbv2-track.now .sbv2-track-t { color: var(--accent-audio); }
 .sbv2-track-n { font-family: var(--font-display); color: var(--text-dim); font-size: 0.85rem; }
 .sbv2-track-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbv2-track-c { font-size: 0.8rem; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbv2-track-d { font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 899px) { .sbv2-track-t { white-space: normal; overflow-wrap: anywhere; } } /* no hover on a phone: a long title wraps instead */
 .sbv2-more { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 1.9rem; height: 1.1rem; display: grid; place-items: center; padding: 0; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-dim); cursor: pointer; }
 .sbv2-more:hover { color: var(--accent-audio); border-color: var(--accent-audio); }
 .sbv2-more.up svg { transform: rotate(180deg); }
 
-/* the branch's name, description and buttons; the album's release line, notes and article below */
-.sbv2-notes-head { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: center; justify-content: space-between; transition: opacity 0.2s ease; }
+/* the branch's blurb and buttons; the album's release line, description, links and article below */
+.sbv2-notes-head { display: grid; gap: 0.5rem; transition: opacity 0.2s ease; }
 .sbv2-notes-head.is-fading { opacity: 0; }
-.sbv2-branch-name { margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; order: 1; }
-.sbv2-branch-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; order: 2; }
-.sbv2-branch-blurb { margin: 0; flex-basis: 100%; order: 3; color: var(--text-dim); line-height: 1.5; white-space: pre-line; }
-.sbv2-discuss { font-size: 0.85rem; padding: 0.25rem 0.6rem; }
+.sbv2-branch-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.sbv2-branch-blurb { margin: 0; color: var(--text-dim); line-height: 1.5; white-space: pre-line; }
+.sbv2-discuss { font-size: 0.85rem; padding: 0.25rem 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem; }
 .sbv2-notes-body { margin-top: 0.8rem; }
 .sbv2-release { margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--accent-audio); }
-.sbv2-text { margin: 0; white-space: pre-line; line-height: 1.55; }
-.sbv2-sep { display: block; width: 2.5rem; height: 2px; margin: 1rem 0; background: var(--text-dim); opacity: 0.45; border-radius: 1px; }
-.sbv2-article { margin-top: 0.2rem; }
+.sbv2-text { margin: 0; white-space: pre-line; line-height: 1.55; font-size: 0.7em; color: color-mix(in srgb, var(--text) 78%, transparent); }
+.sbv2-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.7rem 0 0; }
+.sbv2-links .btn { font-size: 0.85rem; padding: 0.25rem 0.6rem; }
+.sbv2-copy { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elevated); color: var(--text-dim); cursor: pointer; }
+.sbv2-copy:hover, .sbv2-copy:focus-visible { color: var(--accent-audio); border-color: var(--accent-audio); }
+.sbv2-article { margin-top: 0.8rem; }
+@media (min-width: 900px) {
+  .sbv2-article { max-height: max(12rem, calc(100dvh - 22rem)); overflow-y: auto; overscroll-behavior: contain; }
+}
 @media (max-width: 899px) {
-  .sbv2-branch-name { display: none; }
-  .sbv2-branch-blurb { order: 1; }
-  .sbv2-branch-actions { order: 2; flex-basis: 100%; }
+  .sbv2-branch-blurb { margin-bottom: 0.45rem; }
+  .sbv2-branch-actions { justify-content: center; }
+  .sbv2-release, .sbv2-text { text-align: center; }
+  .sbv2-links { justify-content: center; }
 }
 /* the branch's own colour, for the donate and merch buttons in the places of that branch */
 .branch-tint .donate-btn, .branch-tint .nav-donate { border-color: var(--branch-accent); }
