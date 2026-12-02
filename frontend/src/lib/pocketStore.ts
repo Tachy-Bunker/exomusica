@@ -16,7 +16,8 @@ const write = (items: PocketItem[]): void => { try { localStorage.setItem(STORE,
 
 /** Adds (or moves to the front) an item, keeping at most POCKET_MAX. */
 export function addToList(list: PocketItem[], e: Pick<Entity, "type" | "id" | "title">): PocketItem[] {
-  const item: PocketItem = { key: keyOf(e.type, e.id), type: e.type, id: e.id.toLowerCase(), title: e.title, href: hrefOf(e.type, e.id) };
+  const id = e.type === "link" ? e.id : e.id.toLowerCase(); // a web address keeps its case
+  const item: PocketItem = { key: keyOf(e.type, id), type: e.type, id, title: e.title, href: hrefOf(e.type, id) };
   return [item, ...list.filter((x) => x.key !== item.key)].slice(0, POCKET_MAX);
 }
 

@@ -744,3 +744,26 @@ Frontend `tsc --noEmit` and `vite build` pass. No migration, no backend change. 
 
 **Open**
 - Check on screen: the entry-to-foot movement, the border's height, the phone's 65% sizes, the two-card credit row.
+
+## Round 2026-12-02 (seventh): the spectrogram as a control, the header and text in the branch colour, the pocket takes any link, the ring
+
+Frontend `tsc --noEmit` and `vite build` pass. No migration, no backend change. Not checked in a browser.
+
+**Built**
+- Soundbay: the spectrogram above the tracklist is a second control of the audio. It shows the playing track when that track is from the album, else the album's first track, with the player's playbar (dimmed part not yet heard, playhead). A click or drag seeks; if that track is not the one playing, it starts it from the point.
+- Soundbay: the header wears the colour of the branch being viewed, or else of the playing branch. The page's text takes that colour: album title, branch name, blurb, Discussion and Donate, the copy-link icon, the play button's border, album description, collaborator names, track titles, the article. Dims are kept as tinted versions of it.
+- Soundbay: collaborators drag sideways with the mouse when they overflow. A click at the end of a drag does nothing.
+- Soundbay phone: album description at 170%; one collaborator sits at the right of the cover.
+- Tracklist: duration moved to the left, after the number, with a thin divider. The composer keeps the right.
+- Desktop: Discussion, Donate, release line, links centre on the middle of the description; a short description keeps them left.
+- Desktop ring: spacing trimmed 30% (pitch 166 at entry, 80 at rest). The centre branch's name is shown in full and fades while another branch is under the pointer. Hover: all branches +20%, the hovered one 120% (the centre one from its resting size).
+- Spectrograms (Soundbay and the audio player) use the branch's identity colour. The ramp reaches that exact colour at full level. Tracks with no branch keep the cover's average.
+- Pocket: any web link dragged onto it is kept (type `link`) and opens in a new tab. A swipe still takes only the site's own things.
+
+**Choices made (change if wrong)**
+- Seeking a spectrogram that is not playing starts that track (the player is not otherwise started by a seek).
+- The hover rules use `:has()`. Browsers without it show no boost.
+- The Soundbay header and text use the lifted header colour, so they stay legible on the dark page. The spectrogram uses the raw identity colour.
+
+**Open**
+- Check on screen: the spectrogram control's seek and drag, the ring's boost and name fade, the description-centred row, the header colour.

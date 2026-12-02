@@ -3,11 +3,12 @@ import { chatLinkText } from "./chatInsert";
 
 export interface Dragged { type: EntityType; id: string; title: string }
 
-/** Which thing in the Atlas does this address stand for? Same-site only. Branch links go to Soundbay (`/soundbay?open=slug`), so that form counts too.
- *  Anything that is not a thing (your account, messages, admin pages, other sites) is nothing: those are private or not carriable. */
-export function entityOfHref(href: string, origin: string): { type: EntityType; id: string } | null {
+/** Which thing does this address stand for? On this site: a thing in the Atlas. Branch links go to Soundbay (`/soundbay?open=slug`), so that form
+ *  counts too. Any other web address is a `link` (the pocket carries it) when `links` is on. Anything private on this site (your account, messages,
+ *  admin pages) is nothing: those are not carriable. */
+export function entityOfHref(href: string, origin: string, { links = true }: { links?: boolean } = {}): { type: EntityType; id: string } | null {
   let u: URL; try { u = new URL(href, origin); } catch { return null; }
-  if (u.origin !== origin) return null;
+  if (u.origin !== origin) return links && (u.protocol === "https:" || u.protocol === "http:") ? { type: "link", id: u.href } : null;
   if (u.pathname === "/soundbay" && u.searchParams.get("open")) return { type: "branch", id: u.searchParams.get("open")!.toLowerCase() };
   return focusOf(u.pathname, u.search);
 }
@@ -27,7 +28,7 @@ export const dragText = (title: string, href: string): string => chatLinkText(ti
 export function entitiesInText(text: string, origin: string, max = 3): Dragged[] {
   const out: Dragged[] = [], seen = new Set<string>();
   const add = (href: string, title: string) => {
-    const e = entityOfHref(href, origin); if (!e) return;
+    const e = entityOfHref(href, origin, { links: false }); if (!e) return; // a swipe takes the site's own things only
     const k = `${e.type}:${e.id}`; if (seen.has(k) || out.length >= max) return;
     seen.add(k); out.push({ ...e, title: title.trim() || e.id });
   };

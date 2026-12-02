@@ -7,7 +7,7 @@ let indexPromise: Promise<Entity[]> | null = null;
 let indexCache: Entity[] = [];
 export function loadIndex(): Promise<Entity[]> {
   indexPromise ??= api<[EntityType, string, string, string][]>("/api/atlas/index")
-    .then((rows) => (indexCache = (Array.isArray(rows) ? rows : []).filter((r) => ENTITY_TYPES.includes(r[0])).map(([type, id, title, sub]) => ({ type, id, title, sub: sub || undefined }))))
+    .then((rows) => (indexCache = (Array.isArray(rows) ? rows : []).filter((r) => (ENTITY_TYPES as readonly string[]).includes(r[0])).map(([type, id, title, sub]) => ({ type, id, title, sub: sub || undefined }))))
     .catch(() => { indexPromise = null; return indexCache; });
   return indexPromise;
 }

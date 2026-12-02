@@ -14,7 +14,9 @@ import { releaseLine } from "../lib/albumRelease";
 import { identityOf } from "../lib/branchIdentity";
 import { useChatDockStore } from "../lib/chatDockStore";
 import { useHome, type HomeBranch } from "../lib/home";
-import { loadStrip, paintStrip, rampFor, STRIP_H, STRIP_W, type Strip } from "../lib/specStrip";
+import { loadStrip, type Strip } from "../lib/specStrip";
+import { useHeaderTheme, useHeaderThemeStore } from "../lib/headerTheme";
+import { SpecLayer } from "../components/SpecLayer";
 import { openDonate } from "../lib/siteActions";
 import { sortBranches } from "../lib/soundbay";
 import { branchAutoplaySlug, parseAutoplay, parseOpenList } from "../lib/shareState";
@@ -121,7 +123,11 @@ function SoundbayView() {
   const audioPlaying = useAudioStore((s) => s.isPlaying);
   const nowAlbum = useAudioStore((s) => s.currentTrack?.albumSlug ?? null);
   const nowTrackId = useAudioStore((s) => s.currentTrack?.id ?? null);
+  const playingBranch = useAudioStore((s) => s.currentTrack?.branchSlug ?? null);
   const openChat = useChatDockStore((s) => s.openChat);
+  // The description's width: the buttons, the release line and the links centre themselves on its middle (desktop).
+  const [descEl, setDescEl] = useState<HTMLElement | null>(null);
+  const descW = useWidthOf(descEl);
   const [chatOpen, setChatOpen] = useState(false);
   const closeChat = () => setChatOpen(false);
 
@@ -145,6 +151,9 @@ function SoundbayView() {
   const selectedIdx = selected ? ring.findIndex((b) => b.slug === selected.slug) : -1; // -1: nothing chosen
   const focusIdx = selectedIdx >= 0 ? selectedIdx : Math.max(0, ring.findIndex((b) => b.slug === openingSlug)); // the branch in the middle of the ring
   const branchColor = selected ? identityOf({ slug: selected.slug, color: selected.color, glyph: selected.glyph, seed: selected.seed }).color : undefined;
+  // The header wears the colour of the branch being looked at, or else of the branch whose track is playing (as on an album page); the page's text takes it too.
+  useHeaderTheme(selectedSlug ?? playingBranch);
+  const ink = useHeaderThemeStore((s) => s.theme?.color ?? null);
 
   // ---- the branch's albums (fetched when a branch is chosen), in Soundbay's order
   const [albumState, setAlbumState] = useState<{ branch: string; list: AlbumLite[] } | null>(null);
@@ -235,6 +244,15 @@ function SoundbayView() {
     play(first);
     addToQueue(rest);
   };
+  /** Starts the album from track i, at a moment of it (the spectrogram control's seek when its track is not playing yet). */
+  const playTrackAt = (a: AlbumDetail, i: number, at: number) => {
+    const [first, ...rest] = a.tracks.slice(i);
+    if (!first) return;
+    queueToken++;
+    clearQueue();
+    playAt(first, at);
+    addToQueue(rest);
+  };
   const shuffleAll = async () => {
     const tracks = await api<PlayableTrackDTO[]>("/api/tracks/shuffle").catch(() => []);
     const [first, ...rest] = tracks;
@@ -296,16 +314,27 @@ function SoundbayView() {
   // Shown: the main credits, and anyone the album gives a custom credit (an override set in the admin).
   const mainCredits = (shownAlbum?.collaborators ?? []).filter((c) => isMainCredit(c.role) || !!c.creditOverride);
   const article = shownAlbum?.releasePage?.contentMarkdown?.trim() ? shownAlbum.releasePage.contentMarkdown : null;
+  // The second control of the audio: the playing track of this album, or else its first track. Seeking it seeks the playing track, or plays this one.
+  const albumTracks = shownAlbum?.tracks ?? [];
+  const nowHere = !!shownAlbum && nowAlbum === shownAlbum.slug && albumTracks.some((t) => t.id === nowTrackId);
+  const specTrack = nowHere ? albumTracks.find((t) => t.id === nowTrackId) : albumTracks[0];
+  const seekSpec = (at: number) => {
+    if (!shownAlbum || !specTrack) return;
+    if (nowHere) { useAudioStore.getState().seek(at); return; }
+    playTrackAt(shownAlbum, albumTracks.indexOf(specTrack), at);
+  };
 
   if (!home) return <div className="home-page space-page sbv2-page"><div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the branches. Reload to try again." : "Loading…"}</div></div>;
 
   const albumsShown = albumsSwap.value ?? [];
   const shownNumber = shownAlbum ? albumsShown.findIndex((a) => a.slug === shownAlbum.slug) + 1 : 0; // the album's number in its branch's order
-  const rootStyle = branchColor ? ({ ["--branch-accent" as string]: branchColor } as CSSProperties) : undefined;
+  const rootStyle = { ...(branchColor ? { ["--branch-accent" as string]: branchColor } : {}), ...(ink ? { ["--sbv2-ink" as string]: ink } : {}) } as CSSProperties;
+  // On a desktop the buttons, release line and links are as wide as the description, so they centre on its middle (and stay left when it is short).
+  const centreW = isDesktop && descW > 0 ? { width: descW } : undefined;
 
   /** The album's streaming and download links, then the copy-link icon at their end. Shown with or without an album. */
   const linksRow = (album: AlbumDetail | null) => (
-    <div className="sbv2-links" data-testid="sbv2-links">
+    <div className="sbv2-links" data-testid="sbv2-links" style={centreW}>
       {album?.links.map((l) => {
         const iconUrl = l.linkIcon?.url ?? l.iconUrl;
         return iconUrl ? (
@@ -374,7 +403,7 @@ function SoundbayView() {
           </div>
           {/* Tracks: the first album track's spectrogram, in the branch's colour, is the border above the list. The first three tracks show, faded at the foot; an arrow opens the rest in a window of its own (only with four or more tracks). */}
           <div className={`sbv2-area sbv2-area-tracks${albumSwap.fading ? " is-fading" : ""}`}>
-            {shownAlbum && shownAlbum.tracks.length > 0 && branchColor && <SpecBorder key={shownAlbum.tracks[0].id} track={shownAlbum.tracks[0]} color={branchColor} />}
+            {shownAlbum && specTrack && <SoundSpec key={specTrack.id} track={specTrack} isNow={nowHere} color={branchColor ?? null} onSeek={seekSpec} />}
             {shownAlbum && <TrackList album={shownAlbum} nowId={nowTrackId} onPlay={(i) => playTrack(shownAlbum, i)} open={tracksOpen} onToggle={() => setTracksOpen((o) => !o)} />}
           </div>
         </div>
@@ -388,7 +417,7 @@ function SoundbayView() {
                   {isDesktop && <h2 className="sbv2-branch-name">{selected?.name}</h2>}
                   <div className="sbv2-notes-head">
                     {selected?.blurb && <p className="sbv2-branch-blurb">{selected.blurb}</p>}
-                    <div className="sbv2-branch-actions">
+                    <div className="sbv2-branch-actions" style={centreW}>
                       {selected?.chatSlug && <button type="button" className="btn sbv2-discuss" onClick={discuss} data-testid="sbv2-discuss"><ChatIcon size={20} /> Discussion</button>}
                       {SHOW_CONTRIBUTE && <Link className="btn sbv2-discuss" to={`/xenolab?tab=contribute&branch=${encodeURIComponent(selected?.slug ?? "")}`} data-testid="sbv2-contribute">Contribute</Link>}
                       <button type="button" className="btn nav-donate sbv2-discuss" onClick={() => openDonate("Soundbay")} title="Donate" data-testid="sbv2-donate">
@@ -398,8 +427,8 @@ function SoundbayView() {
                   </div>
                   {shownAlbum ? (
                     <div className="sbv2-notes-body">
-                      <p className="sbv2-release">{releaseLine(shownAlbum.releasedOn, shownAlbum.numberLabel || (shownNumber > 0 ? shownNumber : null))}</p>
-                      {shownAlbum.description ? <p className="sbv2-text">{shownAlbum.description}</p> : <p className="home-dim">No release notes yet.</p>}
+                      <p className="sbv2-release" style={centreW}>{releaseLine(shownAlbum.releasedOn, shownAlbum.numberLabel || (shownNumber > 0 ? shownNumber : null))}</p>
+                      {shownAlbum.description ? <p className="sbv2-text" ref={setDescEl}>{shownAlbum.description}</p> : <p className="home-dim" ref={setDescEl}>No release notes yet.</p>}
                       {linksRow(shownAlbum)}
                     </div>
                   ) : (
@@ -456,7 +485,7 @@ function SoundbayView() {
                 chosen={selectedIdx}
                 ring
                 onIndex={(i) => chooseBranch(ring[i].slug)}
-                pitch={isDesktop ? (idle ? 176 : 99) : 132}
+                pitch={isDesktop ? (idle ? 166 : 80) : 132}
                 visible={isDesktop ? 9 : 3}
                 label={(i) => ring[i].name}
                 renderItem={(i, on) => <BranchCard b={ring[i]} on={on} small={isDesktop} />}
@@ -483,22 +512,61 @@ function SoundbayView() {
   );
 }
 
-/** The first track's spectrogram, painted in the branch's colour with the player's own ramp: the border above the tracklist. Nothing when the server can't measure it. */
-function SpecBorder({ track, color }: { track: PlayableTrackDTO; color: string }) {
+/** The second control of the audio: a track's spectrogram in the branch's colour, with the player's own playbar (a dimmed part not yet heard, and a
+ *  playhead). Seeking it seeks the playing track, or else plays this one from the point. Without a measured strip it is a plain bar. */
+function SoundSpec({ track, isNow, color, onSeek }: { track: PlayableTrackDTO; isNow: boolean; color: string | null; onSeek: (at: number) => void }) {
   const [strip, setStrip] = useState<Strip | null>(null);
-  const ref = useRef<HTMLCanvasElement>(null);
-  const { id, source } = track;
+  const bar = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+  const cur = useAudioStore((s) => (isNow ? s.currentTime : 0));
+  const storeDur = useAudioStore((s) => (isNow ? s.duration : 0));
+  const dur = isNow && storeDur > 0 ? storeDur : (track.durationSeconds ?? 0);
+  const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
   useEffect(() => {
     let alive = true;
-    loadStrip(id, source).then((s) => { if (alive) setStrip(s); });
+    loadStrip(track.id, track.source).then((s) => { if (alive) setStrip(s); });
     return () => { alive = false; };
-  }, [id, source]);
-  useEffect(() => {
-    const ctx = ref.current?.getContext("2d");
-    if (ctx && strip && strip !== "none") paintStrip(ctx, strip, rampFor(color));
-  }, [strip, color]);
-  if (!strip || strip === "none") return null;
-  return <canvas ref={ref} className="sbv2-spec" width={STRIP_W} height={STRIP_H} aria-hidden data-testid="sbv2-spec" />;
+  }, [track.id, track.source]);
+  const atX = (clientX: number): number => {
+    const el = bar.current;
+    if (!el || dur <= 0) return 0;
+    const r = el.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - r.left) / Math.max(1, r.width))) * dur;
+  };
+  return (
+    <div
+      ref={bar}
+      className="sbv2-spec"
+      role="slider"
+      aria-label={`Seek through ${track.title}`}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(dur)}
+      aria-valuenow={Math.round(cur)}
+      data-testid="sbv2-spec"
+      onPointerDown={(e) => { if (dur <= 0) return; dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); onSeek(atX(e.clientX)); }}
+      onPointerMove={(e) => { if (dragging.current) onSeek(atX(e.clientX)); }}
+      onPointerUp={() => { dragging.current = false; }}
+      onPointerCancel={() => { dragging.current = false; }}
+    >
+      {strip && strip !== "none"
+        ? <SpecLayer strip={strip} color={color} pct={pct} comments={[]} duration={dur} />
+        : <div className="player-seek-fill" style={{ width: `${pct}%` }} />}
+    </div>
+  );
+}
+
+/** The width of an element as it is laid out now (follows its size). */
+function useWidthOf(el: HTMLElement | null): number {
+  const [w, setW] = useState(0);
+  useLayoutEffect(() => {
+    if (!el) { setW(0); return; }
+    setW(el.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setW(el.getBoundingClientRect().width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return w;
 }
 
 /** The album's title, a link to the album. */
@@ -506,11 +574,23 @@ function AlbumTitle({ album }: { album: AlbumDetail }) {
   return <Link className="sbv2-album-title" to={`/album/${album.slug}`} title={album.title} data-testid="sbv2-album-title">{album.title}</Link>;
 }
 
-/** The main credits, in the album page's style (picture, name, role), with no heading. */
+/** The main credits, in the album page's style (picture, name, role), with no heading. On one line: a mouse drags them sideways when they overflow. */
 function Credits({ people, centred = false }: { people: CreditRow[]; centred?: boolean }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const drag = useRef<{ x: number; left: number } | null>(null);
+  const moved = useRef(false);
   if (people.length === 0) return null;
   return (
-    <ul className={`sbv2-credits${centred ? " centred" : ""}`} data-testid="sbv2-credits">
+    <ul
+      ref={ref}
+      className={`sbv2-credits${centred ? " centred" : ""}${people.length === 1 ? " one" : ""}`}
+      data-testid="sbv2-credits"
+      onPointerDown={(e) => { const el = ref.current; if (!el || e.pointerType !== "mouse" || e.button !== 0) return; drag.current = { x: e.clientX, left: el.scrollLeft }; moved.current = false; }}
+      onPointerMove={(e) => { const el = ref.current; const d = drag.current; if (!el || !d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 4) moved.current = true; el.scrollLeft = d.left - dx; }}
+      onPointerUp={() => { drag.current = null; }}
+      onPointerLeave={() => { drag.current = null; }}
+      onClickCapture={(e) => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; } }}
+    >
       {people.map((c) => {
         const inner = (
           <>
@@ -573,9 +653,10 @@ function TrackList({ album, nowId, onPlay, open, onToggle }: { album: AlbumDetai
               <li key={t.id}>
                 <button type="button" className={`sbv2-track${t.id === nowId ? " now" : ""}`} onClick={() => onPlay(i)} title={credit ? `${t.title} by ${credit}` : t.title} data-testid="sbv2-track">
                   <span className="sbv2-track-n">{i + 1}</span>
+                  <span className="sbv2-track-d home-dim">{fmtDuration(t.durationSeconds)}</span>
+                  <span className="sbv2-track-sep" aria-hidden="true" />
                   <span className="sbv2-track-t">{t.title}</span>
                   {t.composer && t.composer !== album.composer && <span className="sbv2-track-c home-dim">{t.composer}</span>}
-                  <span className="sbv2-track-d home-dim">{fmtDuration(t.durationSeconds)}</span>
                 </button>
               </li>
             );

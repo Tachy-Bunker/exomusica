@@ -18,6 +18,7 @@ import { SpecLayer } from "./SpecLayer";
 import { TrackVersions } from "./TrackVersions";
 import { answeredIds, uploadNewVersion, useTrackVersions } from "../lib/trackVersions";
 import { coverColor, layerHue, layersOf, loadStrip, trackBase, nearbyComments, type Strip, type TrackComment } from "../lib/specStrip";
+import { branchIdentityColor } from "../lib/branchColor";
 import { MorphBall } from "./MorphBall";
 import { PreviousIcon, NextIcon, LoopIcon, LoopOneIcon, ExpandIcon, CollapseIcon, ShuffleIcon, QueueIcon } from "./Icons";
 
@@ -252,7 +253,7 @@ export function PlayerBar() {
   const [pickAt, setPickAt] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [activeId, setActiveId] = useState<number | null>(null);
-  const [tint, setTint] = useState<string | null>(null); // the cover's average colour: the strip's main colour
+  const [tint, setTint] = useState<string | null>(null); // the branch's identity colour: the strip's main colour (the cover's average for a track with no branch)
   const [cErr, setCErr] = useState("");
   const [hidden, setHidden] = useState<Set<string>>(() => new Set()); // authors whose layer is switched off
   const { user } = useAuth();
@@ -268,7 +269,7 @@ export function PlayerBar() {
     if (trackId == null) return;
     let live = true;
     loadStrip(trackId, source).then((s) => { if (live) setStrip(s); });
-    setTint(null); void coverColor(currentTrack?.coverArtUrl).then((c) => { if (live) setTint(c); });
+    setTint(null); void (currentTrack?.branchSlug ? branchIdentityColor(currentTrack.branchSlug) : coverColor(currentTrack?.coverArtUrl)).then((c) => { if (live) setTint(c); });
     api<TrackComment[]>(`${trackBase(source)}/${trackId}/comments`).then((c) => { if (live) setComments(Array.isArray(c) ? c : []); }).catch(() => {});
     return () => { live = false; };
   }, [trackId, source]);

@@ -2,12 +2,13 @@
 // Pure functions, tested without a browser.
 
 export const ENTITY_TYPES = ["branch", "study", "album", "wiki", "news", "topic", "resource", "call"] as const;
-export type EntityType = (typeof ENTITY_TYPES)[number];
+/** `link` is any other web address the pocket carries (not one of the site's own things, so it is not in the list the Atlas searches). */
+export type EntityType = (typeof ENTITY_TYPES)[number] | "link";
 
 export interface Entity { type: EntityType; id: string; title: string; sub?: string; image?: string | null }
 export interface Peek extends Entity { key: string; href: string }
 
-export const TYPE_LABEL: Record<EntityType, string> = { branch: "Branch", study: "Study", album: "Album", wiki: "Wiki", news: "News", topic: "Topic", resource: "Resource", call: "Open call" };
+export const TYPE_LABEL: Record<EntityType, string> = { branch: "Branch", study: "Study", album: "Album", wiki: "Wiki", news: "News", topic: "Topic", resource: "Resource", call: "Open call", link: "Link" };
 
 export const keyOf = (type: EntityType, id: string): string => `${type}:${id.toLowerCase()}`;
 
@@ -21,6 +22,7 @@ export function hrefOf(type: EntityType, id: string): string {
     case "topic": return `/topic/${id}`;
     case "resource": return `/xenolab?tab=resources&item=${encodeURIComponent(id)}`;
     case "call": return `/xenolab?tab=open&call=${encodeURIComponent(id)}`;
+    case "link": return id; // the address itself (it is not on this site)
   }
 }
 
@@ -43,7 +45,7 @@ export function focusOf(pathname: string, search = ""): { type: EntityType; id: 
 
 // ---- frequencies: every thing has a calm, stable "frequency" shown on the faceplate. Purely a look; each kind lives in its own amateur band.
 const BANDS: Record<EntityType, [number, number]> = {
-  topic: [1.8, 2.0], wiki: [3.5, 4.0], study: [7.0, 7.3], resource: [10.1, 10.15], branch: [14.0, 14.35], call: [18.068, 18.168], album: [21.0, 21.45], news: [28.0, 29.7],
+  topic: [1.8, 2.0], wiki: [3.5, 4.0], study: [7.0, 7.3], resource: [10.1, 10.15], branch: [14.0, 14.35], call: [18.068, 18.168], album: [21.0, 21.45], news: [28.0, 29.7], link: [31.2, 31.6],
 };
 function fnv(s: string): number {
   let h = 0x811c9dc5;

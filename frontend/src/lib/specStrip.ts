@@ -62,6 +62,21 @@ export function rampFor(hex: string | null): Uint8Array {
   return out;
 }
 
+/** 16 levels from the strip's dark up to the branch's own colour at full level: the loudest points are exactly the branch's identity colour. */
+export function branchRamp(hex: string | null): Uint8Array {
+  const m = hex ? /^#?([0-9a-f]{6})$/i.exec(hex) : null;
+  if (!m) return rampFor(null);
+  const n = parseInt(m[1], 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const dark = [7, 7, 10];
+  const out = new Uint8Array(48);
+  for (let i = 0; i < 16; i++) {
+    const k = Math.pow(i / 15, 0.85);
+    for (let j = 0; j < 3; j++) out[i * 3 + j] = Math.round(dark[j] + (c[j] - dark[j]) * k);
+  }
+  return out;
+}
+
 /** Levels to RGBA through a ramp. */
 export function paintStrip(ctx: CanvasRenderingContext2D, levels: Uint8Array, ramp: Uint8Array): void {
   const img = ctx.createImageData(STRIP_W, STRIP_H);
