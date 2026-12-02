@@ -46,3 +46,12 @@ privileges (including access to a visitor's login).
 Each study starts with its own chat. The owner can change it ("change chat" next to "discuss this study"): any existing **branch** or **topic**
 chat (searched like the Location menu), a **new** dedicated chat, or **none**. The chat a study leaves keeps all its messages and stays in the forum;
 nothing is ever deleted by switching, and several studies may share one chat. (`Study.channelId` is no longer unique.)
+
+## Blocks for articles and resources
+Articles (news, wiki pages, resources) take two more block lines, each alone on its own line:
+
+- `@embed(https://www.youtube.com/watch?v=...)` plays a YouTube video in place. A picture, video or audio file on this site, or a direct link to one, plays in place too. Any other web address is a card that opens in a new tab.
+- `@exomusica(album:slug)`, `@exomusica(branch:slug)`, `@exomusica(collaborator:slug)`, `@exomusica(discography:slug)`, `@exomusica(playlist:slug)` (the collaborator's list view) and `@exomusica(map)` show a live piece of Exomusica. Their play buttons use the site's player, so nothing nests.
+- Either line can end with `{hide=mobile}` or `{hide=desktop}` to leave the block out on that kind of screen. The live preview shows it so you can check it.
+
+Both lines work only in articles (`extended` rendering), not in chat or forum text.

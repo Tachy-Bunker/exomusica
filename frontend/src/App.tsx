@@ -54,6 +54,7 @@ import { AttentionPage } from "./components/admin/Attention";
 const WikiAdminPage = lazy(() => import("./pages/admin/WikiAdminPage").then((m) => ({ default: m.WikiAdminPage })));
 const AllTracksAdminPage = lazy(() => import("./pages/admin/AllTracksAdminPage").then((m) => ({ default: m.AllTracksAdminPage })));
 const StudiesAdminPage = lazy(() => import("./pages/admin/StudiesAdminPage").then((m) => ({ default: m.StudiesAdminPage })));
+const ResourcePage = lazy(() => import("./pages/ResourcePage").then((m) => ({ default: m.ResourcePage })));
 const ResourcesAdminPage = lazy(() => import("./pages/admin/ResourcesAdminPage").then((m) => ({ default: m.ResourcesAdminPage })));
 const LedgerPage = lazy(() => import("./pages/LedgerPage").then((m) => ({ default: m.LedgerPage })));
 const GlossaryAdminPage = lazy(() => import("./pages/admin/GlossaryAdminPage").then((m) => ({ default: m.GlossaryAdminPage })));
@@ -129,8 +130,6 @@ const CalendarPage = lazy(() => import("./pages/CalendarPage").then((m) => ({ de
 const CalendarIndexPage = lazy(() => import("./pages/CalendarIndexPage").then((m) => ({ default: m.CalendarIndexPage })));
 const VoiceLabPage = lazy(() => import("./pages/VoiceLabPage").then((m) => ({ default: m.VoiceLabPage })));
 
-/** A resource or open call has its own address (for sharing and for link previews); it opens in XenoLab, scrolled to that card. */
-function ResourceRedirect() { const { id } = useParams(); return <Navigate to={`/xenolab?tab=resources&item=${encodeURIComponent(id ?? "")}`} replace />; }
 function OpenCallRedirect() { const { id } = useParams(); return <Navigate to={`/xenolab?tab=open&call=${encodeURIComponent(id ?? "")}`} replace />; }
 
 export default function App() {
@@ -205,7 +204,7 @@ export default function App() {
             <Route path="my-music" element={<MyMusicPage />} />
             <Route path="sample-bank" element={<Navigate to="/xenolab?tab=resources" replace />} />
             <Route path="challenges" element={<Navigate to="/xenolab?tab=open" replace />} />
-            <Route path="resource/:id" element={<ResourceRedirect />} />
+            <Route path="resource/:id" element={<ResourcePage />} />
             <Route path="open-call/:id" element={<OpenCallRedirect />} />
             <Route path="playlist/:slug" element={<PlaylistSpaceMapPage />} />
             <Route path="playlist/:slug/list" element={<PlaylistPage />} />

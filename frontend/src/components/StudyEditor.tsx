@@ -55,6 +55,9 @@ interface Props {
   uploadFileInfo: (blob: Blob, filename: string) => Promise<UploadedStudyFile>;
   /** Draws an @file(...) line as a file card. */
   renderFile: (url: string, label: string | undefined) => ReactNode;
+  /** Optional: draws @embed(url) and @exomusica(kind:ref) lines in the live preview (articles pass these; studies don't use them). */
+  renderEmbed?: (url: string) => ReactNode;
+  renderExo?: (kind: string, ref: string | undefined) => ReactNode;
   onAddNote: (text: string) => Promise<void>;
   onNavigate: (path: string) => void;
   /** News and wiki articles have no footnote notes: the notes tray is left out. */
@@ -65,7 +68,7 @@ const ALIGN_GLYPH: Record<Align, string> = { left: "⇤", center: "↔", right: 
 const hasFiles = (e: { dataTransfer: DataTransfer | null }) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
 const altFor = (f: File) => f.name.replace(/\.[^.]+$/, "").replace(/[\[\]\n]/g, " ").trim() || "image";
 
-export function StudyEditor({ body, onBodyChange, notes, charts, renderAudio, uploadFile, uploadFileInfo, renderFile, onAddNote, onNavigate, hideNotes = false }: Props) {
+export function StudyEditor({ body, onBodyChange, notes, charts, renderAudio, uploadFile, uploadFileInfo, renderFile, renderEmbed, renderExo, onAddNote, onNavigate, hideNotes = false }: Props) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   // The latest text, kept current even between renders: uploads finish at unpredictable moments and must edit what is there NOW.
   const bodyRef = useRef(body);
@@ -721,7 +724,7 @@ export function StudyEditor({ body, onBodyChange, notes, charts, renderAudio, up
               }
             }}
           >
-            {renderMarkdown(deferredBody, onNavigate, { extended: true, notes: noteTexts, figures: figures.render, figureCounts: figures.counts, audio: renderAudio, images: { editable: true, onChange: (index, attrs) => commit(setImageAttrs(bodyRef.current, index, attrs)) }, file: renderFile })}
+            {renderMarkdown(deferredBody, onNavigate, { extended: true, notes: noteTexts, figures: figures.render, figureCounts: figures.counts, audio: renderAudio, images: { editable: true, onChange: (index, attrs) => commit(setImageAttrs(bodyRef.current, index, attrs)) }, file: renderFile, embed: renderEmbed, exo: renderExo })}
           </div>
         </div>
       </div>

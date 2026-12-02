@@ -20,6 +20,8 @@ import { SpaceMap } from "./SpaceMap";
 import { MAP_VIEW_ENABLED } from "../lib/features";
 
 const CYCLE_MS = 7000;
+/** The camera's travel is drawn at 24 frames a second: a grid sliding across a screen needs no more, and it costs a fraction of a 60 Hz or 120 Hz loop. */
+const CAMERA_FRAME_MS = 1000 / 24;
 const prefersReducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 
@@ -60,6 +62,17 @@ export function HomeExplore({ branches: allBranches, openFull = false, initialSl
   const [full, setFull] = useState<boolean>(openFull && MAP_VIEW_ENABLED);
   const [fullBranches, setFullBranches] = useState<Branch[] | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Off screen (scrolled past, or the tab hidden), nothing here moves: no travelling, no changing branch, no glowing play button.
+  const sectionRef = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(true);
+  const empty = branches.length === 0;
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [empty]);
 
   useEffect(() => { if (selected === null || !branches.some((b) => b.slug === selected)) setSelected(shuffle(null)); }, [slugKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -76,10 +89,10 @@ export function HomeExplore({ branches: allBranches, openFull = false, initialSl
 
   // Introduce a new branch every few seconds until the person interacts. Never when they prefer reduced motion or the tab is hidden.
   useEffect(() => {
-    if (touched || prefersReducedMotion() || branches.length < 2) return;
+    if (touched || !inView || prefersReducedMotion() || branches.length < 2) return;
     const id = window.setInterval(() => { if (!document.hidden) setSelected((cur) => shuffle(cur)); }, CYCLE_MS);
     return () => window.clearInterval(id);
-  }, [touched, shuffle, branches.length]);
+  }, [touched, inView, shuffle, branches.length]);
 
   // ---- the grid and its camera
   const grid = useMemo(() => gridLayout(branches.map((b) => b.slug)), [slugKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -98,7 +111,8 @@ export function HomeExplore({ branches: allBranches, openFull = false, initialSl
     return () => ro.disconnect();
   }, []);
   const target = useMemo(() => { const t = selected ? tileOf.get(selected) : undefined; return t ? cameraTarget(t, win, grid) : { x: 0, y: 0 }; }, [selected, tileOf, win.w, win.h, grid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cam = useRef({ x: 0, y: 0, raf: 0, last: 0, target: { x: 0, y: 0 }, inited: false, sel: null as string | null });
+  const cam = useRef({ x: 0, y: 0, raf: 0, last: 0, target: { x: 0, y: 0 }, inited: false, sel: null as string | null, visible: true });
+  useEffect(() => { cam.current.visible = inView; }, [inView]);
   useLayoutEffect(() => {
     const c = cam.current;
     const apply = () => { if (camRef.current) camRef.current.style.transform = `translate3d(${-c.x}px, ${-c.y}px, 0)`; };
@@ -109,6 +123,8 @@ export function HomeExplore({ branches: allBranches, openFull = false, initialSl
     if (c.raf) return; // already travelling: it picks up the new target on its next frame
     c.last = performance.now();
     const tick = (now: number) => {
+      if (!c.visible) { c.raf = 0; c.x = c.target.x; c.y = c.target.y; apply(); return; } // off screen: arrive at once, no frames spent
+      if (now - c.last < CAMERA_FRAME_MS) { c.raf = requestAnimationFrame(tick); return; } // 24 frames a second
       const dt = (now - c.last) / 1000;
       c.last = now;
       c.x = stepToward(c.x, c.target.x, dt);
@@ -208,7 +224,7 @@ export function HomeExplore({ branches: allBranches, openFull = false, initialSl
   }
   const below = belowRef.current;
   return (
-    <section id="home-explore" className="home-section" aria-labelledby="home-explore-h" onPointerDown={() => setTouched(true)} onFocus={() => setTouched(true)}>
+    <section ref={sectionRef} id="home-explore" className="home-section" aria-labelledby="home-explore-h" onPointerDown={() => setTouched(true)} onFocus={() => setTouched(true)}>
       <h2 id="home-explore-h" className="sr-only">Explore the branches</h2>
       <div className="explore-module" data-testid="explore-module" style={{ ["--emb" as string]: idn?.color }}>
         {bg && <img className="explore-bg" key={bg} style={current?.bgOpacity != null ? { ["--bgo" as string]: current.bgOpacity } : undefined} src={bg} alt="" decoding="async" draggable={false} data-testid="explore-bg" aria-hidden="true" />}
@@ -237,7 +253,7 @@ export function HomeExplore({ branches: allBranches, openFull = false, initialSl
               </p>
               <div className="explore-actions">
                 <button type="button" className="btn icon-btn" onClick={shuffleNow} aria-label="Pick another branch at random" title="Shuffle branches" data-testid="explore-shuffle"><ShuffleIcon size={18} /></button>
-                <PlayGlow><button type="button" className="btn btn-primary icon-btn" onClick={playBranch} disabled={playing} aria-label={branchOn ? `Pause ${current.name}` : `Play a shuffle of ${current.name}`} title={branchOn ? "Pause" : `Play a shuffle of ${current.name}`} data-testid="explore-play">{branchOn ? <PauseIcon size={18} /> : <PlayIcon size={18} />}</button></PlayGlow>
+                <PlayGlow active={inView}><button type="button" className="btn btn-primary icon-btn" onClick={playBranch} disabled={playing} aria-label={branchOn ? `Pause ${current.name}` : `Play a shuffle of ${current.name}`} title={branchOn ? "Pause" : `Play a shuffle of ${current.name}`} data-testid="explore-play">{branchOn ? <PauseIcon size={18} /> : <PlayIcon size={18} />}</button></PlayGlow>
               </div>
             </article>
           )}

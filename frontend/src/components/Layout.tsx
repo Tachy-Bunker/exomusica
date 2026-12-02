@@ -418,8 +418,7 @@ export function Layout() {
             ))}
           </nav>
           <div className="nav-tools">
-            {isDesktop && <Link to="/jam" className="nav-radio" title="Jam: a shared loop machine">Jam</Link>}
-            {isDesktop && <Link to="/radio" className="nav-radio" title="Radio: one branch on air, the same moment for everyone">Radio</Link>}
+            {/* Jam and Radio are hidden from the header for now (their pages still work at /jam and /radio). */}
             {isDesktop ? (
               user ? (
                 <>

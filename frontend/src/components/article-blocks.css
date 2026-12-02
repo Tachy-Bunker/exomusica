@@ -1,0 +1,51 @@
+/* The blocks an article can hold: @embed and @exomusica, and the switch that hides a block on a phone or on a desktop. */
+
+@media (max-width: 760px) { .md-hide-mobile { display: none !important; } }
+@media (min-width: 761px) { .md-hide-desktop { display: none !important; } }
+
+.md-block { margin: 1rem 0; }
+.md-embed-picture, .md-embed-media { display: block; max-width: 100%; height: auto; border-radius: var(--radius); }
+.md-embed-audio { display: block; width: 100%; max-width: 420px; }
+
+.md-link-card,
+.exo-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-audio);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+.md-link-card span,
+.md-link-card small,
+.exo-head small { overflow-wrap: anywhere; color: var(--text-dim); font-size: 0.85rem; }
+.md-link-card:hover, .exo-link:hover { border-color: var(--accent-audio); }
+
+.exo-head { display: flex; gap: 0.7rem; align-items: center; min-width: 0; }
+.exo-head img { width: 64px; height: 64px; object-fit: cover; border-radius: var(--radius); flex: 0 0 auto; }
+.exo-head > div { display: grid; gap: 0.15rem; min-width: 0; }
+.exo-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.exo-album { display: grid; gap: 0.3rem; margin-top: 0.3rem; }
+.exo-dim { color: var(--text-dim); font-size: 0.9rem; }
+.exo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.exo-list li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.exo-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.exo-play {
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  color: var(--text);
+  cursor: pointer;
+}
+.exo-play:hover, .exo-play:focus-visible { border-color: var(--accent-audio); color: var(--accent-audio); outline: none; }
+.exo-notice { margin: 0.6rem 0; }

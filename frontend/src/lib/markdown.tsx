@@ -48,6 +48,10 @@ export interface MarkdownOptions {
   glossary?: import("./glossary").GlossaryIndex | null;
   /** Draws an @file(url)[label] line as a file card. Without it the line is a plain download button. */
   file?: (url: string, label: string | undefined) => ReactNode;
+  /** Draws an @embed(url) line: a video, a player or a link card. Without it the line is a plain link. */
+  embed?: (url: string) => ReactNode;
+  /** Draws an @exomusica(kind:ref) line: a live Exomusica object (an album, a collaborator, a branch...) that plays through the site's own player. */
+  exo?: (kind: string, ref: string | undefined) => ReactNode;
 }
 
 const FIGURE_LABEL = { fig: "Figure", tab: "Table" } as const;
@@ -159,6 +163,15 @@ const RULE_LINE = /^(-{3,}|\*{3,})$/;
 const MILESTONE_LINE = /^@milestones?(?:\(([A-Za-z0-9_-]+)\))?$/;
 const GLOSSARY_LINE = /^\{glossary(?: (list|cards|columns))?\}$/;
 const FIGURE_LINE = /^\{(fig|tab):(\d+)\}$/;
+// @embed(https://...){hide=mobile} and @exomusica(album:slug){hide=desktop}: the {hide=...} part is optional.
+const EMBED_LINE = /^@embed\((\S+?)\)(?:\{([^{}]*)\})?$/;
+const EXO_LINE = /^@exomusica\(([a-z]+)(?::([^)\s]+))?\)(?:\{([^{}]*)\})?$/;
+
+/** `hide=mobile` or `hide=desktop` in a line's {…}: the block is left out on that kind of screen (CSS does it). */
+function hideClassOf(attrs: string | undefined): string {
+  const m = attrs?.match(/hide\s*[=:]\s*(mobile|desktop)/i);
+  return m ? ` md-hide-${m[1].toLowerCase()}` : "";
+}
 
 export function renderMarkdown(markdown: string, onLinkClick?: (path: string) => void, options?: MarkdownOptions): ReactNode {
   const ext = !!options?.extended;
@@ -272,6 +285,8 @@ export function renderMarkdown(markdown: string, onLinkClick?: (path: string) =>
     const image = line.match(IMAGE_LINE);
     const audio = line.match(AUDIO_LINE);
     const video = line.match(VIDEO_LINE);
+    const embedLine = line.match(EMBED_LINE);
+    const exoLine = line.match(EXO_LINE);
     const uiLine = line.match(UI_LINE);
     const file = line.match(FILE_LINE);
     const ordered = ext ? line.match(ORDERED_LINE) : null;
@@ -361,6 +376,20 @@ export function renderMarkdown(markdown: string, onLinkClick?: (path: string) =>
       } else {
         blocks.push(<audio key={key++} controls src={audio[1]} style={{ display: "block", maxWidth: 400 }} />);
       }
+    } else if (ext && embedLine) {
+      flushList();
+      blocks.push(
+        <div key={stableKey(`embed:${embedLine[1]}`)} className={`md-block${hideClassOf(embedLine[2])}`} data-nocite="">
+          {options?.embed ? options.embed(embedLine[1]) : <a href={embedLine[1]} target="_blank" rel="noreferrer">{embedLine[1]}</a>}
+        </div>,
+      );
+    } else if (ext && exoLine) {
+      flushList();
+      blocks.push(
+        <div key={stableKey(`exo:${exoLine[0]}`)} className={`md-block${hideClassOf(exoLine[3])}`} data-nocite="">
+          {options?.exo ? options.exo(exoLine[1], exoLine[2]) : exoLine[0]}
+        </div>,
+      );
     } else if (video) {
       flushList();
       blocks.push(<VideoEmbed key={stableKey(`video:${video[1]}`)} src={video[1]} attrs={parseVideoAttrs(video[2])} />);

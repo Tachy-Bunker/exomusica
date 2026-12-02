@@ -622,3 +622,24 @@ Frontend `tsc --noEmit` and `vite build` pass; backend `tsc -p .` passes. Two mi
 - Discord profile bios: most accounts will have none; the import takes whatever Discord shares.
 - The import replaces the database; a row-level merge into a live database is not built.
 - Generated pictures take about one visit to appear the first time (the spectrum is measured in the background).
+
+## Round 2026-12-02: resources, article blocks, homepage branch block
+
+Backend `tsc -p .` and frontend `tsc --noEmit` and `vite build` pass. One migration: `20261202100000_resource_article_donate_preview` (SampleBankItem: article, donationware, previewTrackId, previewStart, previewEnd). Not checked in a browser: every item below.
+
+**Built**
+- Homepage branch block: the camera is drawn at 24 frames a second (it was every display frame); nothing on it moves while it is off screen (no travelling, no autoplay, no glowing Play button); the Play glow's firefly loop is 24 frames a second too. Cause from the code, not a profile: the camera loop ran at the screen's refresh rate and the branch cycle and glow kept running below the fold.
+- Header: Jam and Radio hidden (routes /jam and /radio still work).
+- Resources, editable by their author and by admins (`PATCH /api/sample-bank/:id`, `POST …/file`, `POST …/cover`, `POST|DELETE …/gallery`, `POST|DELETE …/preview`). Replacing or removing a file deletes the old one from the server straight away; the editor asks first.
+- Gallery: uploaded pictures, or a link to a picture or video file (https or an existing /uploads file with an image or video extension), up to 4 with the cover.
+- Preview: an audio file, a link, or a stretch of an Exomusica track by timestamps (`previewTrackId`, `previewStart`, `previewEnd`; 1 s to 2 min). Searching tracks: `GET /api/sample-bank/search-tracks` (signed in; hidden branches never offered).
+- Resource page `/resource/:id` (replaces the redirect to XenoLab): words, pictures, listen, donate line, unlock, and the article (rendered for everyone; written by its author or an admin in the article editor, with its own files as attachments).
+- Donationware: a flag on a resource (free, with a donate button and line). Donate link = the resource's own link or the site's donate path.
+- Articles: `@embed(url){hide=mobile}` (YouTube via the usual video embed; a picture, video or audio file plays in place; other web addresses are link cards that open in a new tab, nothing loads from another site until chosen) and `@exomusica(kind:name){hide=desktop}`. Kinds built: `album`, `branch`, `collaborator`, `discography`, `playlist` (list view), `map`. Exo objects play through the site's own player (no nested player).
+
+**Not built / open**
+- `@exomusica(playlist:…)` constellation and spacemap views (only the list view); no `@exomusica` for the constellation.
+- SoundCloud and other providers inside `@embed` are link cards, not players (the page's frame policy allows only YouTube frames).
+- Article files uploaded by a non-admin owner go to their attachments (counted against their storage) and are not cleaned up when the article changes.
+- The homepage branch block: measured in code only; a real CPU profile on a phone is still to do.
+- Owner to check on screen: the resource page, the editor, the preview by timestamps, the hide switches, the embeds and the homepage block.

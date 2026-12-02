@@ -9,7 +9,7 @@ let raf = 0;
 let last = 0;
 const SPEED = 0.22; // noise units per second: slow, drifting
 const FLY_OPACITY = 0.45; // the orbs are at most 45% opaque; they still twinkle below that
-const FRAME_MS = 1000 / 30;
+const FRAME_MS = 1000 / 24; // 24 frames a second: the flies drift slowly, and this loop runs on the homepage while a Play button glows
 
 /** Where fly #seed is at time t, as fractions of the button's half-size (-1..1 around it) and a brightness 0..1. Pure: tested. */
 export function flyPosition(seed: number, t: number): { x: number; y: number; glow: number } {

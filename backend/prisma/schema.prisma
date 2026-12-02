@@ -447,6 +447,7 @@ model Track {
   playlistItems PlaylistItem[]
   sampleForBranches Branch[] @relation("BranchSampleTrack")
   phenomena    Phenomenon[] @relation("PhenomenonExample")
+  resourcePreviews SampleBankItem[]
 }
 
 // Multi-select ("checkboxes") credit per track - a track can have more than
@@ -1087,6 +1088,13 @@ model SampleBankItem {
   ogImageUrl    String?
   previewUrl   String?    // a short listen (or a link to one) that the author supplies: shown on the card like the sample on the Contribute page. Public by design.
   previewAttachmentId Int? // the uploaded preview's file, so it is removed (and the quota given back) with the resource
+  // A short listen taken from an existing Exomusica track, by timestamps (seconds). Set instead of previewUrl; the track going away clears it.
+  previewTrackId Int?
+  previewTrack   Track?  @relation(fields: [previewTrackId], references: [id], onDelete: SetNull)
+  previewStart   Float?
+  previewEnd     Float?
+  article      String?    @db.Text // the resource's own article, written in the article editor (same syntax as news and wiki pages)
+  donationware Boolean    @default(false) // free to download; the page asks people to donate to its maker
   coupons      ResourceCoupon[]
   unlocks      ResourceUnlock[]
   rewards      Reward[]

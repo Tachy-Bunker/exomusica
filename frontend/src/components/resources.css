@@ -1,0 +1,30 @@
+/* XenoLab resources: a resource's own page, its media, its preview and its donate line. */
+.res-page { max-width: 880px; display: grid; gap: 1rem; }
+.res-head { display: flex; gap: 1rem; align-items: flex-start; }
+.res-head > div { display: grid; gap: 0.35rem; min-width: 0; }
+.res-head h1 { margin: 0; overflow-wrap: anywhere; }
+.res-cover { width: 180px; height: 180px; object-fit: cover; border-radius: var(--radius); flex: 0 0 auto; }
+.res-desc { margin: 0; white-space: pre-line; }
+.res-media { display: block; max-width: 100%; max-height: 360px; border-radius: var(--radius); }
+.res-gallery { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.res-preview-clip, .res-donation { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.res-article { min-width: 0; }
+.res-writer { display: grid; gap: 0.6rem; }
+.res-edit { display: grid; gap: 0.9rem; padding: 0.9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elevated); }
+.res-edit h3 { margin: 0; font-size: 1rem; }
+.res-edit section { display: grid; gap: 0.5rem; padding-top: 0.7rem; border-top: 1px solid var(--border); }
+.res-edit section:first-child { padding-top: 0; border-top: 0; }
+.res-pics { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
+.res-pics li { display: grid; gap: 0.25rem; width: 120px; }
+.res-pics img, .res-pics video { width: 120px; height: 90px; object-fit: cover; border-radius: var(--radius); }
+.res-pics small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
+.res-track-hit { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+.res-track-hit.on { color: var(--accent-audio); }
+.res-times { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.res-times input { width: 6.5rem; }
+@media (max-width: 640px) {
+  .res-head { flex-direction: column; }
+  .res-cover { width: 100%; height: auto; aspect-ratio: 1 / 1; }
+  .res-pics li { width: 96px; }
+  .res-pics img, .res-pics video { width: 96px; height: 72px; }
+}

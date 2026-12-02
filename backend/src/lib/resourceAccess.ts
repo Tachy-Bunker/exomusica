@@ -31,6 +31,35 @@ export function canHaveFile(item: { paid: boolean; ownerId: number }, viewer: { 
   return unlocked;
 }
 
+/** The author of a resource (and an admin) may change it: its words, its files, its pictures, its preview. */
+export function canEditResource(item: { ownerId: number }, viewer: { id: number; isAdmin: boolean } | null): boolean {
+  return !!viewer && (viewer.isAdmin || viewer.id === item.ownerId);
+}
+
+const PICTURE_OR_VIDEO = /\.(png|jpe?g|gif|webp|avif|mp4|m4v|webm|mov|ogv)(?:[?#][^\s]*)?$/i;
+/** A gallery entry that is a link must point straight at an image or video file (not a page that shows one). null = fine. */
+export function galleryLinkProblem(url: string): string | null {
+  if (!/^(https:\/\/|\/uploads\/)\S+$/i.test(url)) return "A gallery link must be a web address (https://...) or a file already on this site.";
+  if (!PICTURE_OR_VIDEO.test(url)) return "A gallery link must point straight at an image or video file (.jpg, .png, .webp, .gif, .mp4, .webm, .mov).";
+  return null;
+}
+export const isVideoAddress = (url: string): boolean => /\.(mp4|m4v|webm|mov|ogv)(?:[?#][^\s]*)?$/i.test(url);
+
+/** A preview taken from a track: a window of at least a second and at most two minutes, starting at or after 0. null = fine. */
+export function previewWindowProblem(start: unknown, end: unknown): string | null {
+  if (typeof start !== "number" || typeof end !== "number" || !Number.isFinite(start) || !Number.isFinite(end)) return "The preview needs a start and an end time.";
+  if (start < 0) return "The preview can't start before the beginning of the track.";
+  if (end - start < 1) return "The preview must last at least a second.";
+  if (end - start > 120) return "A preview is a short listen: keep it to two minutes or less.";
+  return null;
+}
+
+/** Tags as typed (a list or comma-separated text): lower case, no repeats, at most 12. */
+export function normalizeTags(v: unknown): string[] {
+  const parts = Array.isArray(v) ? v.map(String) : typeof v === "string" ? v.split(",") : [];
+  return [...new Set(parts.map((t) => t.trim().toLowerCase().slice(0, 40)).filter(Boolean))].slice(0, 12);
+}
+
 /** Guessing codes is slowed down: at most `limit` tries per key in `windowMs`. */
 export function makeLimiter(limit: number, windowMs: number, now: () => number = Date.now) {
   const tries = new Map<string, number[]>();
