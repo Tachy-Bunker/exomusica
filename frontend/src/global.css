@@ -7101,33 +7101,23 @@ label.re-b{display:inline-block;cursor:pointer}
 .cs-ring.cs-v { mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent); }
 
 /* ---- Soundbay, redesigned ---- */
-.sbv2-page { max-width: 1180px; --sbv2-ring-area: 5.4rem; --sbv2-cue-h: 1.6rem; }
+.sbv2-page { max-width: 1180px; --sbv2-ring-area: 7.5rem; --sbv2-cue-h: 1.6rem; --sbv2-cover-w: 340px; }
 .sbv2-head { display: flex; justify-content: flex-end; margin: 0 0 0.4rem; }
-/* phone: branches on top, then the cue, then the cover with its album numbers beside it, the title and credits under it, the tracks, the notes and the pictures */
-.sbv2 { display: grid; gap: 1rem 1.2rem; grid-template-columns: minmax(0, 1fr) 2.8rem; grid-template-areas: "branches branches" "cue cue" "cover nums" "tracks tracks" "notes notes" "gallery gallery"; align-items: start; }
+/* phone: the ring on top, then the cue, the cover with its album numbers beside it, the title and credits under it, the tracklist, the notes, the article and the pictures */
+.sbv2 { display: grid; gap: 1rem 1.2rem; grid-template-columns: minmax(0, 1fr) 2.8rem; grid-template-areas: "branches branches" "cue cue" "cover nums" "tracks tracks" "main main" "article article" "gallery gallery"; align-items: start; }
+.sbv2-left, .sbv2-right, .sbv2-top { display: contents; }
 .sbv2-area { transition: opacity 0.2s ease; min-width: 0; }
 .sbv2-area.is-fading { opacity: 0; }
-.sbv2-area.is-idle { pointer-events: none; }
 .sbv2-area-branches { grid-area: branches; }
 .sbv2-area-cue { grid-area: cue; display: flex; justify-content: center; }
 .sbv2-area-cover { grid-area: cover; }
 .sbv2-area-nums { grid-area: nums; align-self: start; position: relative; width: 2.8rem; }
 .sbv2-area-tracks { grid-area: tracks; }
-.sbv2-area-notes { grid-area: notes; min-height: 12rem; }
-.sbv2-area-gallery { grid-area: gallery; }
-/* desktop: the title row (title, "in", branch) over the cover and the album numbers and the notes; the ring is pinned to the bottom of the window */
-@media (min-width: 900px) {
-  .sbv2 { grid-template-columns: minmax(0, 340px) 2.8rem minmax(0, 1fr); column-gap: 1.2rem; grid-template-areas: "head-title head-in head-branch" "cover nums notes" "tracks tracks notes" "gallery gallery gallery"; padding-bottom: calc(var(--sbv2-ring-area) + var(--sbv2-cue-h) + 1.5rem + var(--player-height, 0px)); }
-  .sbv2[data-idle="1"] .sbv2-area-cover { min-height: 340px; }
-  .sbv2-area-head-title, .sbv2-area-head-in, .sbv2-area-head-branch { align-self: baseline; min-height: 2.1rem; }
-  .sbv2-area-head-title { grid-area: head-title; }
-  .sbv2-area-head-in { grid-area: head-in; }
-  .sbv2-area-head-branch { grid-area: head-branch; }
-  .sbv2-area-nums { width: 2.8rem; }
-  /* pinned: above the player, always in view, and it does not move when the content above changes height */
-  .sbv2-area-branches { position: fixed; left: 0; right: var(--dock-offset, 0px); bottom: var(--player-height, 0px); z-index: 25; box-sizing: border-box; height: var(--sbv2-ring-area); padding: 0.3rem 1rem 0.5rem; display: flex; align-items: flex-end; justify-content: center; background: linear-gradient(to bottom, transparent, var(--bg) 45%); }
-  .sbv2-area-cue { position: fixed; left: 0; right: var(--dock-offset, 0px); bottom: calc(var(--player-height, 0px) + var(--sbv2-ring-area)); height: var(--sbv2-cue-h); align-items: flex-end; z-index: 25; pointer-events: none; }
-}
+.sbv2-area-main { grid-area: main; }
+.sbv2-area-article { grid-area: article; }
+.sbv2-area-gallery-pane { grid-area: gallery; }
+
+
 /* The cue before a branch is chosen: an accent arrow that bobs toward the branch row, with a dim line of text. */
 .sbv2-cue { margin: 0.2rem 0 0; display: inline-flex; flex-direction: column; align-items: center; gap: 0.15rem; font-family: var(--font-display); font-size: 1.05rem; color: var(--text-dim); animation: sbv2-cue-up 1.6s ease-in-out infinite; }
 .sbv2-cue.below { animation-name: sbv2-cue-down; }
@@ -7137,18 +7127,10 @@ label.re-b{display:inline-block;cursor:pointer}
 @keyframes sbv2-cue-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 @media (prefers-reduced-motion: reduce) { .sbv2-cue { animation: none; } }
 
-/* the branch ring: a row on a phone (at the top); a thin strip at the bottom of the window on a desktop, where a branch grows on hover */
+/* the branch ring: a row on a phone (at the top) */
 .sbv2-branches { height: 9.5rem; --cs-w: 104px; }
 .sbv2-branches .cs-item { width: var(--cs-w); }
 .sbv2-branches .cs-row .cs-item { position: relative; }
-@media (min-width: 900px) {
-  .sbv2-branches { height: 4.6rem; width: 100%; --cs-w: 7.5rem; }
-  .sbv2-card.small { gap: 0.2rem; width: 100%; }
-  .sbv2-card.small .sbv2-card-pic { width: 2.9rem; flex: 0 0 auto; transform-origin: 50% 100%; transition: transform 0.25s ease, box-shadow 0.25s ease; }
-  .sbv2-card.small .sbv2-card-name { font-size: 0.75rem; max-width: 7.5rem; }
-  .sbv2-branches .cs-item.on .sbv2-card.small .sbv2-card-name { font-size: 0.85rem; }
-  .sbv2-branches .cs-item:hover .sbv2-card-pic, .sbv2-branches .cs-item:focus-visible .sbv2-card-pic { transform: scale(1.9); z-index: 2; }
-}
 .sbv2-card { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .sbv2-card-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; background: var(--bg-elevated); border: 1px solid var(--border); }
 .sbv2-card-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -7156,7 +7138,7 @@ label.re-b{display:inline-block;cursor:pointer}
 .sbv2-branches .cs-item.on .sbv2-card-name { font-size: 1.15rem; color: var(--accent-audio); }
 .sbv2-branches .cs-item.on .sbv2-card-pic { border-color: var(--accent-audio); box-shadow: 0 0 18px rgba(79, 168, 224, 0.35); }
 
-/* album numbers: a column beside the cover, on a phone and a desktop (its buttons are sized from the cover's height) */
+/* album numbers: a column beside the cover (its buttons are sized from the cover's height) */
 .sbv2-nums-v { height: 100%; width: 100%; }
 .sbv2-nums-v .cs-item { width: calc(var(--cs-pitch) * 0.86); height: calc(var(--cs-pitch) * 0.86); }
 .sbv2-nums-v .cs-in { width: 100%; height: 100%; }
@@ -7165,11 +7147,11 @@ label.re-b{display:inline-block;cursor:pointer}
 .sbv2-num:hover { border-color: var(--accent-audio); }
 .sbv2-nums-v .cs-item.on .sbv2-num { background: var(--accent-audio); border-color: var(--accent-audio); color: #04101c; }
 
-/* the title row (desktop): the title above the cover, "in" over the numbers, the branch's name over the notes; all on one line */
+/* the album's title (a link), and "in" before the branch's name (desktop) */
 .sbv2-album-title { display: block; margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a.sbv2-album-title:hover { color: var(--accent-audio); }
-.sbv2-in { font-size: 1rem; font-weight: 400; line-height: 1.1; color: var(--text-dim); }
-.sbv2-branch-name { margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbv2-in { font-weight: 400; color: var(--text-dim); }
+.sbv2-branch-name { display: none; margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; }
 
 /* cover, and the play button at its corner. A tracklist that is open makes the cover 60% of its size, from its top. */
 .sbv2-cover { position: relative; width: 100%; aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--bg-elevated); transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
@@ -7178,12 +7160,8 @@ a.sbv2-album-title:hover { color: var(--accent-audio); }
 .sbv2-nocover { display: block; width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, var(--bg-elevated) 30%, var(--bg-inset)); }
 .sbv2-cover-play { position: absolute; right: 0.5rem; bottom: 0.5rem; width: 3.9rem; height: 3.9rem; border-radius: 50%; border: 1px solid var(--accent-audio); background: rgba(6, 9, 17, 0.8); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .sbv2-cover-play:disabled { opacity: 0.4; cursor: default; }
-@media (min-width: 900px) {
-  .sbv2-cover { width: min(100%, 340px); }
-  .sbv2-cover-play { width: 6.5rem; height: 6.5rem; right: 0.7rem; bottom: 0.7rem; }
-}
 
-/* the main credits, in the album page's style (picture, name, role) with no heading */
+/* the main credits, in the album page's style (picture, name, role), with no heading */
 .sbv2-credits { display: flex; flex-wrap: wrap; gap: 0.8rem; list-style: none; margin: 0.6rem 0 0; padding: 0; }
 .sbv2-credits.centred { justify-content: center; }
 .sbv2-credit { display: grid; justify-items: center; gap: 0.15rem; max-width: 9rem; color: inherit; text-decoration: none; }
@@ -7208,43 +7186,97 @@ a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
 .sbv2-track-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbv2-track-c { font-size: 0.8rem; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbv2-track-d { font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-@media (max-width: 899px) { .sbv2-track-t { white-space: normal; overflow-wrap: anywhere; } } /* no hover on a phone: a long title wraps instead */
 .sbv2-more { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 1.9rem; height: 1.1rem; display: grid; place-items: center; padding: 0; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-dim); cursor: pointer; }
 .sbv2-more:hover { color: var(--accent-audio); border-color: var(--accent-audio); }
 .sbv2-more.up svg { transform: rotate(180deg); }
 
-/* the branch's blurb and buttons; the album's release line, description, links and article below */
+/* the notes: the blurb and buttons; the release line, description and links below */
 .sbv2-notes-head { display: grid; gap: 0.5rem; transition: opacity 0.2s ease; }
 .sbv2-notes-head.is-fading { opacity: 0; }
 .sbv2-branch-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .sbv2-branch-blurb { margin: 0; color: var(--text-dim); line-height: 1.5; white-space: pre-line; }
 .sbv2-discuss { font-size: 0.85rem; padding: 0.25rem 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem; }
-.sbv2-notes-body { margin-top: 0.8rem; }
+.sbv2-notes-body { margin-top: 0.4rem; }
 .sbv2-release { margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--accent-audio); }
 .sbv2-text { margin: 0; white-space: pre-line; line-height: 1.55; font-size: 0.7em; color: color-mix(in srgb, var(--text) 78%, transparent); }
 .sbv2-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.7rem 0 0; }
 .sbv2-links .btn { font-size: 0.85rem; padding: 0.25rem 0.6rem; }
 .sbv2-copy { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elevated); color: var(--text-dim); cursor: pointer; }
 .sbv2-copy:hover, .sbv2-copy:focus-visible { color: var(--accent-audio); border-color: var(--accent-audio); }
-.sbv2-article { margin-top: 0.8rem; }
-@media (min-width: 900px) {
-  .sbv2-article { max-height: max(12rem, calc(100dvh - 22rem)); overflow-y: auto; overscroll-behavior: contain; }
-}
-@media (max-width: 899px) {
-  .sbv2-branch-blurb { margin-bottom: 0.45rem; }
-  .sbv2-branch-actions { justify-content: center; }
-  .sbv2-release, .sbv2-text { text-align: center; }
-  .sbv2-links { justify-content: center; }
-}
+.sbv2-article { margin-top: 0.2rem; }
 /* the branch's own colour, for the donate and merch buttons in the places of that branch */
 .branch-tint .donate-btn, .branch-tint .nav-donate { border-color: var(--branch-accent); }
 .branch-tint .sbv2-discuss:hover, .branch-tint .sbv2-discuss:focus-visible { border-color: var(--branch-accent); }
 
-/* gallery */
+/* pictures: a row on a phone (every picture, scrolled sideways) */
 .sbv2-gallery { display: flex; gap: 0.5rem; list-style: none; margin: 0; padding: 0 0 0.3rem; overflow-x: auto; scrollbar-width: thin; }
 .sbv2-gallery li { flex: 0 0 auto; }
 .sbv2-gallery button { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elevated); cursor: zoom-in; overflow: hidden; width: 7.5rem; height: 7.5rem; }
 .sbv2-gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sbv2-gallery button.is-more img { transition: opacity 0.2s ease; }
+
+/* desktop: the window is the page. The left column (title, cover, tracklist) and the right column (the 72/28 top, then the article) fill the height
+   above the ring, which is pinned at the foot. Only the tracklist and the article scroll. */
+@media (min-width: 900px) {
+  .sbv2-page { --sbv2-cover-w: clamp(180px, calc(100dvh / var(--page-zoom, 1) - 40rem), 340px); height: calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px)); display: flex; flex-direction: column; overflow: hidden; }
+  .sbv2 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: calc(var(--sbv2-cover-w) + 1.2rem + 2.8rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; column-gap: 1.6rem; row-gap: 0.5rem; align-items: stretch; }
+  .sbv2-left { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: var(--sbv2-cover-w) 2.8rem; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 1.2rem; row-gap: 0.5rem; min-height: 0; min-width: 0; }
+  .sbv2-right { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .sbv2-top { display: flex; gap: 1.2rem; align-items: stretch; flex: 0 0 auto; min-width: 0; }
+  .sbv2-area-head-title { grid-column: 1; grid-row: 1; align-self: start; min-height: 2.1rem; min-width: 0; }
+  .sbv2-area-head-in { grid-column: 2; grid-row: 1; align-self: start; min-height: 2.1rem; }
+  .sbv2-area-cover { grid-column: 1; grid-row: 2; min-width: 0; }
+  .sbv2-area-nums { grid-column: 2; grid-row: 2; }
+  .sbv2-area-tracks { grid-column: 1 / -1; grid-row: 3; min-height: 0; display: flex; flex-direction: column; }
+  .sbv2-area-main { flex: 72 1 0; min-width: 0; display: grid; gap: 0.4rem; align-content: start; }
+  .sbv2-area-gallery-pane { flex: 28 1 0; min-width: 0; min-height: 9rem; position: relative; }
+  .sbv2-area-article { flex: 1 1 0; min-height: 6rem; margin-top: 1rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.3rem; }
+  .sbv2-area-cue { grid-column: 1 / -1; grid-row: 2; min-height: var(--sbv2-cue-h); align-items: flex-end; }
+  .sbv2-area-branches { grid-column: 1 / -1; grid-row: 3; height: var(--sbv2-ring-area); }
+  .sbv2-cover-play { width: 4.4rem; height: 4.4rem; right: 0.5rem; bottom: 0.5rem; }
+  .sbv2-cover.shrunk { width: 60%; }
+  /* the tracklist: when open it takes the height the cover leaves, and the rest scrolls inside it */
+  .sbv2-tracks.open { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .sbv2-tracks.open .sbv2-track-list { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+  /* the branch name and the title line up: both are one line of the same size */
+  .sbv2-branch-name { display: block; }
+  .sbv2-album-title, .sbv2-branch-name { font-size: 1.6rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sbv2-in { font-size: 1rem; line-height: 1.1; }
+  /* the buttons, release line, description and links: 170%, 150%, 190% and 150% of their old size, centred in their column (the description aside) */
+  .sbv2-discuss { font-size: 1.445rem; padding: 0.425rem 1.02rem; gap: 0.6rem; }
+  .sbv2-branch-actions { justify-content: center; }
+  .sbv2-release { font-size: 1.275rem; text-align: center; }
+  .sbv2-text { font-size: 1.33em; }
+  .sbv2-links { justify-content: center; }
+  .sbv2-links .btn { font-size: 1.275rem; padding: 0.38rem 0.9rem; }
+  .sbv2-links .album-link-icon, .sbv2-copy { width: 51px; height: 51px; }
+  .sbv2-donate-text { white-space: nowrap; }
+  /* the ring: a strip of small branches; the one under the pointer grows (the strip is tall enough for it, so nothing is cut) */
+  .sbv2-branches { height: 100%; width: 100%; --cs-w: 7.5rem; }
+  .sbv2-card.small { gap: 0.2rem; width: 100%; }
+  .sbv2-card.small .sbv2-card-pic { width: 2.9rem; flex: 0 0 auto; transform-origin: 50% 100%; transition: transform 0.25s ease, box-shadow 0.25s ease; }
+  .sbv2-card.small .sbv2-card-name { font-size: 0.75rem; max-width: 7.5rem; }
+  .sbv2-branches .cs-item.on .sbv2-card.small .sbv2-card-name { font-size: 0.85rem; }
+  .sbv2-branches .cs-item:hover .sbv2-card-pic, .sbv2-branches .cs-item:focus-visible .sbv2-card-pic { transform: scale(1.5); z-index: 2; }
+  /* the pictures: a 2x2 grid that fills the top's height; a fourth one dimmed under "& more" when there are more */
+  .sbv2-gallery { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 0.4rem; overflow: hidden; }
+  .sbv2-gallery li { position: relative; min-width: 0; min-height: 0; }
+  .sbv2-gallery button { width: 100%; height: 100%; }
+  .sbv2-gallery button.is-more img { opacity: 0.35; }
+  .sbv2-pics-more { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-size: 1.1rem; color: var(--text); pointer-events: none; }
+}
+/* a phone: the blurb, buttons, release and description centred; the buttons and the links at 220% */
+@media (max-width: 899px) {
+  .sbv2-branch-blurb { text-align: center; margin-bottom: 0.45rem; }
+  .sbv2-branch-actions { justify-content: center; }
+  .sbv2-discuss { font-size: 1.87rem; padding: 0.55rem 1.32rem; gap: 0.75rem; }
+  .sbv2-release, .sbv2-text { text-align: center; }
+  .sbv2-links { justify-content: center; }
+  .sbv2-links .btn { font-size: 1.87rem; padding: 0.55rem 1.32rem; }
+  .sbv2-links .album-link-icon, .sbv2-copy { width: 75px; height: 75px; }
+  .sbv2-track-t { white-space: normal; overflow-wrap: anywhere; } /* no hover on a phone: a long title wraps instead */
+  .sbv2-tracks.open .sbv2-track-list { max-height: max(12rem, calc(100dvh - 19rem)); }
+}
 
 /* ---- Chat on a phone: two grab bars on the right edge, and a sheet ---- */
 .chat-edge { position: fixed; right: 0; top: 40%; z-index: 40; display: none; flex-direction: row; gap: 0.3rem; }

@@ -704,3 +704,22 @@ Frontend `tsc --noEmit` and `vite build` pass. No migration, no backend change. 
 
 **Open**
 - Check on screen: the middle cluster, and where the camera lands on first load.
+
+## Round 2026-12-02 (fifth): Soundbay fits the window, the collaborator credits, the picture lightbox
+
+Frontend `tsc --noEmit` passes. No migration, no backend change. Not checked in a browser.
+
+**Built**
+- Soundbay desktop: the page fits the window. Only the tracklist (when open) and the article scroll, each in its own window. The ring is in the page at the foot, with room above it, so a branch that grows on hover is no longer cut off (the ring's mask used to clip it).
+- Soundbay desktop, right column: its top is split 72/28. The 72% holds the branch's name, blurb, buttons, release line, description and links; the 28% holds the pictures in a 2x2 grid, the fourth dimmed under "& more" when there are more than four. The article is below, in its own window.
+- Soundbay desktop: the buttons, release line, description and links at 170%, 150%, 190% and 150% of their old size, the buttons, release line and links centred in their column.
+- Soundbay phone: the branch's blurb centred; Discussion, Donate, the links and the copy icon at 220%; the donate button reads "Donate 💛".
+- Collaborators: the main credit is a composer or an artist (the album's default credit is composer). Before, only "Artist" counted, so every album showed none.
+- Picture lightbox: the arrow keys move between the pictures and Escape closes them. The arrows no longer seek the song while it is open.
+
+**Choices made (change if wrong)**
+- A long description pushes the article window smaller (the description itself does not scroll). At extreme lengths the bottom of the description can be cut by the window's edge.
+- The donate button on the desktop keeps "💛 Donate" (as in the header); the phone puts the text first.
+
+**Open**
+- Check on screen: the fixed-height layout at a few window sizes, the 2x2 gallery, the hover room in the ring, the cover size.
