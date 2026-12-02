@@ -688,3 +688,19 @@ Frontend `tsc --noEmit` and `vite build` pass; backend `tsc --noEmit` passes. Mi
 **Open**
 - Not checked in a browser: the pinned ring above the player, the cover shrink, the title row alignment, the credits, the hover size, the opening branch.
 - The pinned ring is `position: fixed`. A transformed ancestor would move it; none was seen in the page's tree.
+
+## Round 2026-12-02 (fourth): homepage branch block gathers the branches with a picture
+
+Frontend `tsc --noEmit` and `vite build` pass. No migration, no backend change. Not checked in a browser; the layout and the picker were checked with a script.
+
+**Built**
+- Homepage branch block: branches with a primary picture (`image`) gather at the middle of the grid; the others fill outward from there (`gridLayout`, the `centre` set).
+- The landing pick, the auto-cycle and the shuffle button pick only among branches with a primary picture. A branch without one stays on the grid and can still be chosen by hand.
+- When no branch has a primary picture, nothing is picked on landing: the grid shows, and the card appears when a tile is chosen.
+
+**Choices made (change if wrong)**
+- "Don't show one with no primary image" was read as "never picked unasked", not "removed from the grid". To hide them altogether, filter `branches` in `HomeExplore.tsx`.
+- The full-screen map still shows every branch with tracks.
+
+**Open**
+- Check on screen: the middle cluster, and where the camera lands on first load.

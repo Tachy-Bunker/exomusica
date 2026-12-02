@@ -55,7 +55,12 @@ export function HomeExplore({ branches: allBranches, openFull = false, initialSl
   const toggle = useAudioStore((s) => s.toggle);
 
   const slugKey = branches.map((b) => b.slug).join("|");
-  const shuffle = useMemo(() => makeShuffler(branches.map((b) => b.slug)), [slugKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The branches with a primary picture. Only these are picked at random (on landing, by the cycle and by the shuffle button), so a branch with
+  // no picture is never shown unasked; a person can still choose one on the grid. These also gather at the middle of the grid.
+  const pictured = useMemo(() => new Set(branches.filter((b) => !!b.image).map((b) => b.slug)), [branches]);
+  const pickSlugs = useMemo(() => branches.filter((b) => pictured.has(b.slug)).map((b) => b.slug), [branches, pictured]);
+  const pickKey = pickSlugs.join("|");
+  const shuffle = useMemo(() => makeShuffler(pickSlugs), [pickKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const startOn = initialSlug && branches.some((b) => b.slug === initialSlug) ? initialSlug : null;
   const [selected, setSelected] = useState<string | null>(() => startOn ?? shuffle(null));
   const [touched, setTouched] = useState(!!startOn); // once the person takes over, the map stops moving on by itself
@@ -89,13 +94,13 @@ export function HomeExplore({ branches: allBranches, openFull = false, initialSl
 
   // Introduce a new branch every few seconds until the person interacts. Never when they prefer reduced motion or the tab is hidden.
   useEffect(() => {
-    if (touched || !inView || prefersReducedMotion() || branches.length < 2) return;
+    if (touched || !inView || prefersReducedMotion() || pickSlugs.length < 2) return;
     const id = window.setInterval(() => { if (!document.hidden) setSelected((cur) => shuffle(cur)); }, CYCLE_MS);
     return () => window.clearInterval(id);
-  }, [touched, inView, shuffle, branches.length]);
+  }, [touched, inView, shuffle, pickSlugs.length]);
 
-  // ---- the grid and its camera
-  const grid = useMemo(() => gridLayout(branches.map((b) => b.slug)), [slugKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ---- the grid and its camera: the branches with a picture gather at the middle
+  const grid = useMemo(() => gridLayout(branches.map((b) => b.slug), 1.7, pictured), [slugKey, pickKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const tileOf = useMemo(() => new Map(grid.tiles.map((t) => [t.slug, t])), [grid]);
   const winRef = useRef<HTMLDivElement>(null);
   const camRef = useRef<HTMLDivElement>(null);

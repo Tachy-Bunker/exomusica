@@ -20,17 +20,34 @@ export function hash(s: string): number {
 }
 
 /**
- * Lays the branches out row by row on a grid that is wider than tall (every other row shifted half a tile, each tile nudged a little by its
- * name so it looks grown rather than printed). The nudges are small enough that tiles can never touch.
+ * Lays the branches out on a grid that is wider than tall (every other row shifted half a tile, each tile nudged a little by its name so it
+ * looks grown rather than printed; the nudges are small enough that tiles can never touch). The branches in `centre` take the cells nearest
+ * the middle of the grid, and the rest fill outward from there, nearest first, so the centre is where those branches gather.
  */
-export function gridLayout(slugs: string[], aspect = 1.7): GridLayout {
+export function gridLayout(slugs: string[], aspect = 1.7, centre: ReadonlySet<string> = new Set()): GridLayout {
   const n = slugs.length;
   if (n === 0) return { tiles: [], width: 2 * PAD, height: 2 * PAD, cols: 0, rows: 0 };
   const cols = Math.max(1, Math.ceil(Math.sqrt(n * aspect)));
   const rows = Math.ceil(n / cols);
   const cellW = TILE_W + GAP_X, cellH = TILE_H + GAP_Y;
-  const tiles = slugs.map((slug, i) => {
-    const col = i % cols, row = Math.floor(i / cols);
+  const shifted = rows > 1 ? cellW / 2 : 0;
+  // Every cell, nearest the middle of the grid first (ties in reading order, so the order is always the same).
+  const midX = TILE_W / 2 + ((cols - 1) * cellW + shifted) / 2;
+  const midY = TILE_H / 2 + ((rows - 1) * cellH) / 2;
+  const cells: { col: number; row: number; d: number }[] = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const cx = col * cellW + (row % 2) * (cellW / 2) + TILE_W / 2;
+      const cy = row * cellH + TILE_H / 2;
+      cells.push({ col, row, d: (cx - midX) ** 2 + (cy - midY) ** 2 });
+    }
+  }
+  cells.sort((a, b) => a.d - b.d || a.row - b.row || a.col - b.col);
+  // The centre branches take the nearest cells, then the rest, each in the order given.
+  const order = [...slugs.filter((s) => centre.has(s)), ...slugs.filter((s) => !centre.has(s))];
+  const cellOf = new Map(order.map((slug, i) => [slug, cells[i]]));
+  const tiles = slugs.map((slug) => {
+    const { col, row } = cellOf.get(slug)!;
     const h = hash(slug);
     const jx = ((h & 0xff) / 255 - 0.5) * 12; // within +-6 px
     const jy = (((h >>> 8) & 0xff) / 255 - 0.5) * 10; // within +-5 px
@@ -38,7 +55,6 @@ export function gridLayout(slugs: string[], aspect = 1.7): GridLayout {
     const y = Math.round(PAD + row * cellH + jy);
     return { slug, x, y, cx: x + TILE_W / 2, cy: y + TILE_H / 2 };
   });
-  const shifted = rows > 1 && cols > 0 ? cellW / 2 : 0;
   return { tiles, cols, rows, width: Math.round(2 * PAD + cols * cellW - GAP_X + shifted), height: Math.round(2 * PAD + rows * cellH - GAP_Y + BOTTOM_ROOM) };
 }
 
