@@ -7229,7 +7229,7 @@ a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
    tracklist and the article scroll. */
 @media (min-width: 900px) {
   .sbv2-page { --sbv2-cover-w: clamp(180px, calc(100dvh / var(--page-zoom, 1) - 40rem), 340px); height: calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px)); display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
-  .sbv2 { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: calc(var(--sbv2-cover-w) + 1.2rem + 2.8rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) calc(var(--sbv2-cue-h) + 5.4rem); column-gap: 1.6rem; row-gap: 0; align-items: stretch; --ring-h: 5.4rem; --dock-h: calc(var(--sbv2-cue-h) + var(--ring-h)); --dock-top: calc(100% - var(--dock-h)); }
+  .sbv2 { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: calc(var(--sbv2-cover-w) + 1.2rem + 2.8rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) calc(var(--sbv2-cue-h) + 5.1rem); column-gap: 1.6rem; row-gap: 0; align-items: stretch; --ring-h: 5.1rem; --dock-h: calc(var(--sbv2-cue-h) + var(--ring-h)); --dock-top: calc(100% - var(--dock-h)); }
   .sbv2[data-idle="1"] { --ring-h: 12.5rem; --dock-top: calc(50% - var(--dock-h) / 2); }
   .sbv2-left { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: var(--sbv2-cover-w) 2.8rem; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 1.2rem; row-gap: 0.5rem; min-height: 0; min-width: 0; }
   .sbv2-right { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -7268,19 +7268,21 @@ a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
   .sbv2-branches { height: 100%; width: 100%; --cs-w: 7.5rem; }
   /* each branch's size (--s) is 80% of the full size, and the centre one is full size; while any branch is under the pointer, every one gets 20%
      more (so the centre one is 120%), and the one under the pointer is 120% too (its resting size plus 50%). */
-  .sbv2-branches .cs-item { --s: 0.8; }
-  .sbv2-branches .cs-item.mid { --s: 1; }
+  .sbv2-branches .cs-item { height: 100%; --s: 0.8; }
+  .sbv2-branches .cs-item.mid { --s: 1.15; }
   .sbv2-branches .cs-item:hover { --s: 1.2; }
   .sbv2-branches:has(.cs-item:hover) .cs-item { --s: 0.96; }
   .sbv2-branches:has(.cs-item:hover) .cs-item.mid { --s: 1.2; }
   .sbv2-branches:has(.cs-item:hover) .cs-item:hover { --s: 1.2; }
-  .sbv2-branches .cs-in { transform: scale(var(--s)); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+  /* the picture and its name stand on the foot of the ring and grow upward from it, so a boost never cuts the name off the bottom */
+  .sbv2-branches .cs-in { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; transform-origin: 50% 100%; transform: scale(var(--s)); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
   .sbv2-branches .cs-item.on .cs-in { transform: scale(var(--s)); }
   .sbv2-branches .cs-item.mid .cs-in, .sbv2-branches .cs-item:hover .cs-in { opacity: 1; }
   .sbv2-card.small { position: relative; width: 100%; gap: 0; }
   .sbv2-card.small .sbv2-card-pic { width: 2.9rem; flex: 0 0 auto; transition: box-shadow 0.25s ease; }
-  /* a name hangs under its picture: shown for the centre one and the one under the pointer; the centre one's fades while another is under the pointer */
-  .sbv2-card.small .sbv2-card-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 0.2rem; max-width: none; font-size: 0.85rem; white-space: nowrap; text-overflow: clip; opacity: 0; transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+  /* the name sits under its picture (its room is kept, so the pictures line up): shown for the centre one and the one under the pointer; the
+     centre one's fades while another is under the pointer. The whole title shows, wider than its picture if it must. */
+  .sbv2-card.small .sbv2-card-name { margin-top: 0.2rem; max-width: none; overflow: visible; font-size: 0.85rem; white-space: nowrap; text-overflow: clip; opacity: 0; transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
   .sbv2-branches .cs-item.mid .sbv2-card-name, .sbv2-branches .cs-item:hover .sbv2-card-name { opacity: 1; }
   .sbv2-branches:has(.cs-item:hover) .cs-item.mid:not(:hover) .sbv2-card-name { opacity: 0; }
   /* before a branch is chosen: the ring is big, in the middle of the page, every name shows, and nothing grows */

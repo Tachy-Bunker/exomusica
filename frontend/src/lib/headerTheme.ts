@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { getJson } from "./sharedGet";
 import { identityOf } from "./branchIdentity";
-import { lift } from "./legibleColor";
+import { identityHex, lift } from "./legibleColor";
 import type { Branch } from "./types";
 
 interface Theme { slug: string; name: string; color: string; glyph: string }
@@ -15,7 +15,7 @@ export function themeOf(slug: string): Promise<Theme | null> {
     p = getJson<Branch>(`/api/branches/${slug}`).then((b) => {
       if (!b || !b.slug) return null;
       const id = identityOf({ slug: b.slug, color: b.identityColor, glyph: b.identityGlyph, seed: (b as { visibility?: string }).visibility === "BABY_CRYSTALS" });
-      return { slug: b.slug, name: b.name, color: lift(id.color), glyph: id.glyph };
+      return { slug: b.slug, name: b.name, color: lift(identityHex(id.color)), glyph: id.glyph };
     }).catch(() => { cache.delete(slug); return null; });
     cache.set(slug, p);
   }

@@ -1,4 +1,5 @@
 import { gradientTable } from "./studioDsp";
+import { spectralHex } from "./legibleColor";
 import { colorFromImageUrl } from "./imageColor";
 
 /** The strip is 250 x 20 measured points, 4 bits each (2500 bytes over the wire); the browser stretches it smooth and colours it. */
@@ -63,8 +64,8 @@ export function rampFor(hex: string | null): Uint8Array {
 }
 
 /** 16 levels from the strip's dark up to the branch's own colour at full level: the loudest points are exactly the branch's identity colour. */
-export function branchRamp(hex: string | null): Uint8Array {
-  const m = hex ? /^#?([0-9a-f]{6})$/i.exec(hex) : null;
+export function branchRamp(color: string | null): Uint8Array {
+  const m = color ? /^#?([0-9a-f]{6})$/i.exec(spectralHex(color)) : null; // an automatic colour (hsl) and a dark one are both made readable first
   if (!m) return rampFor(null);
   const n = parseInt(m[1], 16);
   const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];

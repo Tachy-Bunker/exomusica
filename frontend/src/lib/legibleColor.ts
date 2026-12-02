@@ -30,3 +30,13 @@ export function neon(hex: string): string {
   const [hue, s] = toHsl(h);
   return lift(fromHsl(hue, Math.max(s, 0.92), 0.58), 0.12);
 }
+
+/** A branch's colour as #rrggbb: an admin's hex as it is, or the automatic colour (an hsl(...) from the name) converted. */
+export function identityHex(color: string): string {
+  const m = /^hsl\(\s*([\d.]+)[\s,]+([\d.]+)%[\s,]+([\d.]+)%\s*\)$/i.exec(color.trim());
+  if (!m) return color;
+  return fromHsl(Number(m[1]) % 360, Number(m[2]) / 100, Number(m[3]) / 100);
+}
+
+/** The colour a branch's spectrogram and header are drawn in: its identity colour, lifted to read on the dark page (the same as the header). */
+export const spectralHex = (color: string): string => lift(identityHex(color));

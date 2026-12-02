@@ -767,3 +767,20 @@ Frontend `tsc --noEmit` and `vite build` pass. No migration, no backend change. 
 
 **Open**
 - Check on screen: the spectrogram control's seek and drag, the ring's boost and name fade, the description-centred row, the header colour.
+
+## Round 2026-12-02 (eighth): the automatic colour in the spectrograms, the centre branch, the ring's names
+
+Frontend `tsc --noEmit` and `vite build` pass. No migration, no backend change. Not checked in a browser.
+
+**Built**
+- Automatic branch colours (an `hsl(...)` from the name, not a hex) now reach the spectrograms in the Soundbay tracklist and in the audio player. Before, they fell back to the site's gradient.
+- Spectrograms and the header use the same colour: the identity colour, lifted to the header's legibility floor. The image-derived dark colours that made the spectrograms too dark are lifted too.
+- Desktop Soundbay ring: the centred selected branch is 15% larger at rest (it is still 120% under the pointer).
+- Desktop ring: picture and name stand on the foot of the ring and grow upward when boosted. The names are no longer cut off at the bottom, with or without the player. The ring is 5.1 rem tall (was 5.4 rem).
+
+**Choices made (change if wrong)**
+- The lift floor is the header's (0.25 relative luminance), so the spectrogram top is the header colour.
+- The centre branch's 15% applies at rest only; under the pointer it keeps its 120%.
+
+**Open**
+- Check on screen: the names at the foot with and without the player, and the spectrograms of an automatic branch and a very dark chosen one.
