@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useEmbedPlayer } from "../lib/embedPlayers";
 import { youTubeId, youTubeStart, isGifUrl, hasYouTubeConsent, grantYouTubeConsent, newVideoId, startVideo, showFullScreen, leaveFullScreen, useVideoStack, type VideoAttrs } from "../lib/videoEmbed";
 
 const YT_ALLOW = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen";
 /** The player's address: from the link's own start time (?t=, &start= or #t=) when it has one. */
-const yt = (id: string, autoplay: boolean, start: number) => `https://www.youtube-nocookie.com/embed/${id}?rel=0${autoplay ? "&autoplay=1" : ""}${start > 0 ? `&start=${start}` : ""}`;
+const yt = (id: string, autoplay: boolean, start: number) => `https://www.youtube-nocookie.com/embed/${id}?rel=0&enablejsapi=1${autoplay ? "&autoplay=1" : ""}${start > 0 ? `&start=${start}` : ""}`; // enablejsapi: lets the one-at-a-time rule pause it
 
 /**
  * A video in an article or a chat: a YouTube link (behind a cookie consent), an uploaded video file, or a GIF.
@@ -18,6 +19,8 @@ export function VideoEmbed({ src, attrs }: { src: string; attrs: VideoAttrs }) {
   const [consented, setConsented] = useState<boolean>(hasYouTubeConsent);
   const [asking, setAsking] = useState(false);
   const [id] = useState(newVideoId);
+  const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);
+  useEmbedPlayer(ytId ? frame : null, "youtube");
   const { live, full } = useVideoStack();
   const running = attrs.expand && live.includes(id);
   const isFull = attrs.expand && full === id;
@@ -69,7 +72,7 @@ export function VideoEmbed({ src, attrs }: { src: string; attrs: VideoAttrs }) {
 
   // The player itself. Its element is the same in the article and on the full screen, so it keeps playing when the view changes.
   const player = ytId ? (
-    <iframe className={isFull ? "vx-yt-big" : "vx-yt"} src={yt(ytId, attrs.expand, ytStart)} title="YouTube video" allow={YT_ALLOW} allowFullScreen loading={attrs.expand ? undefined : "lazy"} />
+    <iframe ref={setFrame} className={isFull ? "vx-yt-big" : "vx-yt"} src={yt(ytId, attrs.expand, ytStart)} title="YouTube video" allow={YT_ALLOW} allowFullScreen loading={attrs.expand ? undefined : "lazy"} />
   ) : gif ? (
     <img className={isFull ? "vx-media vx-media-big" : "vx-media"} src={src} alt="" loading="lazy" />
   ) : (

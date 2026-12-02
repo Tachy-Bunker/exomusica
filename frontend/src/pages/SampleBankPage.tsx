@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { setPendingAnalysis } from "../lib/analyzerHandoff";
 import { useAuth } from "../lib/auth";
@@ -137,7 +137,8 @@ export function SamplesPanel({ onAnalyze, focusId = null }: { onAnalyze: () => v
       ) : (
         <ul className="xl-cards">
           {items.map((item) => (
-            <li key={item.id} id={`resource-${item.id}`} className={`xl-card${focusId === item.id ? " xl-card-focus" : ""}`}>
+            <Fragment key={item.id}>
+            <li id={`resource-${item.id}`} className={`xl-card${focusId === item.id ? " xl-card-focus" : ""}`}>
               {item.cover && <img className="xl-cover" src={item.cover} alt="" loading="lazy" />}
               <div className="xl-card-top">
                 <b><Link to={`/resource/${item.id}`}>{item.title}</Link></b>
@@ -158,8 +159,9 @@ export function SamplesPanel({ onAnalyze, focusId = null }: { onAnalyze: () => v
                 {item.canEdit && <button className="btn" aria-expanded={editingId === item.id} onClick={() => setEditingId(editingId === item.id ? null : item.id)}>{editingId === item.id ? "Close editing" : "Edit"}</button>}
                 {item.canEdit && <button className="btn btn-danger" onClick={() => remove(item.id)}>Delete</button>}
               </div>
-              {item.canEdit && editingId === item.id && <ResourceEditor item={item} onChanged={load} />}
             </li>
+            {item.canEdit && editingId === item.id && <li className="xl-edit-row"><ResourceEditor item={item} onChanged={load} /></li>}
+            </Fragment>
           ))}
         </ul>
       )}

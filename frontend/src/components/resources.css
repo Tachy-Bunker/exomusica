@@ -28,3 +28,18 @@
   .res-pics li { width: 96px; }
   .res-pics img, .res-pics video { width: 96px; height: 72px; }
 }
+
+/* The resource page is one centred column. */
+.res-page { margin-inline: auto; width: 100%; }
+.res-page > * { margin-inline: auto; }
+.res-page > .res-head { width: 100%; }
+
+/* The editor opens across the whole list, like the "Add a resource" form, with fields that fill its width. */
+.xl-edit-row { grid-column: 1 / -1; list-style: none; min-width: 0; }
+.res-edit { display: flex; flex-direction: column; gap: 0.9rem; }
+.res-edit section { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.7rem; border-top: 1px solid var(--border); }
+.res-edit section:first-child { padding-top: 0; border-top: 0; }
+.res-edit label { display: flex; flex-direction: column; gap: 0.25rem; }
+.res-edit label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; gap: 0.5rem; }
+.res-edit input:not([type="checkbox"]):not([type="file"]), .res-edit textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.res-edit .xl-form-row input:not([type="file"]) { width: auto; flex: 1 1 220px; }

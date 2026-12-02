@@ -44,7 +44,8 @@ function darkenHex(hex: string, amount: number): string {
 
 import { Avatar } from "./Avatar";
 import { MobileAccountHook } from "./MobileAccountHook";
-import { useAudioStore } from "../lib/audioStore";
+import { useAudioStore, isMainElement } from "../lib/audioStore";
+import { announcePlaying, registerPlayer } from "../lib/mediaPlayback";
 import { useEmojiStore } from "../lib/emojiStore";
 import { useGlobalPlayerShortcuts } from "../lib/useGlobalPlayerShortcuts";
 import { useChatDockStore } from "../lib/chatDockStore";
@@ -225,18 +226,20 @@ export function Layout() {
     });
   }, [user]);
 
+  // "Only one audio/video plays at a time": every player on the site reports when it starts (see lib/mediaPlayback.ts). The music
+  // player and native media elements are covered here; clips and players inside frames report from their own code.
   useEffect(() => {
     function handleMediaPlay(e: Event) {
-      if (!useSiteEffectsStore.getState().exclusiveMediaPlayback) return;
-      const target = e.target as HTMLMediaElement;
-      document.querySelectorAll("audio, video").forEach((el) => {
-        if (el !== target && !(el as HTMLMediaElement).paused) (el as HTMLMediaElement).pause();
-      });
+      const target = e.target as Element;
+      announcePlaying(isMainElement(target) ? "main" : "native", target);
     }
     // 'play' doesn't bubble on media elements, but capture phase at the
     // document level still sees it fire on the way down.
     document.addEventListener("play", handleMediaPlay, true);
-    return () => document.removeEventListener("play", handleMediaPlay, true);
+    // The music player is paused by a cue here too (it may not be a native element of the page), and it announces itself when it starts.
+    const unregisterMain = registerPlayer("main", () => { const m = useAudioStore.getState(); if (m.isPlaying) m.toggle(); });
+    const unsubscribeMain = useAudioStore.subscribe((s, prev) => { if (s.isPlaying && !prev.isPlaying) announcePlaying("main"); });
+    return () => { document.removeEventListener("play", handleMediaPlay, true); unregisterMain(); unsubscribeMain(); };
   }, []);
 
   useEffect(() => {

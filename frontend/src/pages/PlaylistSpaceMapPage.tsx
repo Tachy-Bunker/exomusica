@@ -153,7 +153,8 @@ const CROSSHAIR_CATCHUP_RATE = 2.2;
 const LOCK_RADIUS = 58;
 const LOCK_TIME = 0.9;
 
-export function PlaylistSpaceMapPage() {
+/** `embedded`: placed inside an article (no address changes, no link-driven playback, a height set by its box). `view`: the view it opens on. */
+export function PlaylistSpaceMapPage({ embedded = false, view }: { embedded?: boolean; view?: "map" | "venn" } = {}) {
   const { slug, collab, dataUrl, mapPath, listPath } = usePlaylistSource();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -211,14 +212,15 @@ export function PlaylistSpaceMapPage() {
   const setMapQuality = useMapQualityStore((s) => s.setQuality);
   const softwareRendererName = useMapQualityStore((s) => s.softwareRendererName);
   const [dismissedSwNotice, setDismissedSwNotice] = useState(false);
-  const [viewMode, setViewMode] = useState<"map" | "venn">(() => parseMapShare(new URLSearchParams(window.location.search), window.location.hash).view); // from a link: ?view=venn, or the older #venn
+  const [viewMode, setViewMode] = useState<"map" | "venn">(() => view ?? parseMapShare(new URLSearchParams(window.location.search), window.location.hash).view); // from a link: ?view=venn, or the older #venn
   const [shareOpen, setShareOpen] = useState(false);
-  const shareAppliedRef = useRef(false);
+  const shareAppliedRef = useRef(embedded); // a placed view never takes its settings from the address bar
   /** A solo that came from a link must not start the music: only the link's own play=1 does (soloing by hand still plays that genre, as before). */
   const suppressSoloPlayRef = useRef(false);
   /** Changes the address to match the view without losing the rest of a link (the genre switches, the song, the time). */
   function showView(v: "map" | "venn") {
     setViewMode(v);
+    if (embedded) return;
     const u = new URL(window.location.href);
     u.hash = "";
     if (v === "venn") u.searchParams.set("view", "venn"); else u.searchParams.delete("view");
@@ -1066,7 +1068,7 @@ export function PlaylistSpaceMapPage() {
       onMouseLeave={handleMouseUp}
       style={{
         position: "relative",
-        height: "calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))",
+        height: embedded ? "100%" : "calc(calc(100dvh / var(--page-zoom, 1)) - var(--nav-height, 3.6rem) - 3rem - var(--player-height, 0px))",
         overflow: "hidden",
         borderRadius: "var(--radius)",
         border: "1px solid var(--border)",

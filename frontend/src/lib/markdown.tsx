@@ -51,7 +51,7 @@ export interface MarkdownOptions {
   /** Draws an @embed(url) line: a video, a player or a link card. Without it the line is a plain link. */
   embed?: (url: string) => ReactNode;
   /** Draws an @exomusica(kind:ref) line: a live Exomusica object (an album, a collaborator, a branch...) that plays through the site's own player. */
-  exo?: (kind: string, ref: string | undefined) => ReactNode;
+  exo?: (kind: string, ref: string | undefined, attrs: string | undefined) => ReactNode;
 }
 
 const FIGURE_LABEL = { fig: "Figure", tab: "Table" } as const;
@@ -387,7 +387,7 @@ export function renderMarkdown(markdown: string, onLinkClick?: (path: string) =>
       flushList();
       blocks.push(
         <div key={stableKey(`exo:${exoLine[0]}`)} className={`md-block${hideClassOf(exoLine[3])}`} data-nocite="">
-          {options?.exo ? options.exo(exoLine[1], exoLine[2]) : exoLine[0]}
+          {options?.exo ? options.exo(exoLine[1], exoLine[2], exoLine[3]) : exoLine[0]}
         </div>,
       );
     } else if (video) {

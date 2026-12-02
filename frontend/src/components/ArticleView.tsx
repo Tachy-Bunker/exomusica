@@ -24,7 +24,7 @@ function ArticleAudio({ url }: { url: string }) {
 export const articleAudio = (url: string): ReactNode => <ArticleAudio url={url} />;
 export const articleFile = (url: string, label: string | undefined): ReactNode => <StudyFile url={url} label={label} info={null} />;
 export const articleEmbed = (url: string): ReactNode => <ArticleEmbed url={url} />;
-export const articleExo = (kind: string, name: string | undefined): ReactNode => <ArticleExo kind={kind} name={name} />;
+export const articleExo = (kind: string, name: string | undefined, attrs: string | undefined): ReactNode => <ArticleExo kind={kind} name={name} attrs={attrs} />;
 
 /** How a news post, wiki page or resource is drawn for readers: the renderer studies use, and the one the article editor previews with. */
 export function renderArticle(markdown: string, onNavigate: (path: string) => void, glossary?: GlossaryIndex | null): ReactNode {

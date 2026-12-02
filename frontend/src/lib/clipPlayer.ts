@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useAudioStore } from "./audioStore";
 import { useToastStore } from "./toastStore";
+import { announcePlaying, registerPlayer } from "./mediaPlayback";
 
 // One shared <audio> for every clip on the page: starting a clip stops the
 // previous one, pauses the site's music player, and stops precisely at the
@@ -58,6 +59,7 @@ export function playClip(clip: ClipRef): void {
   }
   const a = audio;
   pauseOtherMedia();
+  announcePlaying("clip");
   cancelAnimationFrame(raf);
   const begin = () => {
     a.currentTime = clip.start;
@@ -93,3 +95,6 @@ export function playClip(clip: ClipRef): void {
 useAudioStore.subscribe((state, prev) => {
   if (state.isPlaying && !prev.isPlaying && useClipPlayer.getState().playing) stopClip();
 });
+
+// A clip can be paused by whatever starts next (the one-at-a-time rule).
+registerPlayer("clip", () => { if (useClipPlayer.getState().playing) stopClip(); });

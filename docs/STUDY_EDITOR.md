@@ -48,10 +48,19 @@ chat (searched like the Location menu), a **new** dedicated chat, or **none**. T
 nothing is ever deleted by switching, and several studies may share one chat. (`Study.channelId` is no longer unique.)
 
 ## Blocks for articles and resources
-Articles (news, wiki pages, resources) take two more block lines, each alone on its own line:
+Articles (news, wiki pages, resources) take these block lines, each alone on its own line. They work only in articles, not in chat or forum text.
 
-- `@embed(https://www.youtube.com/watch?v=...)` plays a YouTube video in place. A picture, video or audio file on this site, or a direct link to one, plays in place too. Any other web address is a card that opens in a new tab.
-- `@exomusica(album:slug)`, `@exomusica(branch:slug)`, `@exomusica(collaborator:slug)`, `@exomusica(discography:slug)`, `@exomusica(playlist:slug)` (the collaborator's list view) and `@exomusica(map)` show a live piece of Exomusica. Their play buttons use the site's player, so nothing nests.
-- Either line can end with `{hide=mobile}` or `{hide=desktop}` to leave the block out on that kind of screen. The live preview shows it so you can check it.
+- `@embed(url)`
+  - A YouTube link plays in place (readers accept YouTube's cookies first).
+  - A Vimeo link (`vimeo.com/123`) or a SoundCloud track link plays in place. A reader presses "Load the … player" first, and the vendor's script loads only then.
+  - A picture, video or audio file on this site, or a direct link to one, plays in place.
+  - Any other web address becomes a card that opens in a new tab. Other sites are not framed.
+- `@exomusica(kind:name)` draws a live piece of Exomusica: `album:slug`, `branch:slug`, `collaborator:slug`, `discography:slug`, and `map` (the map of branches, drawn in place).
+- `@exomusica(playlist:slug){view=spacemap}` draws a playlist's spacemap. `{view=constellation}` draws its constellation and `{view=list}` a plain list. `@exomusica(collaborator:slug){view=…}` does the same for a collaborator's discography.
+- Any of these lines can end with `{hide=mobile}` or `{hide=desktop}` to leave the block out on that kind of screen. The editor's live preview shows it.
 
-Both lines work only in articles (`extended` rendering), not in chat or forum text.
+Everything named above plays through the site's own player, so there is never a second player inside an article.
+
+**One at a time.** With "Only one audio/video plays at a time" on (Account settings), starting any player pauses the others: the music player, clips, chat and article audio and video, YouTube, Vimeo and SoundCloud players. Each player reports when it starts (`frontend/src/lib/mediaPlayback.ts`, `frontend/src/lib/embedPlayers.ts`). A player on a site we don't have a protocol for cannot be detected.
+
+**What changes for someone embedding a player from another site.** Add its host to `script-src` (when the player has an SDK) and to `frame-src` in `Caddyfile`, add a case in `providerPlayer()` (`frontend/src/components/ArticleEmbed.tsx`), and add its play/pause hookup in `frontend/src/lib/embedPlayers.ts`. Arbitrary pages are not embedded: many sites refuse to be framed, and a framed page on this site could mislead readers.

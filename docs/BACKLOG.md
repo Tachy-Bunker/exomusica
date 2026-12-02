@@ -643,3 +643,20 @@ Backend `tsc -p .` and frontend `tsc --noEmit` and `vite build` pass. One migrat
 - Article files uploaded by a non-admin owner go to their attachments (counted against their storage) and are not cleaned up when the article changes.
 - The homepage branch block: measured in code only; a real CPU profile on a phone is still to do.
 - Owner to check on screen: the resource page, the editor, the preview by timestamps, the hide switches, the embeds and the homepage block.
+
+## Round 2026-12-02 (second): playlist views, map, one-at-a-time players, resource editing
+
+Frontend `tsc --noEmit` and `vite build` pass. No new migration. Not checked in a browser.
+
+**Built**
+- `@exomusica(playlist:slug){view=spacemap|constellation|list}` and `@exomusica(collaborator:slug){view=…}`: the site's own spacemap and constellation views, drawn in the article (`PlaylistSpaceMapPage` with `embedded` and `view` props; `PlaylistSourceContext` supplies the source). Their play buttons use the site's player.
+- `@exomusica(map)`: the branch map drawn in place.
+- `@embed`: Vimeo and SoundCloud players, behind a "Load the … player" button, with their vendor scripts loaded only then. The Caddy policy now allows those hosts (`script-src`, `frame-src`). The policy is still report-only, so nothing is blocked yet.
+- One at a time: the music player, clips, native media and YouTube/Vimeo/SoundCloud players report when they start, and the account setting pauses the others. This was partly there (native media only); clips and frames were missing.
+- Resource page centred. The resource editor opens across the whole list, like "Add a resource".
+
+**Open**
+- The vendor scripts (Vimeo, SoundCloud) are not version-pinned: they are the vendors' current files.
+- The YouTube pause and play detection uses YouTube's embed messages (`enablejsapi=1`); verify in a browser that starting a YouTube video pauses the music.
+- The embedded spacemap keeps the site's WASD keys on while it is in an article.
+- Owner to check on screen: each placed view, the map, the one-at-a-time behaviour with each player, the resource centring, the editor width.

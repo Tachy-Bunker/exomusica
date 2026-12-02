@@ -57,7 +57,7 @@ interface Props {
   renderFile: (url: string, label: string | undefined) => ReactNode;
   /** Optional: draws @embed(url) and @exomusica(kind:ref) lines in the live preview (articles pass these; studies don't use them). */
   renderEmbed?: (url: string) => ReactNode;
-  renderExo?: (kind: string, ref: string | undefined) => ReactNode;
+  renderExo?: (kind: string, ref: string | undefined, attrs: string | undefined) => ReactNode;
   onAddNote: (text: string) => Promise<void>;
   onNavigate: (path: string) => void;
   /** News and wiki articles have no footnote notes: the notes tray is left out. */

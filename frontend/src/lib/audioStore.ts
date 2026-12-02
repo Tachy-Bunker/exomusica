@@ -75,6 +75,10 @@ export function bindAudioElement(el: HTMLAudioElement | null, slot: 0 | 1 = 0): 
   if (el) el.volume = musicVolume;
   audioEl = els[active];
 }
+/** Whether this element is one of the page's music players (its own events are not the 'something else started' kind). */
+export function isMainElement(el: Element | null): boolean {
+  return !!el && els.includes(el as HTMLAudioElement);
+}
 /** Events from the element that is not audible are ignored. */
 export function isActiveEl(el: HTMLAudioElement): boolean {
   if (host) return false;

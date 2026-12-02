@@ -119,7 +119,7 @@ export function ResourceEditor({ item, onChanged }: { item: ResourceItem; onChan
   }
 
   return (
-    <div className="res-edit" data-testid="resource-editor">
+    <div className="xl-form res-edit" data-testid="resource-editor">
       <section>
         <h3>The words</h3>
         <label>Title <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} aria-label="Title" /></label>

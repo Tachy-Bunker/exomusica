@@ -49,3 +49,13 @@
 }
 .exo-play:hover, .exo-play:focus-visible { border-color: var(--accent-audio); color: var(--accent-audio); outline: none; }
 .exo-notice { margin: 0.6rem 0; }
+
+/* Placed views (a playlist's spacemap or constellation, the map): a box of their own height, the view fills it. */
+.exo-stage { position: relative; height: min(72vh, 620px); min-height: 340px; min-width: 0; border-radius: var(--radius); overflow: hidden; }
+.exo-stage > * { height: 100%; }
+@media (max-width: 760px) { .exo-stage { height: 70vh; min-height: 320px; } }
+
+/* Players from other sites: a button first; then the frame. */
+.md-embed-consent { display: grid; gap: 0.5rem; padding: 0.8rem 0.9rem; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--bg-elevated); }
+.md-embed-consent p { margin: 0; color: var(--text-dim); font-size: 0.9rem; }
+.md-embed-frame { display: block; width: 100%; border: 0; border-radius: var(--radius); }
