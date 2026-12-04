@@ -134,10 +134,7 @@ export function PlaylistPage() {
     if (!albumGroups.has(key)) {
       albumGroups.set(key, { title: item.albumTitle, coverArtUrl: item.coverArtUrl, source: item.source, slug: item.albumSlug, items: [] });
     }
-    albumGroups.get(key)!.items.push(item);
-  }
-  for (const group of albumGroups.values()) {
-    group.items.sort((a, b) => a.trackPosition - b.trackPosition);
+    albumGroups.get(key)!.items.push(item); // items arrive in the playlist's own order, which is the order it plays in
   }
 
   return (

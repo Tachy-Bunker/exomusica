@@ -569,8 +569,7 @@ export function PlaylistSpaceMapPage({ embedded = false, view }: { embedded?: bo
     const p = playlistRef.current;
     if (!p) return;
     const albumItems = p.items
-      .filter((item) => item.source === node.source && item.albumSlug === node.slug)
-      .sort((a, b) => a.trackPosition - b.trackPosition)
+      .filter((item) => item.source === node.source && item.albumSlug === node.slug) // the playlist's own order, as it plays everywhere else
       .map(playlistItemToPlayable);
     if (albumItems.length === 0) return;
     const [first, ...restOfAlbum] = albumItems;

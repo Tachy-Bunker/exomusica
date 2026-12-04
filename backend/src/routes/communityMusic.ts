@@ -616,7 +616,7 @@ export async function communityMusicRoutes(app: FastifyInstance): Promise<void> 
         owner: { select: { username: true } },
         collaborators: { include: { user: { select: { id: true, username: true } } } },
         items: {
-          orderBy: { position: "asc" },
+          orderBy: [{ position: "asc" }, { id: "asc" }],
           include: {
             track: { include: { album: { select: { slug: true, title: true, coverArtUrl: true, composer: true, branch: { select: { slug: true } } } } } },
             communityTrack: { include: { album: { select: { slug: true, title: true, coverArtUrl: true, composer: true } }, attachment: { select: { storagePath: true } } } },
@@ -742,7 +742,9 @@ export async function communityMusicRoutes(app: FastifyInstance): Promise<void> 
       if (!(await canEditPlaylist(playlist.id, req.user!.id, playlist.ownerId))) return reply.code(403).send({ error: "not your playlist" });
       const { trackId, communityTrackId } = req.body ?? {};
       if (!trackId && !communityTrackId) return reply.code(400).send({ error: "trackId or communityTrackId is required" });
-      const position = await prisma.playlistItem.count({ where: { playlistId: playlist.id } });
+      // After a delete the count can equal a position still in use, so the new item goes after the highest one.
+      const last = await prisma.playlistItem.aggregate({ where: { playlistId: playlist.id }, _max: { position: true } });
+      const position = (last._max.position ?? -1) + 1;
       const item = await prisma.playlistItem.create({
         data: { playlistId: playlist.id, trackId: trackId ?? null, communityTrackId: communityTrackId ?? null, position },
       });
@@ -759,6 +761,26 @@ export async function communityMusicRoutes(app: FastifyInstance): Promise<void> 
     regeneratePlaylistPreview(item.playlist.id).catch((err) => req.log.warn({ err, playlistId: item.playlist.id }, "failed to regenerate playlist preview"));
     return { status: "ok" };
   });
+
+  // Bulk reorder - accepts the playlist's full item id list in the new order and writes each item's position in one transaction.
+  // The preview's album layout follows the order too, so it is regenerated.
+  app.post<{ Params: { id: string }; Body: { itemIds: number[] } }>(
+    "/api/playlists/:id/items/reorder",
+    { preHandler: requireAuth },
+    async (req, reply) => {
+      const playlist = await prisma.playlist.findUnique({ where: { id: Number(req.params.id) }, include: { items: { select: { id: true } } } });
+      if (!playlist) return reply.code(404).send({ error: "no such playlist" });
+      if (!(await canEditPlaylist(playlist.id, req.user!.id, playlist.ownerId))) return reply.code(403).send({ error: "not your playlist" });
+      const itemIds = req.body?.itemIds;
+      const current = new Set(playlist.items.map((i) => i.id));
+      if (!Array.isArray(itemIds) || itemIds.length !== current.size || new Set(itemIds).size !== current.size || !itemIds.every((id) => current.has(id))) {
+        return reply.code(400).send({ error: "itemIds must include exactly this playlist's items, once each" });
+      }
+      await prisma.$transaction(itemIds.map((id, position) => prisma.playlistItem.update({ where: { id }, data: { position } })));
+      regeneratePlaylistPreview(playlist.id).catch((err) => req.log.warn({ err, playlistId: playlist.id }, "failed to regenerate playlist preview"));
+      return reply.code(204).send();
+    },
+  );
 
   // --- Playlist collaborators (owner-only to manage) ------------------------
 

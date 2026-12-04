@@ -315,6 +315,22 @@ export function MyMusicPage() {
     if (playlist) openPlaylistManage(playlist);
   }
 
+  // Swaps an item with its neighbour and saves the whole order; the playlist plays in this order.
+  async function movePlaylistItem(index: number, dir: -1 | 1) {
+    const to = index + dir;
+    if (!managingPlaylistId || to < 0 || to >= playlistItems.length) return;
+    const next = [...playlistItems];
+    [next[index], next[to]] = [next[to], next[index]];
+    setPlaylistItems(next);
+    try {
+      await api(`/api/playlists/${managingPlaylistId}/items/reorder`, { method: "POST", body: JSON.stringify({ itemIds: next.map((i) => i.id) }) });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Could not change the order");
+    }
+    const playlist = playlists.find((p) => p.id === managingPlaylistId);
+    if (playlist) openPlaylistManage(playlist); // show what the server kept
+  }
+
   // Every community track across all of the user's own albums, for the
   // "add from my own uploads" dropdown when managing a playlist.
   const [myCommunityTracks, setMyCommunityTracks] = useState<{ id: number; title: string; albumTitle: string }[]>([]);
@@ -563,14 +579,23 @@ export function MyMusicPage() {
 
           {managingPlaylistId === p.id && (
             <div style={{ marginTop: "0.6rem", paddingTop: "0.6rem", borderTop: "1px solid var(--border)" }}>
-              {playlistItems.map((item) => (
-                <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.9rem", marginBottom: "0.3rem" }}>
-                  <span>
+              {playlistItems.map((item, index) => (
+                <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem", fontSize: "0.9rem", marginBottom: "0.3rem" }}>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ color: "var(--text-dim)", marginRight: "0.4rem" }}>{index + 1}.</span>
                     {item.title} <span style={{ color: "var(--text-dim)" }}>- {item.albumTitle}</span>
                   </span>
-                  <button className="btn btn-danger" style={{ fontSize: "0.75rem" }} onClick={() => removePlaylistItem(item.id)}>
-                    remove
-                  </button>
+                  <span style={{ display: "flex", gap: "0.3rem", flexShrink: 0 }}>
+                    <button className="btn" style={{ fontSize: "0.75rem" }} disabled={index === 0} onClick={() => movePlaylistItem(index, -1)} aria-label={`Move ${item.title} up`} title="Move up">
+                      ↑
+                    </button>
+                    <button className="btn" style={{ fontSize: "0.75rem" }} disabled={index === playlistItems.length - 1} onClick={() => movePlaylistItem(index, 1)} aria-label={`Move ${item.title} down`} title="Move down">
+                      ↓
+                    </button>
+                    <button className="btn btn-danger" style={{ fontSize: "0.75rem" }} onClick={() => removePlaylistItem(item.id)}>
+                      remove
+                    </button>
+                  </span>
                 </div>
               ))}
 
