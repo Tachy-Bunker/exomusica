@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireAdmin, verifyToken, type AuthedUser } from "../lib/auth.js";
 import { canEditResource, canHaveFile, couponProblem, galleryLinkProblem, generateCode, isValidCode, makeLimiter, normalizeCode, normalizeTags, previewWindowProblem } from "../lib/resourceAccess.js";
 import { isPreviewLink, previewProblem } from "../lib/rewards.js";
+import { acceptsSubmissions, parseCloses } from "../lib/callDeadline.js";
 import { deleteAttachmentAndReclaim, saveCommunityAlbumCover, saveSampleBankFile } from "../lib/storage.js";
 
 function kindFromMime(mimeType: string): "AUDIO" | "PATCH" | "SCRIPT" | "OTHER" {
@@ -479,7 +480,7 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
       include: { _count: { select: { submissions: true } } },
       orderBy: [{ active: "desc" }, { createdAt: "desc" }],
     });
-    return challenges.map((c) => ({ id: c.id, title: c.title, prompt: c.prompt, active: c.active, submissionCount: c._count.submissions, createdAt: c.createdAt, ogTitle: c.ogTitle, ogDescription: c.ogDescription, ogImageUrl: c.ogImageUrl }));
+    return challenges.map((c) => ({ id: c.id, title: c.title, prompt: c.prompt, active: c.active, closesAt: c.closesAt, submissionCount: c._count.submissions, createdAt: c.createdAt, ogTitle: c.ogTitle, ogDescription: c.ogDescription, ogImageUrl: c.ogImageUrl }));
   });
 
   app.get<{ Params: { id: string } }>("/api/challenges/:id", async (req, reply) => {
@@ -501,6 +502,7 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
       title: challenge.title,
       prompt: challenge.prompt,
       active: challenge.active,
+      closesAt: challenge.closesAt,
       submissions: challenge.submissions.map((s) => ({
         id: s.id,
         username: s.user.username,
@@ -514,16 +516,19 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
   });
 
   app.post<{ Body: { title: string; prompt: string } }>("/api/admin/challenges", { preHandler: requireAdmin }, async (req, reply) => {
-    const { title, prompt } = req.body ?? {};
+    const { title, prompt, closesAt } = (req.body ?? {}) as { title?: string; prompt?: string; closesAt?: unknown };
     if (!title || !prompt) return reply.code(400).send({ error: "title and prompt are required" });
-    const challenge = await prisma.challenge.create({ data: { title, prompt } });
+    const deadline = parseCloses(closesAt);
+    if (deadline === "invalid") return reply.code(400).send({ error: "closesAt must be a date" });
+    const challenge = await prisma.challenge.create({ data: { title, prompt, closesAt: deadline } });
     return reply.code(201).send(challenge);
   });
 
-  app.patch<{ Params: { id: string }; Body: { active?: boolean; title?: string; prompt?: string; ogTitle?: string | null; ogDescription?: string | null; ogImageUrl?: string | null } }>("/api/admin/challenges/:id", { preHandler: requireAdmin }, async (req, reply) => {
+  app.patch<{ Params: { id: string }; Body: { active?: boolean; title?: string; prompt?: string; closesAt?: string | null; ogTitle?: string | null; ogDescription?: string | null; ogImageUrl?: string | null } }>("/api/admin/challenges/:id", { preHandler: requireAdmin }, async (req, reply) => {
     const b = req.body ?? {};
     const data: Record<string, unknown> = {};
     if (b.active !== undefined) data.active = b.active === true;
+    if (b.closesAt !== undefined) { const d = parseCloses(b.closesAt); if (d === "invalid") return reply.code(400).send({ error: "closesAt must be a date" }); data.closesAt = d; }
     if (typeof b.title === "string" && b.title.trim()) data.title = b.title.trim().slice(0, 200);
     if (typeof b.prompt === "string" && b.prompt.trim()) data.prompt = b.prompt.trim();
     for (const [key, max] of [["ogTitle", 200], ["ogDescription", 400]] as const) { const v = cleanText(b[key], max); if (v !== undefined) data[key] = v; }
@@ -534,7 +539,7 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
   app.post<{ Params: { id: string }; Body: { trackId: number } }>("/api/challenges/:id/submit", { preHandler: requireAuth }, async (req, reply) => {
     const challenge = await prisma.challenge.findUnique({ where: { id: Number(req.params.id) } });
     if (!challenge) return reply.code(404).send({ error: "no such challenge" });
-    if (!challenge.active) return reply.code(400).send({ error: "this challenge is no longer accepting submissions" });
+    if (!acceptsSubmissions(challenge)) return reply.code(400).send({ error: "this challenge is no longer accepting submissions" });
     const track = await prisma.communityTrack.findUnique({ where: { id: req.body.trackId }, include: { album: true } });
     if (!track || track.album.ownerId !== req.user!.id) return reply.code(403).send({ error: "you can only submit your own tracks" });
     try {

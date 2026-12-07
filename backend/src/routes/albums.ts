@@ -9,6 +9,7 @@ import { saveSiteImage, saveGalleryFile, saveTrackFile } from "../lib/storage.js
 import { isWaveProfile } from "../lib/waveProfile.js";
 import { probeAudioDuration, probeAudioDurationOfBuffer } from "../lib/audioProbe.js";
 import { artLookOf, coverOf, spiralSvg } from "../lib/albumArt.js";
+import { releaseFormat } from "../lib/homeFeed.js";
 import { stripSource, unpackPoints } from "../lib/specStrip.js";
 import { drawStrip, readCachedStrip } from "../lib/stripJobs.js";
 import { UPLOADS_DIR } from "../lib/storage.js";
@@ -81,16 +82,19 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/releases", async (_req, reply) => {
     const rows = await prisma.album.findMany({
       where: { branch: { visibility: { not: "HIDDEN" }, hidden: false } },
-      select: { slug: true, title: true, composer: true, releasedOn: true, orderNo: true, numberLabel: true, createdAt: true, branch: { select: { slug: true, name: true } }, _count: { select: { tracks: true } } },
+      select: { slug: true, title: true, composer: true, releasedOn: true, orderNo: true, numberLabel: true, createdAt: true, coverArtUrl: true, releasePage: { select: { id: true } }, branch: { select: { slug: true, name: true } }, _count: { select: { tracks: true } } },
       orderBy: [{ branch: { name: "asc" } }, { releasedOn: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     });
     const soundbayOrder = [...rows].sort((a, b) => (a.orderNo ?? Infinity) - (b.orderNo ?? Infinity) || b.createdAt.getTime() - a.createdAt.getTime());
     const number = new Map(soundbayOrder.map((a, i) => [a.slug, i + 1]));
-    const groups = new Map<string, { branch: { slug: string; name: string }; albums: { slug: string; title: string; composer: string; releasedOn: string | null; number: number; numberLabel: string | null; tracks: number }[] }>();
+    const groups = new Map<string, { branch: { slug: string; name: string }; albums: { slug: string; title: string; composer: string; releasedOn: string | null; number: number; numberLabel: string | null; tracks: number; format: string; coverArtUrl: string; hasArticle: boolean }[] }>();
     for (const a of rows) {
       let g = groups.get(a.branch.slug);
       if (!g) groups.set(a.branch.slug, (g = { branch: { slug: a.branch.slug, name: a.branch.name }, albums: [] }));
-      g.albums.push({ slug: a.slug, title: a.title, composer: a.composer, releasedOn: a.releasedOn ? a.releasedOn.toISOString() : null, number: number.get(a.slug) ?? 0, numberLabel: a.numberLabel, tracks: a._count.tracks });
+      g.albums.push({
+        slug: a.slug, title: a.title, composer: a.composer, releasedOn: a.releasedOn ? a.releasedOn.toISOString() : null, number: number.get(a.slug) ?? 0, numberLabel: a.numberLabel,
+        tracks: a._count.tracks, format: releaseFormat(a._count.tracks), coverArtUrl: coverOf(a), hasArticle: !!a.releasePage,
+      });
     }
     return reply.header("cache-control", "public, max-age=120").send({ groups: [...groups.values()] });
   });

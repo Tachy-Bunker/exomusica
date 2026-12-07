@@ -967,6 +967,7 @@ model Study {
   hypotheses  Hypothesis[]
   tracksMade  Track[]           @relation("TrackFromStudy")
   credits     StudyCollaborator[]
+  phenomena   PhenomenonStudy[]
 }
 
 // A snapshot of a study's title and body taken on save, so earlier drafts
@@ -1090,6 +1091,7 @@ model SampleBankItem {
   ogImageUrl    String?
   previewUrl   String?    // a short listen (or a link to one) that the author supplies: shown on the card like the sample on the Contribute page. Public by design.
   previewAttachmentId Int? // the uploaded preview's file, so it is removed (and the quota given back) with the resource
+  phenomena    PhenomenonSample[]
   // A short listen taken from an existing Exomusica track, by timestamps (seconds). Set instead of previewUrl; the track going away clears it.
   previewTrackId Int?
   previewTrack   Track?  @relation(fields: [previewTrackId], references: [id], onDelete: SetNull)
@@ -1157,6 +1159,7 @@ model Challenge {
   title       String
   prompt      String   @db.Text
   active      Boolean  @default(true)
+  closesAt    DateTime? // the call stops taking submissions after this moment (null = open until closed by hand)
   ogTitle       String?
   ogDescription String?
   ogImageUrl    String?
@@ -1806,6 +1809,29 @@ model Phenomenon {
   published  Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  studies    PhenomenonStudy[]
+  samples    PhenomenonSample[]
+}
+
+// The studies that show a phenomenon (listed on its card, linked to the study).
+model PhenomenonStudy {
+  phenomenonId Int
+  phenomenon   Phenomenon @relation(fields: [phenomenonId], references: [id], onDelete: Cascade)
+  studyId      Int
+  study        Study      @relation(fields: [studyId], references: [id], onDelete: Cascade)
+
+  @@id([phenomenonId, studyId])
+}
+
+// The XenoLab resources that let you hear a phenomenon (listed on its card, linked to the Resources tab).
+model PhenomenonSample {
+  phenomenonId Int
+  phenomenon   Phenomenon     @relation(fields: [phenomenonId], references: [id], onDelete: Cascade)
+  sampleId     Int
+  sample       SampleBankItem @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+
+  @@id([phenomenonId, sampleId])
 }
 
 // A term of the XenoLab glossary. Terms (and their aliases) are auto-linked in studies and articles; the Glossary page is any wiki page that contains a {glossary} line.

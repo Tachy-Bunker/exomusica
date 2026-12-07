@@ -4,7 +4,7 @@ import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { timeAgo } from "../../lib/relativeTime";
 import { STUDY_TEMPLATES, templateById } from "../../lib/studyTemplates";
-import { filterStudies, type StudyCard, type StudyFilter } from "../../lib/xenolab";
+import { filterStudies, sortStudies, type StudyCard, type StudyFilter, type StudySort } from "../../lib/xenolab";
 import { Username } from "../Username";
 import { Loading } from "../Loading";
 
@@ -28,6 +28,7 @@ export function StudiesPanel({ studies }: { studies: StudyCard[] | null }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<StudyFilter>("all");
+  const [sort, setSort] = useState<StudySort>("recent");
   const [query, setQuery] = useState("");
   const [title, setTitle] = useState("");
   const [templateId, setTemplateId] = useState("blank");
@@ -46,8 +47,9 @@ export function StudiesPanel({ studies }: { studies: StudyCard[] | null }) {
     }
   }
 
-  const list = studies ? filterStudies(studies, filter, query, user?.username ?? null) : [];
+  const list = studies ? sortStudies(filterStudies(studies, filter, query, user?.username ?? null), sort) : [];
   const FILTERS: [StudyFilter, string][] = [["all", "All"], ...(user ? [["mine", "Mine"] as [StudyFilter, string]] : []), ["progress", "In progress"], ["complete", "Complete"]];
+  const SORTS: [StudySort, string][] = [["recent", "Recently edited"], ["title", "A–Z"]];
 
   return (
     <div data-testid="studies-panel">
@@ -61,6 +63,9 @@ export function StudiesPanel({ studies }: { studies: StudyCard[] | null }) {
       <div className="xl-bar xl-bar-find">
         <div className="xl-chips" role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => <button key={id} className={`xl-chip${filter === id ? " on" : ""}`} aria-pressed={filter === id} onClick={() => { setFilter(id); setShown(12); }}>{label}</button>)}
+        </div>
+        <div className="xl-chips" role="group" aria-label="Order">
+          {SORTS.map(([id, label]) => <button key={id} className={`xl-chip${sort === id ? " on" : ""}`} aria-pressed={sort === id} onClick={() => { setSort(id); setShown(12); }}>{label}</button>)}
         </div>
         <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setShown(12); }} placeholder="Search studies" aria-label="Search studies" className="xl-search" />
       </div>

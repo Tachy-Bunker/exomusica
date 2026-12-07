@@ -18,6 +18,24 @@ export function parseTab(value: string | null): LabTab {
 
 export interface StudyCard { slug: string; title: string; excerpt?: string; backgroundUrl?: string | null; backgroundOpacity?: number | null; status: "IN_PROGRESS" | "COMPLETE"; owner: string; updatedAt: string }
 
+export type StudySort = "recent" | "title";
+/** The newest edit first, or by title. Returns a new list. */
+export function sortStudies(list: StudyCard[], sort: StudySort): StudyCard[] {
+  return [...list].sort(sort === "title" ? (a, b) => a.title.localeCompare(b.title) : (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+}
+
+// The section a visitor last opened in XenoLab, kept in this browser only (a convenience, not a record).
+const TAB_KEY = "xenolab.tab";
+export function rememberedTab(): LabTab | null {
+  try {
+    const v = window.localStorage.getItem(TAB_KEY);
+    return LAB_TABS.some((t) => t.id === v) ? (v as LabTab) : null;
+  } catch { return null; }
+}
+export function rememberTab(tab: LabTab): void {
+  try { window.localStorage.setItem(TAB_KEY, tab); } catch { /* private browsing: nothing is remembered */ }
+}
+
 export type StudyFilter = "all" | "mine" | "progress" | "complete";
 export function filterStudies(list: StudyCard[], filter: StudyFilter, query: string, me: string | null): StudyCard[] {
   const q = query.trim().toLowerCase();

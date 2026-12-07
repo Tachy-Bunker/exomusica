@@ -8,7 +8,7 @@ import { ChallengesPanel } from "./ChallengesPage";
 import { SamplesPanel } from "./SampleBankPage";
 import { api } from "../lib/api";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
-import { LAB_TABS, parseTab, type LabTab, type StudyCard } from "../lib/xenolab";
+import { LAB_TABS, parseTab, rememberedTab, rememberTab, type LabTab, type StudyCard } from "../lib/xenolab";
 import { Loading } from "../components/Loading";
 
 const VoiceLab = lazy(() => import("./VoiceLabPage").then((m) => ({ default: m.VoiceLabPage })));
@@ -18,8 +18,12 @@ export function ResearchPage() {
   useDocumentTitle("XenoLab");
   const [params, setParams] = useSearchParams();
   const tab = parseTab(params.get("tab"));
+  // With no section named in the address, open the one left open last time in this browser.
+  const [remembered] = useState(() => (params.get("tab") ? null : rememberedTab()));
+  useEffect(() => { if (remembered && remembered !== "studies") setParams({ tab: remembered }, { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const named = params.get("tab"); if (named) rememberTab(parseTab(named)); }, [params]);
   // switching section starts that section clean: another section's search or filter doesn't follow along
-  const go = (t: LabTab) => { setParams(t === "studies" ? {} : { tab: t }, { replace: true }); window.scrollTo({ top: 0 }); };
+  const go = (t: LabTab) => { rememberTab(t); setParams(t === "studies" ? {} : { tab: t }, { replace: true }); window.scrollTo({ top: 0 }); };
   const [studies, setStudies] = useState<StudyCard[] | null>(null);
   useEffect(() => { api<StudyCard[]>("/api/studies").then(setStudies).catch(() => setStudies([])); }, []);
 
