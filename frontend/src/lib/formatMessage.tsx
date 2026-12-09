@@ -6,6 +6,7 @@ import { EntityChip } from "../components/EntityChip";
 import { parseBlocks, isAudioUrl, isLocalImage } from "./messageBlocks";
 import { VideoEmbed } from "../components/VideoEmbed";
 import { youTubeId } from "./videoEmbed";
+import { isLinkable, linkAttrs } from "./linkSchemes";
 
 function Spoiler({ children }: { children: ReactNode }) {
   const [revealed, setRevealed] = useState(false);
@@ -27,7 +28,7 @@ function Spoiler({ children }: { children: ReactNode }) {
 
 // Order matters: bold must be tried before italic since both use `*`.
 const INLINE_PATTERN =
-  /\*\*(.+?)\*\*|\*(.+?)\*|__(.+?)__|~~(.+?)~~|`([^`]+?)`|\|(.+?)\||\[(.+?)\]\((https?:\/\/[^\s)]+)\)|<t:(\d+)>|<@&(\d+)>|<@(\d+)>|<#(\d+)>|:([a-z0-9_]+):|(https?:\/\/[^\s<>()]+)|!\[([^\]]*)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g;
+  /\*\*(.+?)\*\*|\*(.+?)\*|__(.+?)__|~~(.+?)~~|`([^`]+?)`|\|(.+?)\||\[(.+?)\]\(([A-Za-z][A-Za-z0-9+.-]{1,30}:[^\s)]+)\)|<t:(\d+)>|<@&(\d+)>|<@(\d+)>|<#(\d+)>|:([a-z0-9_]+):|((?:(?:https?|mailto|tel|sms|fido|xmpp|geo|magnet|irc|ircs|ftp|ftps|ssh|sip|callto|webcal|matrix|bitcoin|spotify|steam):)[^\s<>()]+)|!\[([^\]]*)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g;
 
 // NOTE: mentions/channel refs render with the raw id for now - resolving
 // them to real names needs a bulk id->name lookup endpoint that doesn't
@@ -86,9 +87,10 @@ function renderInline(
     else if (spoiler !== undefined) nodes.push(<Spoiler key={key}>{renderInline(spoiler, key, onLinkClick, mentionCache)}</Spoiler>);
     else if (linkText !== undefined && linkUrl !== undefined && internalPathOf(linkUrl) && entityOfPath(internalPathOf(linkUrl)!))
       nodes.push(<EntityChip key={key} type={entityOfPath(internalPathOf(linkUrl)!)!.type} freq={entityOfPath(internalPathOf(linkUrl)!)!.freq} href={linkUrl} onClick={linkClickHandler(linkUrl)}>{linkText}</EntityChip>);
+    else if (linkText !== undefined && linkUrl !== undefined && !isLinkable(linkUrl)) nodes.push(<span key={key}>{linkText}</span>);
     else if (linkText !== undefined && linkUrl !== undefined)
       nodes.push(
-        <a key={key} href={linkUrl} target="_blank" rel="noreferrer" onClick={linkClickHandler(linkUrl)}>
+        <a key={key} href={linkUrl} {...linkAttrs(linkUrl)} onClick={linkClickHandler(linkUrl)}>
           {linkText}
         </a>,
       );
@@ -137,9 +139,10 @@ function renderInline(
         : <a key={key} href={imgUrl} target="_blank" rel="noreferrer noopener" onClick={linkClickHandler(imgUrl)}>{imgAlt || imgUrl}</a>);
     } else if (bareUrl !== undefined && isAudioUrl(bareUrl))
       nodes.push(<audio key={key} className="msg-audio" controls preload="none" src={bareUrl} />);
+    else if (bareUrl !== undefined && !isLinkable(bareUrl)) nodes.push(<span key={key}>{bareUrl}</span>);
     else if (bareUrl !== undefined)
       nodes.push(
-        <a key={key} href={bareUrl} target="_blank" rel="noreferrer" onClick={linkClickHandler(bareUrl)}>
+        <a key={key} href={bareUrl} {...linkAttrs(bareUrl)} onClick={linkClickHandler(bareUrl)}>
           {bareUrl}
         </a>,
       );

@@ -25,7 +25,6 @@ import { ChatStrip } from "../components/ChatStrip";
 import { CatchUp } from "../components/CatchUp";
 import { useComposerKeys } from "../lib/composerKeys";
 import { SendKeyMenu } from "../components/SendKeyMenu";
-import { ChatTimeWheel } from "../components/ChatTimeWheel";
 import { ChatTrackCard } from "../components/ChatTrackCard";
 import { AnchorPicker } from "../components/AnchorPicker";
 import { catchUp, getSeen, setSeen, type Reel } from "../lib/chatStrip";
@@ -300,7 +299,7 @@ function MessageBody({
     onHold: (x, y) => setFan({ x, y, sel: -1, react: false }),
     onHoldMove: (dx, dy) => setFan((f) => { if (!f) return f; const c = fitCentre(f.x, f.y, RADIAL_R + 34, window.innerWidth, window.innerHeight); const sel = slotAt(f.x + dx - c.x, f.y + dy - c.y, fanItemsRef.current.length, RADIAL_R); if (sel !== f.sel && sel >= 0) buzz("tick"); return sel === f.sel ? f : { ...f, sel }; }),
     onHoldEnd: () => { const f = fanRef.current; const it = f && f.sel >= 0 ? fanItemsRef.current[f.sel] : null; if (it) choose(it); },
-    onSwipeRight: pocketIt,
+    onSwipeRight: () => { if (user) onQuote(message); }, // a swipe to the right answers the message; the fan keeps pocket
   });
   // Right-click with a mouse opens the message menu (where "Copy message URL" is). Touch keeps the hold fan.
   function onRightClick(e: ReactMouseEvent) {
@@ -318,7 +317,7 @@ function MessageBody({
 
   return (
     <div style={{ position: "relative" }} className="msg-gest" ref={gestures.ref} onPointerDown={gestures.onPointerDown} onClickCapture={gestures.onClickCapture} onContextMenu={onRightClick}>
-      <span className="msg-swipe-hint" aria-hidden="true">◧ pocket</span>
+      <span className="msg-swipe-hint" aria-hidden="true">↩ reply</span>
       {fan && centre && <RadialMenu x={fan.x} y={fan.y} items={fanItems} sel={fan.sel} onPick={choose} onClose={() => setFan(null)} />}
       <MessageMenu message={message} onDelete={onDelete} onQuote={onQuote} onCopyLink={onCopyLink} canModerate={canModerate} openSignal={menuSignal} />
       {message.replyPreview && (
@@ -410,7 +409,10 @@ function MessageGroup({
   );
 }
 
-export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: { channelSlug?: string; fillHeight?: boolean; parentControlsHeight?: boolean } = {}) {
+/** Where the chat is shown: the dock on a phone (its back arrow collapses it) or on a desktop (its collapse and close are in the room bar). */
+export interface ChatDockPlace { mobile: boolean; onCollapse: () => void; onClose?: () => void }
+
+export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight, dock }: { channelSlug?: string; fillHeight?: boolean; parentControlsHeight?: boolean; dock?: ChatDockPlace } = {}) {
   const params = useParams<{ slug: string }>();
   const slug = channelSlug ?? params.slug;
 
@@ -467,7 +469,6 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
   messagesRef.current = messages;
   const shownMessages = mode === "search" ? messages : messages.filter((m) => audible(m, squelch.level, user));
   const heldBack = messages.length - shownMessages.length;
-  const stripOn = effectiveFillHeight && mode === "live" && shownMessages.length >= 8;
   const typingLabel =
     typingNames.length === 0
       ? null
@@ -491,6 +492,9 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
   // the time slider: the moment it is on, the stops of the room (one per message), and the edges of the window it has loaded
   const [aroundAt, setAroundAt] = useState<number | null>(null);
   const [timeline, setTimeline] = useState<{ times: number[] } | null>(null);
+  // the room's time, as the scrollbar beside the messages (once the room has at least two messages)
+  const stripOn = effectiveFillHeight && !!timeline && timeline.times.length >= 2 && mode !== "search";
+  const previousRoom = useChatDockStore((st) => st.history[0] ?? null);
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
   const [channelName, setChannelName] = useState<string | null>(null);
   const [channelFont, setChannelFont] = useState<FontInfo | null>(null);
@@ -1154,7 +1158,8 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
         )}
         {(!isMobileWindow || isChatFullscreen) && (
           <>
-            <TopicSwitcher label={!isDesktop && channelName ? channelName : undefined} />
+            {dock?.mobile && <button className="btn chat-back" onClick={dock.onCollapse} aria-label="Collapse the chat" title="Collapse the chat" data-testid="dock-back">←</button>}
+            <TopicSwitcher label={channelName ?? undefined} />
             {channelBranch && branchHref(channelBranch.slug) !== location.pathname + location.search && (
               <Link className="tether" to={branchHref(channelBranch.slug)} draggable onDragStart={(e) => dragPayload(e, channelBranch.name, branchHref(channelBranch.slug))} title={`This room belongs to ${channelBranch.name}`} data-testid="tether">
                 <TypeGlyph type="branch" size={14} /><b>{channelBranch.name}</b><i>{showFreq(freqOf("branch", channelBranch.slug))}</i>
@@ -1171,6 +1176,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
             {slug && (
               <SearchBox
                 channelSlug={slug}
+                previousRoom={previousRoom}
                 onSearch={(query) => {
                   setActiveSearch(query);
                   setMode("search");
@@ -1185,15 +1191,16 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
                 +
               </button>
             </div>
+            {dock && !dock.mobile && (
+              <>
+                <button className="btn" onClick={dock.onCollapse} title="Collapse the chat" aria-label="Collapse the chat">_</button>
+                {dock.onClose && <button className="btn" onClick={dock.onClose} title="Close the chat" aria-label="Close the chat">×</button>}
+              </>
+            )}
           </>
         )}
       </div>
 
-      {timeline && timeline.times.length > 0 && (
-        <div className="chat-time-row" data-testid="chat-time-row">
-          <ChatTimeWheel times={timeline.times} onCommit={jumpToTime} />
-        </div>
-      )}
       {exportAttachments && (
         <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "0.6rem", marginBottom: "0.6rem", maxHeight: 200, overflowY: "auto" }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.3rem" }}>
@@ -1229,7 +1236,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
         onLive={() => { scrollToLive(); setReel(null); }} />}
       <div className={`${stripOn ? "chat-list-wrap " : ""}pull-wrap`} style={stripOn ? { position: "relative", display: "flex", flexDirection: "column", flex: 1, minHeight: 0 } : undefined}>
       {!isDesktop && <div className="pull-hint" aria-hidden="true">↓ pull for the catch-up</div>}
-      {stripOn && <ChatStrip listRef={messageListRef} messages={shownMessages} meId={user?.id ?? null} unreadFromId={reel?.firstId ?? null} />}
+      {stripOn && timeline && <ChatStrip times={timeline.times} from={messages[0]?.unixTimestamp ?? null} to={messages[messages.length - 1]?.unixTimestamp ?? null} onJump={jumpToTime} />}
       <div
         ref={messageListRef}
         id="chat-list"

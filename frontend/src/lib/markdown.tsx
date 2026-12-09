@@ -12,6 +12,7 @@ import { parseClip, stripClip } from "./clips";
 import { VideoEmbed } from "../components/VideoEmbed";
 import { UiEmbed, isUiName } from "../components/UiEmbed";
 import { parseVideoAttrs } from "./videoEmbed";
+import { isLinkable, linkAttrs } from "./linkSchemes";
 
 function internalPathOf(url: string): string | null {
   if (url.startsWith("/") && !url.startsWith("//")) return url;
@@ -56,11 +57,11 @@ export interface MarkdownOptions {
 
 const FIGURE_LABEL = { fig: "Figure", tab: "Table" } as const;
 
-const BASE_INLINE = /\*\*(?<bold>.+?)\*\*|\*(?<italic>.+?)\*|\[(?<linkText>.+?)\]\((?<linkUrl>https?:\/\/[^\s)]+)\)|\{ui:(?<uiName>[a-z]{2,20})\}/g;
+const BASE_INLINE = /\*\*(?<bold>.+?)\*\*|\*(?<italic>.+?)\*|\[(?<linkText>.+?)\]\((?<linkUrl>[A-Za-z][A-Za-z0-9+.-]{1,30}:[^\s)]+)\)|\{ui:(?<uiName>[a-z]{2,20})\}/g;
 // code first, so asterisks and brackets inside `code` stay literal; [n] last,
 // so [1](https://...) is still a link.
 const EXTENDED_INLINE =
-  /`(?<code>[^`\n]+)`|\*\*(?<bold>.+?)\*\*|\*(?<italic>.+?)\*|\[(?<linkText>.+?)\]\((?<linkUrl>https?:\/\/[^\s)]+)\)|\[(?<note>\d+)\]|\{(?<figKind>fig|tab):(?<figNum>\d+)\}|\{scan (?<scanWords>[^|{}\n]{1,80})\|(?<scanNote>[^{}\n]{1,300})\}|\{clip:(?<clipStart>\d+(?:\.\d+)?)-(?<clipEnd>\d+(?:\.\d+)?) (?<clipUrl>\S+?)(?: img=(?<clipImg>\S+?))?\}|\{ui:(?<uiName>[a-z]{2,20})\}/g;
+  /`(?<code>[^`\n]+)`|\*\*(?<bold>.+?)\*\*|\*(?<italic>.+?)\*|\[(?<linkText>.+?)\]\((?<linkUrl>[A-Za-z][A-Za-z0-9+.-]{1,30}:[^\s)]+)\)|\[(?<note>\d+)\]|\{(?<figKind>fig|tab):(?<figNum>\d+)\}|\{scan (?<scanWords>[^|{}\n]{1,80})\|(?<scanNote>[^{}\n]{1,300})\}|\{clip:(?<clipStart>\d+(?:\.\d+)?)-(?<clipEnd>\d+(?:\.\d+)?) (?<clipUrl>\S+?)(?: img=(?<clipImg>\S+?))?\}|\{ui:(?<uiName>[a-z]{2,20})\}/g;
 
 /** Inline text. Bold, italic and link text are themselves rendered inline, so a link can sit inside bold and the reverse. */
 function renderInline(text: string, onLinkClick?: (path: string) => void, options?: MarkdownOptions, inLink = false): ReactNode[] {
@@ -136,10 +137,10 @@ function renderInline(text: string, onLinkClick?: (path: string) => void, option
           : undefined;
       const inner = renderInline(linkText, onLinkClick, options, true);
       nodes.push(
-        inLink ? (
+        inLink || !linkUrl || !isLinkable(linkUrl) ? (
           <span key={key}>{inner}</span>
         ) : (
-          <a key={key} href={linkUrl} target="_blank" rel="noreferrer" onClick={clickHandler}>
+          <a key={key} href={linkUrl} {...linkAttrs(linkUrl)} onClick={clickHandler}>
             {inner}
           </a>
         ),

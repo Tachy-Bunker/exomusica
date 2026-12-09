@@ -7470,3 +7470,44 @@ a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
 .send-keys { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 0.4rem; min-width: 14rem; padding: 0.6rem 0.8rem; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .send-keys-h { margin: 0; font-size: 0.85rem; }
 .send-keys label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; }
+
+html[data-appearance="pending"] #root { visibility: hidden; }
+
+/* ---- the chat room bar, the time strip's tooltip, the figure of all chats, the observatory's top (2026-12-09) ---- */
+.topic-title { font-family: var(--font-display); font-size: 1.05rem; max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-strip-tip { position: absolute; right: 18px; transform: translateY(-50%); padding: 0.25rem 0.5rem; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.72rem; white-space: nowrap; pointer-events: none; z-index: 8; }
+.tm { display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; }
+.tm-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.tm-bar .space-search { flex: 1 1 14rem; min-width: 0; min-height: 44px; }
+.tm-count { font-size: 0.8rem; }
+.tm-view { position: relative; height: calc(100dvh - 15rem); min-height: 22rem; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: radial-gradient(ellipse at 50% 40%, #0c1426 0%, var(--bg-inset) 75%); touch-action: none; cursor: grab; }
+.tm-view:active { cursor: grabbing; }
+.tm-field { position: absolute; left: 0; top: 0; width: 1800px; height: 1200px; transform-origin: 0 0; }
+.tm-lines { position: absolute; inset: 0; pointer-events: none; }
+.tm-lines line { stroke: var(--border); stroke-width: 1.5; }
+.tm-lines line.dim { opacity: 0.15; }
+.tm-hub { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+.tm-hub-name { font-family: var(--font-display); font-size: 1.15rem; color: var(--text); text-shadow: 0 0 8px var(--bg-inset); white-space: nowrap; }
+.tm-hub-n { font-size: 0.7rem; color: var(--text-dim); }
+.tm-node { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--text); cursor: pointer; }
+.tm-node.dim { opacity: 0.15; }
+.tm-node.on .tm-dot { box-shadow: 0 0 0 3px var(--text); }
+.tm-dot { display: block; width: calc(10px + var(--lv, 0) * 3px); height: calc(10px + var(--lv, 0) * 3px); border-radius: 50%; background: var(--c); box-shadow: 0 0 calc(var(--lv, 0) * 4px) var(--c); }
+.tm-node.k-branch .tm-dot { background: transparent; border: 3px solid var(--c); box-shadow: 0 0 10px var(--c); }
+.tm-node.k-study .tm-dot, .tm-legend .k-study { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.tm-node.k-question .tm-dot, .tm-legend .k-question { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tm-label { font-size: 0.8rem; white-space: nowrap; text-shadow: 0 0 6px var(--bg-inset); }
+.tm-label.quiet { opacity: 0; }
+.tm-node:hover .tm-label, .tm-node:focus-visible .tm-label, .tm-node.on .tm-label { opacity: 1; }
+.tm-card { position: absolute; width: 280px; max-height: 60%; overflow: auto; padding: 0.7rem; box-sizing: border-box; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); cursor: default; }
+.tm-card-kind { margin: 0; font-size: 0.75rem; color: var(--text-dim); }
+.tm-card-title { margin: 0.2rem 0; font-family: var(--font-display); font-size: 1.3rem; }
+.tm-card-blurb { margin: 0 0 0.4rem; font-size: 0.85rem; }
+.tm-card-msgs { list-style: none; margin: 0.4rem 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; }
+.tm-card-foot { margin: 0.3rem 0 0.5rem; font-size: 0.75rem; }
+.tm-card-actions { display: flex; gap: 0.4rem; }
+.tm-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 0.3rem; }
+.tm-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; font-size: 0.8rem; margin: 0; }
+.tm-legend-item { display: inline-flex; align-items: center; gap: 0.3rem; }
+.tm-legend .tm-dot { width: 10px; height: 10px; }
+.conv-head.conv-head-quiet { margin: 0; padding: 0; min-height: 0; }

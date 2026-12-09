@@ -1,9 +1,7 @@
 import { wasdActive } from "../lib/useWasd";
-import { branchHref } from "../lib/branchLinks";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { Link } from "react-router-dom";
 import { useChatDockStore } from "../lib/chatDockStore";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { ChannelPage } from "../pages/ChannelPage";
@@ -13,16 +11,12 @@ import { RoomSwitcher, WHISPER } from "./RoomSwitcher";
 import { useDialPulse, useDialSync } from "../lib/dialPulse";
 import { isTypingTarget } from "../lib/isTypingTarget";
 import { dialOrder, tune } from "../lib/rooms";
-import { TreeIcon } from "./TreeView";
-import { TreeOverlay } from "./TreeOverlay";
 
 /** The chat dock: a side panel on a desktop, a sheet over the page on a phone. The chat bubble (ChatBubble) reopens it. */
 export function ChatDock() {
   const isDesktop = useIsDesktop();
-  const { openChannelSlug, openChannelName, openBranchSlug, collapsed, width, close, toggleCollapse, setWidth, goBack, setSwitcher, sheetOpen, history } = useChatDockStore();
-  const back = history[0] ?? null;
+  const { openChannelSlug, collapsed, width, close, toggleCollapse, setWidth, sheetOpen } = useChatDockStore();
   const dragging = useRef(false);
-  const [treeOpen, setTreeOpen] = useState(false);
   const portalRoot = useFixedPortalRoot();
   const switcherOpen = useChatDockStore((s) => s.switcherOpen);
   useDialSync();
@@ -54,12 +48,7 @@ export function ChatDock() {
     return () => window.removeEventListener("keydown", onKey);
   }, [isDesktop]);
 
-  const overlay = (
-    <>
-      {portalRoot && switcherOpen ? createPortal(<RoomSwitcher />, portalRoot) : null}
-      {treeOpen ? createPortal(<TreeOverlay onClose={() => setTreeOpen(false)} />, document.body) : null}
-    </>
-  );
+  const overlay = portalRoot && switcherOpen ? createPortal(<RoomSwitcher />, portalRoot) : null;
   if (!openChannelSlug || !portalRoot || collapsed || (!isDesktop && !sheetOpen)) return overlay;
 
   function startResize(e: ReactMouseEvent) {
@@ -78,74 +67,30 @@ export function ChatDock() {
     window.addEventListener("mouseup", onUp);
   }
 
-  const header = (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "0.4rem",
-        padding: "0.4rem 0.6rem",
-        borderBottom: "1px solid var(--border)",
-        fontFamily: "var(--font-display)",
-        fontSize: isDesktop ? "1.8rem" : "1.5rem",
-        color: "var(--chat-title-color, var(--text))",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", minWidth: 0 }}>
-        {back && (
-          <button className="btn chat-back" onClick={goBack} title={`Back to ${back.name}`} aria-label={`Back to ${back.name}`} data-testid="dock-back">
-            ← {back.name}
-          </button>
-        )}
-        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {openBranchSlug ? (
-            <Link to={branchHref(openBranchSlug)} style={{ color: "inherit", textDecoration: "none" }} title="Open in Soundbay">
-              {openChannelName}
-            </Link>
-          ) : (
-            openChannelName
-          )}
-        </span>
-      </div>
-      <div style={{ display: "flex", gap: "0.3rem", flexShrink: 0 }}>
-        {!isDesktop && (
-          <button className="btn" onClick={() => setSwitcher(true)} data-testid="dock-rooms">
-            Rooms
-          </button>
-        )}
-        <button className="btn" style={{ padding: "0 0.4rem" }} onClick={() => setTreeOpen(true)} title="All chats, by category" aria-label="All chats, by category" data-testid="dock-tree">
-          <TreeIcon size={16} />
-        </button>
-        <button className="btn" style={{ padding: "0 0.4rem" }} onClick={toggleCollapse} title="Collapse">
-          _
-        </button>
-        <button className="btn" style={{ padding: "0 0.4rem" }} onClick={close} title="Close chat">
-          ×
-        </button>
-      </div>
-    </div>
-  );
-
+  // A phone: the sheet covers the whole screen, the site header included. Its back arrow (in the room's toolbar) collapses it, and so does
+  // any link to a page of the site, so the page you went to is what you see.
   if (!isDesktop) {
     return <>{createPortal(
       <div
         data-testid="chat-sheet"
+        onClick={(e) => {
+          const href = (e.target as Element).closest?.("a")?.getAttribute("href") ?? "";
+          if (href.startsWith("/") && !href.startsWith("//")) useChatDockStore.getState().toggleCollapse();
+        }}
         style={{
           position: "fixed",
-          top: "var(--nav-height, 3.6rem)",
+          top: 0,
           left: 0,
           right: 0,
           bottom: "var(--player-height, 0px)",
           background: "var(--bg)",
-          zIndex: 45,
+          zIndex: 60,
           display: "flex",
           flexDirection: "column",
         }}
       >
-        {header}
-        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "0 0.5rem 0.5rem" }}>
-          <ChannelPage channelSlug={openChannelSlug} fillHeight />
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "0.4rem 0.5rem 0.5rem" }}>
+          <ChannelPage channelSlug={openChannelSlug} fillHeight dock={{ mobile: true, onCollapse: toggleCollapse }} />
         </div>
       </div>,
       portalRoot,
@@ -168,10 +113,9 @@ export function ChatDock() {
       }}
     >
       <div onMouseDown={startResize} title="Drag to resize" className="dock-resize-handle" />
-      {header}
       <DialRail />
-      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "0 0.6rem 0.6rem" }}>
-        <ChannelPage channelSlug={openChannelSlug} fillHeight />
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "0.4rem 0.6rem 0.6rem" }}>
+        <ChannelPage channelSlug={openChannelSlug} fillHeight dock={{ mobile: false, onCollapse: toggleCollapse, onClose: close }} />
       </div>
     </div>,
     portalRoot,

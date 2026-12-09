@@ -33,6 +33,8 @@ export function FontsAdminPage() {
   const ambienceInputRef = useRef<HTMLInputElement>(null);
   const [scanSfxUrl, setScanSfxUrl] = useState<string | null>(null);
   const [chatOpenSfxUrl, setChatOpenSfxUrl] = useState<string | null>(null);
+  const [bubbleSlug, setBubbleSlug] = useState<string>("");
+  const [chatList, setChatList] = useState<{ slug: string; name: string }[]>([]);
   const [chatHudRevealRate, setChatHudRevealRate] = useState(30);
   const [chatHudSfxUrl, setChatHudSfxUrl] = useState<string | null>(null);
   const [linkClickSfxUrl, setLinkClickSfxUrl] = useState<string | null>(null);
@@ -158,6 +160,7 @@ export function FontsAdminPage() {
       chatHudRevealRate: number;
       chatHudSfxUrl: string | null;
       linkClickSfxUrl: string | null;
+      bubbleChannelSlug: string | null;
       chatSplashMessages: string[] | null;
       textColorPrimary: string | null;
       textColorSecondary: string | null;
@@ -182,6 +185,7 @@ export function FontsAdminPage() {
       setAmbienceUrl(s.ambienceUrl);
       setScanSfxUrl(s.scanSfxUrl);
       setChatOpenSfxUrl(s.chatOpenSfxUrl);
+      setBubbleSlug(s.bubbleChannelSlug ?? "");
       setChatHudRevealRate(s.chatHudRevealRate);
       setChatHudSfxUrl(s.chatHudSfxUrl);
       setLinkClickSfxUrl(s.linkClickSfxUrl);
@@ -207,6 +211,11 @@ export function FontsAdminPage() {
     });
   }
   useEffect(load, []);
+  useEffect(() => { api<{ slug: string; name: string }[]>("/api/channels").then(setChatList).catch(() => {}); }, []);
+
+  async function saveBubble() {
+    await api("/api/admin/site-settings", { method: "PATCH", body: JSON.stringify({ bubbleChannelSlug: bubbleSlug || null }) });
+  }
 
   async function saveColors() {
     await api("/api/admin/site-settings", {
@@ -432,6 +441,18 @@ export function FontsAdminPage() {
             {linkClickSfxUrl ? "Replace" : "Upload"}
           </button>
         </div>
+      </div>
+
+      <div className="field" style={{ maxWidth: 420 }}>
+        <label htmlFor="bubble-channel">Chat bubble room</label>
+        <p style={{ fontSize: "0.75rem", color: "var(--text-dim)", marginTop: 0 }}>
+          The chat the bubble opens for a visitor who has not opened a room yet (the bubble is always there). Visitors who have keep their own last room.
+        </p>
+        <select id="bubble-channel" value={bubbleSlug} onChange={(e) => setBubbleSlug(e.target.value)} data-testid="bubble-channel">
+          <option value="">None: the bubble waits for a room</option>
+          {chatList.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+        </select>
+        <button className="btn btn-primary" onClick={saveBubble} style={{ marginTop: "0.4rem" }}>Save the bubble room</button>
       </div>
 
       <div className="field" style={{ maxWidth: 420 }}>

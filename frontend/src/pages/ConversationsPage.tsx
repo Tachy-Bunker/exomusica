@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { MemberAddIcon } from "../components/ActivityIcons";
-import { TreeView } from "../components/TreeView";
+import { TreeMap } from "../components/TreeMap";
 import { Observatory } from "../components/Observatory";
 import { MissionStatus } from "../components/MissionStatus";
 import { ScopePanel } from "../components/ScopePanel";
@@ -23,7 +23,7 @@ import { useUrlParams } from "../lib/useUrlParams";
 const ForumMap = lazy(() => import("./ForumMapPage").then((m) => ({ default: m.ForumMapPage })));
 
 type View = "observatory" | "tree" | "list" | "map";
-const VIEWS: { id: View; label: string }[] = [{ id: "observatory", label: "Observatory" }, { id: "list", label: "List" }, { id: "tree", label: "Tree" }, { id: "map", label: "Map" }];
+const VIEWS: { id: View; label: string }[] = [{ id: "tree", label: "Tree" }, { id: "observatory", label: "Observatory" }, { id: "list", label: "List" }, { id: "map", label: "Map" }];
 const FILTERS: { id: ConversationFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "branch", label: "Branches" },
@@ -64,8 +64,8 @@ export function ConversationsPage() {
   const sort: ConversationSort = SORTS.some((s) => s.id === sortParam) ? (sortParam as ConversationSort) : "recent";
   const query = params.get("q") ?? "";
   const viewParam = params.get("view");
-  // the observatory is the first view, and the default (the old Instrument view is the Tree now)
-  const view: View = viewParam === "instrument" ? "tree" : viewParam === "tree" || viewParam === "map" || viewParam === "list" ? viewParam : "observatory";
+  // the tree is the first view, and the default (the old Instrument view is the Tree now)
+  const view: View = viewParam === "instrument" ? "tree" : viewParam === "observatory" || viewParam === "map" || viewParam === "list" ? viewParam : "tree";
   // The live data refreshes only while it is shown (not in the Map view), the tab is visible and the visitor is around; the server also
   // keeps one shared copy for 15 seconds and works nothing out unless asked, so an idle tab costs nothing.
   const refreshNow = useLivePoll(refresh, !!data && view !== "map" && view !== "observatory");
@@ -91,23 +91,22 @@ export function ConversationsPage() {
   const inObservatory = view === "observatory";
   return (
     <div className="home-page space-page" data-testid="conversations-page">
-      <header className="conv-head">
+      <header className={`conv-head${inObservatory ? " conv-head-quiet" : ""}`}>
         {/* On a desktop the views take the place of the big title (the title stays for screen readers). */}
-        {phone ? <h1>Telemetry</h1> : <><h1 className="sr-only">Telemetry</h1>{!inObservatory && viewSwitch}</>}
+        {phone && !inObservatory ? <h1>Telemetry</h1> : <><h1 className="sr-only">Telemetry</h1>{!inObservatory && viewSwitch}</>}
         {!inObservatory && members}
         {phone && !inObservatory && viewSwitch}
         {/* a phone has no room for the activity line: the views and the chats say it all */}
         {data && !phone && <MissionStatus data={data} hereNow={hereNow} now={now} />}
       </header>
 
-      {view !== "map" && view !== "observatory" && (
+      {view === "list" && (
       <section aria-label="Find a conversation">
         <div className="space-controls conv-controls">
           {(
             <>
               <input type="search" className="space-search" placeholder="Search conversations" aria-label="Search conversations" value={query} onChange={(e) => setParam("q", e.target.value, "")} data-testid="conv-search" />
-              {view === "tree" && (
-                <>
+              <>
               <div className="space-chips" role="group" aria-label="Kind of conversation">
                 {FILTERS.map((f) => (
                   <button key={f.id} type="button" className="space-chip" aria-pressed={kind === f.id} onClick={() => setParam("kind", f.id, "all")} data-testid={`conv-filter-${f.id}`} disabled={f.id !== "all" && counts[f.id] === 0}>
@@ -115,8 +114,7 @@ export function ConversationsPage() {
                   </button>
                 ))}
               </div>
-                </>
-              )}
+              </>
             </>
           )}
         </div>
@@ -132,7 +130,7 @@ export function ConversationsPage() {
       ) : !data ? (
         <div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the conversations. Reload to try again." : "Listening for signals…"}</div>
       ) : view === "tree" ? (
-        <TreeView conversations={shown} />
+        <TreeMap conversations={shown} />
       ) : (
         <>
           {isDesktop && <ScopePanel data={data} now={now} />}

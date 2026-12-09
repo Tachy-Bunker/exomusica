@@ -72,6 +72,7 @@ import { resumeSharedContextIfNeeded } from "../lib/oneShotSfx";
 import { resumeAnalyserContextIfNeeded } from "../lib/audioAnalyser";
 import { shortcutsOn } from "../lib/shortcutsPref";
 import { useMonthlyListening } from "../lib/monthlyListen";
+import { saveAppearance } from "../lib/appearanceCache";
 
 // Pages name themselves with useDocumentTitle. A section that does not gets its name here, after the page has mounted.
 const SECTION_TITLES: [prefix: string, name: string][] = [["/soundbay", "Soundbay"], ["/xenolab", "XenoLab"], ["/telemetry", "Telemetry"], ["/wiki", "Log"]];
@@ -312,7 +313,9 @@ export function Layout() {
       faviconUrl: string | null;
       usernameColor: string | null;
       playHighlightColor?: string | null;
+      bubbleChannel?: { slug: string; name: string } | null;
     }>("/api/site-settings").then((s) => {
+      useChatDockStore.getState().setDefaultRoom(s.bubbleChannel ?? null);
       setSiteFont(s.defaultFont);
       useAmbienceStore.getState().setUrl(s.ambienceUrl);
       if (s.faviconUrl) {
@@ -326,7 +329,7 @@ export function Layout() {
       }
       const root = document.documentElement.style;
       const hex = (v: string | null | undefined) => (v && /^#[0-9a-fA-F]{6}$/.test(v) ? v : null);
-      setSiteColors({
+      const siteVars = {
         "--text": hex(s.textColorPrimary),
         "--text-dim": hex(s.textColorSecondary),
         "--chat-title-color": hex(s.chatTitleColor),
@@ -335,7 +338,9 @@ export function Layout() {
         "--accent-forum-dim": s.accentPrimaryColor ? darkenHex(s.accentPrimaryColor, 0.45) : null,
         "--visor": hex(s.visorColor),
         "--visor-mine": hex(s.visorMineColor),
-      });
+      };
+      setSiteColors(siteVars);
+      saveAppearance({ ...siteVars, "--content-scale-desktop": String(s.contentTextScaleDesktop), "--content-scale-mobile": String(s.contentTextScaleMobile) }, s.defaultFont);
       useSiteEffectsStore.getState().setEffects({ playHighlightColor: s.playHighlightColor === "off" ? null : (s.playHighlightColor ?? "#8fd8ff") });
       setProbeColors({ ...DEFAULT_COLORS, ...(s.probeColors ?? {}) });
       useJingles.getState().setUrls(s.jingleUrls);
@@ -360,7 +365,7 @@ export function Layout() {
         moireWaveform: s.moireWaveform,
         moireRotationSpeed: s.moireRotationSpeed,
       });
-    });
+    }).finally(() => document.documentElement.removeAttribute("data-appearance"));
   }, []);
   useCustomFont(siteFont); // still needed for its @font-face injection side effect
 

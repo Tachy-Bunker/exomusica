@@ -5,18 +5,19 @@ import { useIsDesktop } from "../lib/useIsDesktop";
 /** The chat bubble: a button in the corner that brings back the room you were last in. On a desktop it is bottom right, on a phone bottom left (the side the chat sheet comes from). It sits above the audio bar when that is showing, and is hidden while the chat is open. */
 export function ChatBubble() {
   const isDesktop = useIsDesktop();
-  const lastRoom = useChatDockStore((s) => s.lastRoom);
+  // the room it brings back: the last one you had open, or the room the admin chose for a visitor who has not opened one yet
+  const room = useChatDockStore((s) => s.lastRoom ?? s.defaultRoom);
   // open means the dock is showing: a side panel on a desktop, the sheet on a phone (which only opens by a tap)
   const open = useChatDockStore((s) => !!s.openChannelSlug && !s.collapsed && (isDesktop || s.sheetOpen));
   const by = usePulseStore((s) => s.by);
-  if (!lastRoom || open) return null;
+  if (!room || open) return null;
 
   let mentions = 0, busy = false;
   for (const p of Object.values(by)) {
     mentions += p.mentions ?? 0;
     if ((p.recent ?? 0) > 0) busy = true;
   }
-  const label = `Open the chat: ${lastRoom.name}`;
+  const label = `Open the chat: ${room.name}`;
   return (
     <button
       type="button"

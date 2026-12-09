@@ -7,7 +7,6 @@ import { ChannelPage } from "../pages/ChannelPage";
  * closes it. The chat is mounted only while the sheet is open, so a closed sheet holds no connection.
  */
 export function BranchChatSheet({ open, channelSlug, name, onClose }: { open: boolean; channelSlug: string | null; name: string; onClose: () => void }) {
-  const start = useRef<number | null>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -15,20 +14,11 @@ export function BranchChatSheet({ open, channelSlug, name, onClose }: { open: bo
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open || !channelSlug) return null;
-  function down(e: PointerEvent<HTMLDivElement>) { start.current = e.clientX; }
-  function up(e: PointerEvent<HTMLDivElement>) {
-    if (start.current !== null && e.clientX - start.current > 70) onClose();
-    start.current = null;
-  }
+  // No band of its own: the room's bar carries the back arrow (it closes the sheet), so the chat has the whole height, the site header included.
   return createPortal(
     <div className="chat-sheet chat-sheet-full" role="dialog" aria-modal="true" aria-label={`Chat: ${name}`} data-testid="branch-chat-sheet">
-      {/* Swipe right on the title bar to close; the chat below keeps its own scrolling and selecting. */}
-      <div className="chat-sheet-head" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { start.current = null; }}>
-        <span className="chat-sheet-name">{name}</span>
-        <button type="button" className="btn icon-btn" onClick={onClose} aria-label="Close chat" title="Close chat">×</button>
-      </div>
       <div className="chat-sheet-body">
-        <ChannelPage channelSlug={channelSlug} fillHeight />
+        <ChannelPage channelSlug={channelSlug} fillHeight dock={{ mobile: true, onCollapse: onClose }} />
       </div>
     </div>,
     document.body,

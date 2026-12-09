@@ -1,80 +1,76 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { gradientTable } from "../lib/studioDsp";
-import { intensity, paintRows, scrollTopFor, STRIP_ROWS, type Span } from "../lib/chatStrip";
-import type { MessageDTO } from "../lib/types";
+import { STRIP_ROWS } from "../lib/chatStrip";
 
-const W = 10, LANE = 3;
+const W = 10;
 let table: Uint8Array | null = null;
 
+/** A moment in the room's time (unix seconds), in UTC: the archive is kept in UTC. */
+export const stampOf = (sec: number): string => new Date(sec * 1000).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
+
+/** The first index whose moment is at or after `sec` (the list is in time order). */
+function indexAt(times: number[], sec: number): number {
+  let lo = 0, hi = times.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (times[mid] < sec) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+
 /**
- * The conversation as a spectrogram: a slim strip beside the message list. Each message is painted where it sits in the list (louder = brighter along the site gradient;
- * the left lane is orange for your messages). The lit window shows what you are looking at; click or drag to travel. Painted once per change, never per scroll.
+ * The room's time, as the scrollbar beside the messages. It paints where the talk is, the lit part is what is on screen, and the moment
+ * under the pointer is shown as its date and time. Letting go (or a click) opens the messages at that moment. One stop per message.
  */
-export function ChatStrip({ listRef, messages, meId, unreadFromId }: { listRef: React.RefObject<HTMLDivElement | null>; messages: MessageDTO[]; meId: number | null; unreadFromId: number | null }) {
+export function ChatStrip({ times, from, to, onJump }: { times: number[]; from: number | null; to: number | null; onJump: (sec: number) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const view = useRef<HTMLDivElement>(null);
-  const mark = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  const lastKey = `${messages.length}:${messages[messages.length - 1]?.id ?? 0}`;
+  const [hover, setHover] = useState<{ y: number; idx: number } | null>(null);
+  const drag = useRef(false);
+  const n = times.length;
 
   useEffect(() => {
-    const list = listRef.current, cv = canvas.current;
-    if (!list || !cv) return;
-    let raf = 0;
-    const place = () => {
-      const total = list.scrollHeight || 1;
-      if (view.current) { view.current.style.top = `${(list.scrollTop / total) * 100}%`; view.current.style.height = `${Math.min(100, (list.clientHeight / total) * 100)}%`; }
-    };
-    const paint = () => {
-      raf = 0;
-      const total = list.scrollHeight, lt = list.getBoundingClientRect().top, st = list.scrollTop;
-      const spans: Span[] = [];
-      let markTop: number | null = null;
-      for (const m of messages) {
-        const el = document.getElementById(`m-${m.id}`);
-        if (!el) continue;
-        const r = el.getBoundingClientRect();
-        const top = r.top - lt + st;
-        spans.push({ top, height: r.height, value: intensity(m), mine: m.authorId === meId });
-        if (m.id === unreadFromId) markTop = top;
-      }
-      const { value, mine } = paintRows(spans, total);
-      table ??= gradientTable();
-      const ctx = cv.getContext("2d");
-      if (!ctx) return;
-      const img = ctx.createImageData(W, STRIP_ROWS), d = img.data;
-      for (let y = 0; y < STRIP_ROWS; y++) for (let x = 0; x < W; x++) {
+    const cv = canvas.current;
+    if (!cv || n === 0) return;
+    // how many messages fall in each row of the strip: the busier the row, the brighter
+    const counts = new Uint16Array(STRIP_ROWS);
+    for (let i = 0; i < n; i++) counts[Math.min(STRIP_ROWS - 1, Math.floor((i / n) * STRIP_ROWS))]++;
+    const peak = Math.max(1, ...counts);
+    table ??= gradientTable();
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const img = ctx.createImageData(W, STRIP_ROWS), d = img.data;
+    for (let y = 0; y < STRIP_ROWS; y++) {
+      const v = Math.min(255, Math.round((counts[y] / peak) * 255)) * 3;
+      for (let x = 0; x < W; x++) {
         const o = (y * W + x) * 4;
-        if (x < LANE) { const on = value[y] > 0; d[o] = mine[y] ? 226 : 70; d[o + 1] = mine[y] ? 112 : 84; d[o + 2] = mine[y] ? 63 : 110; d[o + 3] = on ? (mine[y] ? 255 : 150) : 25; }
-        else { const v = value[y] * 3; d[o] = table[v]; d[o + 1] = table[v + 1]; d[o + 2] = table[v + 2]; d[o + 3] = 255; }
+        if (counts[y] === 0) { d[o] = 20; d[o + 1] = 24; d[o + 2] = 40; d[o + 3] = 255; }
+        else { d[o] = table[v]; d[o + 1] = table[v + 1]; d[o + 2] = table[v + 2]; d[o + 3] = 255; }
       }
-      ctx.putImageData(img, 0, 0);
-      if (mark.current) { mark.current.style.display = markTop === null ? "none" : "block"; if (markTop !== null) mark.current.style.top = `${(markTop / total) * 100}%`; }
-      place();
-    };
-    const later = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    later();
-    const onScroll = () => place();
-    list.addEventListener("scroll", onScroll, { passive: true });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(later) : null;
-    ro?.observe(list);
-    return () => { if (raf) cancelAnimationFrame(raf); list.removeEventListener("scroll", onScroll); ro?.disconnect(); };
-  }, [listRef, lastKey, meId, unreadFromId]); // eslint-disable-line react-hooks/exhaustive-deps
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [times, n]);
 
-  function travel(e: React.PointerEvent) {
-    const list = listRef.current, box = wrap.current;
-    if (!list || !box) return;
+  const at = (e: ReactPointerEvent) => {
+    const box = wrap.current;
+    if (!box || n === 0) return null;
     const r = box.getBoundingClientRect();
-    list.scrollTop = scrollTopFor((e.clientY - r.top) / r.height, list.scrollHeight, list.clientHeight);
-  }
+    const f = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    return { y: e.clientY - r.top, idx: Math.min(n - 1, Math.round(f * (n - 1))) };
+  };
+
+  if (n < 2) return null;
+  const lo = from === null ? 0 : indexAt(times, from);
+  const hi = to === null ? n - 1 : Math.min(n - 1, indexAt(times, to));
+  const shown = hover ? stampOf(times[hover.idx]) : null;
   return (
-    <div className="chat-strip" ref={wrap} data-testid="chat-strip" role="scrollbar" aria-orientation="vertical" aria-controls="chat-list" aria-label="Conversation overview: click to jump"
-      aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); travel(e); }}
-      onPointerMove={(e) => { if (e.buttons) travel(e); }}>
+    <div className="chat-strip" ref={wrap} data-testid="chat-strip" role="slider" aria-orientation="vertical" aria-label="Go to a moment in this room"
+      aria-valuemin={times[0]} aria-valuemax={times[n - 1]} aria-valuenow={times[hover?.idx ?? hi]} aria-valuetext={shown ?? stampOf(times[hi])}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = true; setHover(at(e)); }}
+      onPointerMove={(e) => { const h = at(e); if (h) setHover(h); }}
+      onPointerUp={(e) => { const h = at(e); drag.current = false; if (h) { onJump(times[h.idx]); } }}
+      onPointerCancel={() => { drag.current = false; setHover(null); }}
+      onPointerLeave={() => { if (!drag.current) setHover(null); }}>
       <canvas ref={canvas} width={W} height={STRIP_ROWS} aria-hidden="true" />
-      <div className="chat-strip-view" ref={view} aria-hidden="true" />
-      <div className="chat-strip-unread" ref={mark} aria-hidden="true" style={{ display: "none" }} data-testid="strip-unread" />
+      <div className="chat-strip-view" aria-hidden="true" style={{ top: `${(lo / n) * 100}%`, height: `${Math.max(0.6, ((hi - lo + 1) / n) * 100)}%` }} />
+      {hover && <div className="chat-strip-tip" style={{ top: hover.y }} data-testid="strip-tip" aria-hidden="true">{shown}</div>}
     </div>
   );
 }

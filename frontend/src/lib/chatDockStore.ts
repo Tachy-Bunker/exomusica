@@ -29,6 +29,9 @@ interface ChatDockState {
   pendingJump: { slug: string; messageId: number; day: string | null } | null;
   /** The room the chat was last showing. It outlives closing the dock: the chat bubble reopens it. */
   lastRoom: Room | null;
+  /** The room the admin chose for the bubble: opened by a visitor who has not opened one yet. Not persisted (it comes from the site). */
+  defaultRoom: Room | null;
+  setDefaultRoom: (room: Room | null) => void;
   /** On a phone the chat is a sheet that opens by a tap (never on its own when a page loads). Not persisted. */
   sheetOpen: boolean;
   /** Rooms you were in before the current one, newest first. The dock's back button goes to the first. */
@@ -88,6 +91,8 @@ export const useChatDockStore = create<ChatDockState>()(
       switcherOpen: false,
       pendingJump: null,
       lastRoom: null,
+      defaultRoom: null,
+      setDefaultRoom: (room) => set({ defaultRoom: room }),
       sheetOpen: false,
       history: [],
       goBack: () => set((s) => {
@@ -95,9 +100,10 @@ export const useChatDockStore = create<ChatDockState>()(
         if (!prev) return s;
         return { openChannelSlug: prev.slug, openChannelName: prev.name, openBranchSlug: prev.branchSlug ?? null, collapsed: false, sheetOpen: true, lastRoom: prev, history: rest };
       }),
-      reopen: () => set((s) => (s.lastRoom
-        ? { openChannelSlug: s.lastRoom.slug, openChannelName: s.lastRoom.name, openBranchSlug: s.lastRoom.branchSlug ?? null, collapsed: false, sheetOpen: true }
-        : s)),
+      reopen: () => set((s) => {
+        const r = s.lastRoom ?? s.defaultRoom;
+        return r ? { openChannelSlug: r.slug, openChannelName: r.name, openBranchSlug: r.branchSlug ?? null, collapsed: false, sheetOpen: true, lastRoom: r } : s;
+      }),
       jumpTo: (room, messageId, day) =>
         set((s) => ({ ...movedTo(s, room), recents: touchRecent(s.recents, room), pendingJump: { slug: room.slug, messageId, day } })),
       clearJump: () => set({ pendingJump: null }),

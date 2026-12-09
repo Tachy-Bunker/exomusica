@@ -12,6 +12,31 @@
     <meta property="og:url" content="https://exomusica.com/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // The site's own look, from this device's last visit, before the first paint: no default colours or font are ever shown.
+      // A first visit has no copy: the page waits (hidden) for the site settings, with a limit so a slow network never blocks it.
+      (function () {
+        var root = document.documentElement, a = null;
+        try { a = JSON.parse(localStorage.getItem("exomusica_appearance") || "null"); } catch (e) { a = null; }
+        if (a && a.vars) {
+          for (var k in a.vars) root.style.setProperty(k, a.vars[k]);
+          if (a.font && a.font.familyName && a.font.fileUrl) {
+            var st = document.createElement("style");
+            st.textContent = '@font-face { font-family: "' + a.font.familyName + '"; src: url("' + a.font.fileUrl + '") format("' + a.font.format + '"); font-display: block; }';
+            document.head.appendChild(st);
+            var pl = document.createElement("link");
+            pl.rel = "preload"; pl.as = "font"; pl.href = a.font.fileUrl; pl.crossOrigin = "anonymous";
+            document.head.appendChild(pl);
+            root.style.setProperty("--font-body", '"' + a.font.familyName + '"');
+            root.style.setProperty("--font-display", '"' + a.font.familyName + '"');
+          }
+          root.setAttribute("data-appearance", "cached");
+        } else {
+          root.setAttribute("data-appearance", "pending");
+          setTimeout(function () { root.removeAttribute("data-appearance"); }, 4000);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
