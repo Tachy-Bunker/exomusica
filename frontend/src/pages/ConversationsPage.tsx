@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { MemberAddIcon } from "../components/ActivityIcons";
-import { TreeMap } from "../components/TreeMap";
+import { TreeReel } from "../components/TreeReel";
 import { Observatory } from "../components/Observatory";
 import { MissionStatus } from "../components/MissionStatus";
 import { ScopePanel } from "../components/ScopePanel";
@@ -130,7 +130,7 @@ export function ConversationsPage() {
       ) : !data ? (
         <div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the conversations. Reload to try again." : "Listening for signals…"}</div>
       ) : view === "tree" ? (
-        <TreeMap conversations={shown} />
+        <TreeReel conversations={all} />
       ) : (
         <>
           {isDesktop && <ScopePanel data={data} now={now} />}

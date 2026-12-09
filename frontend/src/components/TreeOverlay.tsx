@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { loadConversations, useLoaded } from "../lib/hubs";
 import { normalizeConversations, type ConversationsData } from "../lib/spaceHubs";
-import { TreeMap } from "./TreeMap";
+import { TreeReel } from "./TreeReel";
 
-/** The figure of every chat, over the page: opened from a room's title. Choosing a chat opens it and closes the figure. */
+/** Every chat as a reel, over the page: opened from a room's title. Choosing a chat opens it and closes the reel. */
 export function TreeOverlay({ onClose }: { onClose: () => void }) {
   const { data: first, failed } = useLoaded(loadConversations);
   const [data, setData] = useState<ConversationsData | null>(null);
@@ -17,9 +17,9 @@ export function TreeOverlay({ onClose }: { onClose: () => void }) {
     <div className="tree-overlay" role="dialog" aria-modal="true" aria-label="All chats" data-testid="tree-overlay">
       <div className="tree-overlay-head">
         <h2>All chats</h2>
-        <button type="button" className="btn" onClick={onClose} aria-label="Close the figure">×</button>
+        <button type="button" className="btn" onClick={onClose} aria-label="Close">×</button>
       </div>
-      {data ? <TreeMap conversations={data.conversations} onPicked={onClose} /> : <p className="home-dim">{failed ? "Couldn't load the chats." : "Loading…"}</p>}
+      {data ? <TreeReel conversations={data.conversations} onPicked={onClose} variant="overlay" /> : <p className="home-dim">{failed ? "Couldn't load the chats." : "Loading…"}</p>}
     </div>
   );
 }
