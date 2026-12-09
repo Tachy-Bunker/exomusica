@@ -2,7 +2,7 @@ import { useChatDockStore } from "../lib/chatDockStore";
 import { usePulseStore } from "../lib/dialPulse";
 import { useIsDesktop } from "../lib/useIsDesktop";
 
-/** The chat bubble: a button in the corner that brings back the room you were last in, on a desktop and on a phone. It sits above the audio bar when that is showing, and is hidden while the chat is open. */
+/** The chat bubble: a button in the corner that brings back the room you were last in. On a desktop it is bottom right, on a phone bottom left (the side the chat sheet comes from). It sits above the audio bar when that is showing, and is hidden while the chat is open. */
 export function ChatBubble() {
   const isDesktop = useIsDesktop();
   const lastRoom = useChatDockStore((s) => s.lastRoom);
@@ -20,7 +20,7 @@ export function ChatBubble() {
   return (
     <button
       type="button"
-      className="chat-bubble"
+      className={`chat-bubble${isDesktop ? "" : " chat-bubble-left"}`}
       onClick={() => useChatDockStore.getState().reopen()}
       title={label}
       aria-label={mentions > 0 ? `${label}, ${mentions} mention${mentions > 1 ? "s" : ""}` : label}

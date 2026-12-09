@@ -23,7 +23,8 @@ import { freqOf, showFreq } from "../lib/atlas";
 import { fmtClock, PIN_EVENT, pinsByTarget, usePinStore } from "../lib/voicePins";
 import { ChatStrip } from "../components/ChatStrip";
 import { CatchUp } from "../components/CatchUp";
-import { ArchiveCalendar } from "../components/ArchiveCalendar";
+import { useComposerKeys } from "../lib/composerKeys";
+import { SendKeyMenu } from "../components/SendKeyMenu";
 import { ChatTimeWheel } from "../components/ChatTimeWheel";
 import { ChatTrackCard } from "../components/ChatTrackCard";
 import { AnchorPicker } from "../components/AnchorPicker";
@@ -64,8 +65,7 @@ import { useChatHudReveal } from "../lib/useChatHudReveal";
 import { useFixedPortalRoot } from "../lib/useFixedPortalRoot";
 import { openPopoutChat } from "../lib/chatPipStore";
 
-type ViewMode = "live" | "day" | "search";
-type DisplayMode = "standard" | "grouped";
+type ViewMode = "live" | "day" | "search" | "around";
 
 interface ReplyTarget {
   id: number;
@@ -317,7 +317,7 @@ function MessageBody({
   const structured = !!message.kind && message.kind !== "text";
 
   return (
-    <div style={{ position: "relative" }} className="msg-gest" ref={gestures.ref} onPointerDown={gestures.onPointerDown} onPointerMove={gestures.onPointerMove} onPointerUp={gestures.onPointerUp} onPointerCancel={gestures.onPointerCancel} onContextMenu={onRightClick}>
+    <div style={{ position: "relative" }} className="msg-gest" ref={gestures.ref} onPointerDown={gestures.onPointerDown} onClickCapture={gestures.onClickCapture} onContextMenu={onRightClick}>
       <span className="msg-swipe-hint" aria-hidden="true">◧ pocket</span>
       {fan && centre && <RadialMenu x={fan.x} y={fan.y} items={fanItems} sel={fan.sel} onPick={choose} onClose={() => setFan(null)} />}
       <MessageMenu message={message} onDelete={onDelete} onQuote={onQuote} onCopyLink={onCopyLink} canModerate={canModerate} openSignal={menuSignal} />
@@ -435,9 +435,6 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
     setIsChatFullscreen((v) => !v);
   }
   const [mode, setMode] = useState<ViewMode>("live");
-  const [displayMode, setDisplayMode] = useState<DisplayMode>(
-    () => (localStorage.getItem("exomusica_display_mode") as DisplayMode) ?? "grouped",
-  );
   const [messageFontSize, setMessageFontSize] = useState<number>(
     () => Number(localStorage.getItem("exomusica_message_font_size")) || 100,
   );
@@ -484,13 +481,17 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
   const [emojiQuery, setEmojiQuery] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [reel, setReel] = useState<Reel | null>(null);
-  const [showSquelch, setShowSquelch] = useState(false);
   const [entTrig, setEntTrig] = useState<EntityTrigger | null>(null);
   const [entSel, setEntSel] = useState(0);
   const atlasIndex = useIndex(entTrig !== null);
   const entHitsNow = entTrig ? entityHits(atlasIndex, entTrig) : [];
   const pocketItems = usePocketStore((st) => st.items);
-  const [following, setFollowing] = useState(false);
+  const ctrlEnter = useComposerKeys((k) => k.ctrlEnter);
+  const [sendMenu, setSendMenu] = useState(false);
+  // the time slider: the moment it is on, the stops of the room (one per message), and the edges of the window it has loaded
+  const [aroundAt, setAroundAt] = useState<number | null>(null);
+  const [timeline, setTimeline] = useState<{ times: number[] } | null>(null);
+  const [hasMoreNewer, setHasMoreNewer] = useState(false);
   const [channelName, setChannelName] = useState<string | null>(null);
   const [channelFont, setChannelFont] = useState<FontInfo | null>(null);
   const fontFamily = useCustomFont(channelFont);
@@ -578,21 +579,11 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
     }
     setPendingScrollTo(m.id);
   }
-  // The time wheel: the archive day that holds the moment (or the nearest day with messages), then the first message at or after it.
+  // The time slider: a window of messages either side of the moment it stopped on (not a whole day). Scrolling loads the rest.
   function jumpToTime(ts: number) {
-    const want = Date.parse(`${new Date(ts).toISOString().slice(0, 10)}T00:00:00Z`);
-    let nearest: string | null = null;
-    for (const d of archiveDays) if (nearest === null || Math.abs(Date.parse(d.day) - want) < Math.abs(Date.parse(nearest) - want)) nearest = d.day;
-    if (nearest === null) return;
-    if (mode === "day" && selectedDay === nearest) {
-      const here = messagesRef.current;
-      const hit = here.find((m) => m.unixTimestamp * 1000 >= ts) ?? here[here.length - 1];
-      if (hit) setPendingScrollTo(hit.id);
-      return;
-    }
     pendingTimeRef.current = ts;
-    setSelectedDay(nearest);
-    setMode("day");
+    setAroundAt(ts);
+    setMode("around");
   }
   useDocumentTitle(channelName ?? "");
   const wsRef = useRef<WebSocket | null>(null);
@@ -658,22 +649,13 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [user]);
 
-  function toggleDisplayMode() {
-    const next = displayMode === "standard" ? "grouped" : "standard";
-    setDisplayMode(next);
-    localStorage.setItem("exomusica_display_mode", next);
-  }
 
+  // The stops of the time slider: one per message of the room (the server thins a very long room), refreshed when the live view comes back.
+  const liveView = mode === "live";
   useEffect(() => {
-    if (!slug || !user) return;
-    api<{ following: boolean }>(`/api/channels/${slug}/follow`).then((r) => setFollowing(r.following));
-  }, [slug, user]);
-
-  async function toggleFollow() {
     if (!slug) return;
-    await api(`/api/channels/${slug}/follow`, { method: following ? "DELETE" : "POST" });
-    setFollowing(!following);
-  }
+    api<{ times: number[] }>(`/api/channels/${slug}/timeline`).then(setTimeline).catch(() => setTimeline(null));
+  }, [slug, liveView]);
 
   useEffect(() => {
     if (!slug) return;
@@ -698,13 +680,15 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
     if (mode === "day" && selectedDay) params.set("day", selectedDay);
     if (mode === "search" && activeSearch) params.set("q", activeSearch);
     if (mode === "live") params.set("limit", "100");
+    if (mode === "around" && aroundAt !== null) { params.set("around", String(aroundAt)); params.set("limit", "80"); }
     setHasMoreOlder(true);
+    setHasMoreNewer(mode === "around");
     api<MessageDTO[]>(`/api/channels/${slug}/messages?${params}`).then((data) => {
       setMessages(data);
       if (pendingTimeRef.current !== null && data.length > 0) {
         const at = pendingTimeRef.current;
         pendingTimeRef.current = null;
-        setPendingScrollTo((data.find((m) => m.unixTimestamp * 1000 >= at) ?? data[data.length - 1]).id);
+        setPendingScrollTo((data.find((m) => m.unixTimestamp >= at) ?? data[data.length - 1]).id);
       }
       if (mode !== "live") setUnreadFromId(null);
       if (mode === "live" && data.length < 100) setHasMoreOlder(false);
@@ -721,7 +705,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
         });
       }
     });
-  }, [slug, mode, selectedDay, activeSearch]);
+  }, [slug, mode, selectedDay, activeSearch, aroundAt]);
 
   // Replies that start with "@0:07" are pins on the voice note they answer: the strip shows them where they belong.
   useEffect(() => { usePinStore.getState().set(pinsByTarget(messages)); }, [messages]);
@@ -763,16 +747,24 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
   // them without visually jerking the viewport - we measure the height
   // added and adjust scrollTop by that same amount in the same paint.
   const loadOlderMessages = useCallback(() => {
-    if (!slug || mode !== "live" || loadingOlder || !hasMoreOlder || messages.length === 0) return;
+    if (!slug || (mode !== "live" && mode !== "around") || loadingOlder || !hasMoreOlder || messages.length === 0) return;
     const oldest = messages[0];
     const container = messageListRef.current;
     const prevScrollHeight = container?.scrollHeight ?? 0;
+    const page = mode === "around" ? 80 : 100;
     setLoadingOlder(true);
-    api<MessageDTO[]>(`/api/channels/${slug}/messages?limit=100&before=${oldest.id}`)
+    // the window pages by time (one second past the oldest, so its own second is not missed; repeats are dropped below)
+    const url = mode === "around"
+      ? `/api/channels/${slug}/messages?limit=${page}&olderThan=${oldest.unixTimestamp + 1}`
+      : `/api/channels/${slug}/messages?limit=${page}&before=${oldest.id}`;
+    api<MessageDTO[]>(url)
       .then((older) => {
-        if (older.length < 100) setHasMoreOlder(false);
+        if (older.length < page) setHasMoreOlder(false);
         if (older.length === 0) return;
-        setMessages((prev) => [...older, ...prev]);
+        setMessages((prev) => {
+          const have = new Set(prev.map((m) => m.id));
+          return [...older.filter((m) => !have.has(m.id)), ...prev];
+        });
         requestAnimationFrame(() => {
           if (container) {
             const heightAdded = container.scrollHeight - prevScrollHeight;
@@ -783,21 +775,40 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
       .finally(() => setLoadingOlder(false));
   }, [slug, mode, loadingOlder, hasMoreOlder, messages]);
 
+  // the window's newer messages, when it is scrolled down (the time slider's window; the live view is already at the newest)
+  const loadNewerMessages = useCallback(() => {
+    if (!slug || mode !== "around" || loadingOlder || !hasMoreNewer || messages.length === 0) return;
+    const newest = messages[messages.length - 1];
+    setLoadingOlder(true);
+    api<MessageDTO[]>(`/api/channels/${slug}/messages?limit=80&newerThan=${newest.unixTimestamp - 1}`)
+      .then((newer) => {
+        if (newer.length < 80) setHasMoreNewer(false);
+        if (newer.length === 0) return;
+        setMessages((prev) => {
+          const have = new Set(prev.map((m) => m.id));
+          return [...prev, ...newer.filter((m) => !have.has(m.id))];
+        });
+      })
+      .finally(() => setLoadingOlder(false));
+  }, [slug, mode, loadingOlder, hasMoreNewer, messages]);
+
   useEffect(() => {
     const container = messageListRef.current;
     if (!container) return;
     function handleScroll() {
       if (container!.scrollTop < 200) loadOlderMessages();
       const distanceFromBottom = container!.scrollHeight - container!.scrollTop - container!.clientHeight;
+      if (distanceFromBottom < 300) loadNewerMessages();
       // ~60px average message height - an approximation, since actual
       // height varies with content/attachments, but "roughly 30 messages"
       // doesn't need to be exact to be useful here.
       setShowLiveChatButton(distanceFromBottom > 30 * 60);
-      if (distanceFromBottom < 120 && slug) { const last = messagesRef.current[messagesRef.current.length - 1]; if (last) setSeen(slug, last.id); }
+      // only the live feed's last message is "seen": a window's last message is not the newest
+      if (mode === "live" && distanceFromBottom < 120 && slug) { const last = messagesRef.current[messagesRef.current.length - 1]; if (last) setSeen(slug, last.id); }
     }
     container.addEventListener("scroll", handleScroll);
     return () => container.removeEventListener("scroll", handleScroll);
-  }, [loadOlderMessages]);
+  }, [loadOlderMessages, loadNewerMessages]);
 
   useEffect(() => {
     setShowLiveChatButton(mode !== "live");
@@ -897,7 +908,6 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
     setEmojiQuery(null);
     setReplyTarget(null);
     setPendingAttachments([]);
-    setFollowing(true); // posting auto-follows server-side; keep the button in sync without a refetch
     const hereNow = (usePresenceStore.getState().viewersByChannel.get(slug) ?? []).filter((n) => n !== user?.username).length;
     buzz(hereNow > 0 ? "double" : "tick"); // one tap sent; two when someone is in the room with you
   }
@@ -1175,23 +1185,13 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
                 +
               </button>
             </div>
-            {user && (
-              <button className="btn" onClick={toggleFollow}>
-                {following ? "Following ✓" : "Follow"}
-              </button>
-            )}
-            <button type="button" className={`btn${showSquelch || squelch.level > 0 ? " active" : ""}`} onClick={() => setShowSquelch((v) => !v)} aria-pressed={showSquelch || squelch.level > 0} title="Squelch: hear less of the room" aria-label="Squelch" data-testid="squelch-toggle">⌁</button>
-            <button className="btn" onClick={toggleDisplayMode} title={displayMode === "grouped" ? "Switch to standard view" : "Switch to grouped view"}>
-              👁
-            </button>
           </>
         )}
       </div>
 
-      {archiveDays.length > 0 && (
+      {timeline && timeline.times.length > 0 && (
         <div className="chat-time-row" data-testid="chat-time-row">
-          <ArchiveCalendar archiveDays={archiveDays} selectedDay={mode === "day" ? selectedDay : null} onSelect={(day) => { setSelectedDay(day); setMode("day"); }} label="Browse by day…" />
-          <ChatTimeWheel days={archiveDays} onCommit={jumpToTime} />
+          <ChatTimeWheel times={timeline.times} onCommit={jumpToTime} />
         </div>
       )}
       {exportAttachments && (
@@ -1216,7 +1216,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
       <QuickRadial messages={() => messagesRef.current} canAct={!!user} onReply={handleQuote} onQuote={(t) => { setDraft((d) => t + d); requestAnimationFrame(() => textareaRef.current?.focus()); }} />
 
 
-      {(showSquelch || squelch.level > 0) && <div className="squelch" data-testid="squelch" role="group" aria-label="Squelch: how much of the room to hear">
+      {squelch.level > 0 && <div className="squelch" data-testid="squelch" role="group" aria-label="Squelch: how much of the room to hear">
         <span className="squelch-label">Squelch</span>
         {[0, 1, 2, 3].map((l) => (
           <button key={l} type="button" className={`squelch-step${squelch.level === l ? " on" : ""}`} aria-pressed={squelch.level === l} title={LEVEL_NOTE[l]} onClick={() => squelch.set(l as 0 | 1 | 2 | 3)} data-testid={`squelch-${l}`}>{["open", "quiet", "signal", "calls"][l]}</button>
@@ -1251,13 +1251,6 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
               <StandardMessage message={m} onDelete={handleDelete} onQuote={handleQuote} onCopyLink={handleCopyLink} />
             </div>
           ))
-        ) : displayMode === "standard" ? (
-          shownMessages.map((m) => (
-            <Fragment key={m.id}>
-              {mode === "live" && m.id === unreadFromId && <UnreadRule />}
-              <StandardMessage message={m} onDelete={handleDelete} onQuote={handleQuote} onCopyLink={handleCopyLink} />
-            </Fragment>
-          ))
         ) : (
           groupMessages(shownMessages).map((g) => (
             <Fragment key={g[0].id}>
@@ -1290,7 +1283,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
           </Link>
         </div>
       )}
-      {user && mode === "live" && (
+      {user && mode !== "search" && (
         <>
         {showVoice && <VoiceNoteRecorder doneLabel="Send" onDone={sendVoiceNote} onCancel={() => setShowVoice(false)} />}
         <form
@@ -1397,9 +1390,11 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
                     if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); pickEntity(entHitsNow[Math.min(entSel, entHitsNow.length - 1)]); return; }
                     if (e.key === "Escape") { e.preventDefault(); setEntTrig(null); return; }
                   }
-                  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-                    e.preventDefault();
-                    void sendMessage();
+                  // Enter sends on a desktop; Ctrl+Enter is the line return (or the other way round: the Send button's right-click
+                  // chooses). A phone's Enter is always a line return, and its Send button sends.
+                  if (e.key === "Enter" && !e.shiftKey && isDesktop) {
+                    const ctrl = e.ctrlKey || e.metaKey;
+                    if (ctrl === (ctrlEnter === "send")) { e.preventDefault(); void sendMessage(); }
                   }
                   // Shift+Enter or Ctrl/Cmd+Enter: fall through to the
                   // textarea's own default behavior, which inserts a newline.
@@ -1426,7 +1421,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
                 </div>
               )}
             </div>
-            <button className="btn btn-primary" type="submit" style={{ fontSize: `${messageFontSize}%` }}>
+            <button className="btn btn-primary" type="submit" style={{ fontSize: `${messageFontSize}%` }} onContextMenu={(e) => { if (!isDesktop) return; e.preventDefault(); setSendMenu(true); }}>
               {hudReveal.isRevealing ? (
                 <>
                   {hudReveal.revealedSend}
@@ -1436,6 +1431,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
                 "Send"
               )}
             </button>
+            {sendMenu && isDesktop && <SendKeyMenu onClose={() => setSendMenu(false)} />}
           </div>
         </form>
         </>

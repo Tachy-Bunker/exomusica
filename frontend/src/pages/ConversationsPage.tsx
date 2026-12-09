@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { MemberAddIcon } from "../components/ActivityIcons";
-import { InstrumentView } from "../components/InstrumentView";
+import { TreeView } from "../components/TreeView";
 import { Observatory } from "../components/Observatory";
 import { MissionStatus } from "../components/MissionStatus";
 import { ScopePanel } from "../components/ScopePanel";
@@ -22,8 +22,8 @@ import { useUrlParams } from "../lib/useUrlParams";
 // The forum map is big: it is only fetched when the Map view is chosen.
 const ForumMap = lazy(() => import("./ForumMapPage").then((m) => ({ default: m.ForumMapPage })));
 
-type View = "observatory" | "instrument" | "list" | "map";
-const VIEWS: { id: View; label: string }[] = [{ id: "observatory", label: "Observatory" }, { id: "list", label: "List" }, { id: "instrument", label: "Instrument" }, { id: "map", label: "Map" }];
+type View = "observatory" | "tree" | "list" | "map";
+const VIEWS: { id: View; label: string }[] = [{ id: "observatory", label: "Observatory" }, { id: "list", label: "List" }, { id: "tree", label: "Tree" }, { id: "map", label: "Map" }];
 const FILTERS: { id: ConversationFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "branch", label: "Branches" },
@@ -64,7 +64,8 @@ export function ConversationsPage() {
   const sort: ConversationSort = SORTS.some((s) => s.id === sortParam) ? (sortParam as ConversationSort) : "recent";
   const query = params.get("q") ?? "";
   const viewParam = params.get("view");
-  const view: View = viewParam === "instrument" || viewParam === "map" || viewParam === "list" ? viewParam : "observatory"; // the observatory is the first view, and the default
+  // the observatory is the first view, and the default (the old Instrument view is the Tree now)
+  const view: View = viewParam === "instrument" ? "tree" : viewParam === "tree" || viewParam === "map" || viewParam === "list" ? viewParam : "observatory";
   // The live data refreshes only while it is shown (not in the Map view), the tab is visible and the visitor is around; the server also
   // keeps one shared copy for 15 seconds and works nothing out unless asked, so an idle tab costs nothing.
   const refreshNow = useLivePoll(refresh, !!data && view !== "map" && view !== "observatory");
@@ -85,14 +86,18 @@ export function ConversationsPage() {
       {VIEWS.map((v) => <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setParam("view", v.id, "observatory")} data-testid={`view-${v.id}`}>{v.label}</button>)}
     </div>
   );
+  const members = <Link className="conv-members" to="/members" aria-label="Members" title="Members" data-testid="conv-members"><MemberAddIcon size={22} /></Link>;
+  // The Observatory keeps the members button and the views under its branch list, so its map has the height above them.
+  const inObservatory = view === "observatory";
   return (
     <div className="home-page space-page" data-testid="conversations-page">
       <header className="conv-head">
-        {/* On a desktop the four views take the place of the big title (the title stays for screen readers). */}
-        {phone ? <h1>Telemetry</h1> : <><h1 className="sr-only">Telemetry</h1>{viewSwitch}</>}
-        <Link className="conv-members" to="/members" aria-label="Members" title="Members" data-testid="conv-members"><MemberAddIcon size={22} /></Link>
-        {phone && viewSwitch}
-        {data && <MissionStatus data={data} hereNow={hereNow} now={now} />}
+        {/* On a desktop the views take the place of the big title (the title stays for screen readers). */}
+        {phone ? <h1>Telemetry</h1> : <><h1 className="sr-only">Telemetry</h1>{!inObservatory && viewSwitch}</>}
+        {!inObservatory && members}
+        {phone && !inObservatory && viewSwitch}
+        {/* a phone has no room for the activity line: the views and the chats say it all */}
+        {data && !phone && <MissionStatus data={data} hereNow={hereNow} now={now} />}
       </header>
 
       {view !== "map" && view !== "observatory" && (
@@ -101,14 +106,8 @@ export function ConversationsPage() {
           {(
             <>
               <input type="search" className="space-search" placeholder="Search conversations" aria-label="Search conversations" value={query} onChange={(e) => setParam("q", e.target.value, "")} data-testid="conv-search" />
-              {view === "instrument" && (
+              {view === "tree" && (
                 <>
-              <label className="space-sort">
-                <span className="home-dim">Sort</span>
-                <select value={sort} onChange={(e) => setParam("sort", e.target.value, "recent")} aria-label="Sort conversations" data-testid="conv-sort">
-                  {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                </select>
-              </label>
               <div className="space-chips" role="group" aria-label="Kind of conversation">
                 {FILTERS.map((f) => (
                   <button key={f.id} type="button" className="space-chip" aria-pressed={kind === f.id} onClick={() => setParam("kind", f.id, "all")} data-testid={`conv-filter-${f.id}`} disabled={f.id !== "all" && counts[f.id] === 0}>
@@ -125,15 +124,15 @@ export function ConversationsPage() {
       )}
 
       {view === "observatory" ? (
-        <Observatory />
+        <Observatory controls={<>{members}{viewSwitch}</>} />
       ) : view === "map" ? (
         <div className="conv-map" data-testid="conv-map" aria-label="Forum map">
           <Suspense fallback={<p className="home-dim" style={{ padding: "1rem" }}>Opening the map…</p>}><ForumMap embedded onViewAsList={() => setParam("view", "list", "list")} /></Suspense>
         </div>
       ) : !data ? (
         <div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the conversations. Reload to try again." : "Listening for signals…"}</div>
-      ) : view === "instrument" ? (
-        <InstrumentView data={data} rows={shown} onRefresh={refreshNow} refreshing={refreshing} showAll={showAll} onShowAll={() => setShowAll(true)} now={now} onOpen={onOpen} />
+      ) : view === "tree" ? (
+        <TreeView conversations={shown} />
       ) : (
         <>
           {isDesktop && <ScopePanel data={data} now={now} />}

@@ -21,7 +21,7 @@ export function BranchChatSheet({ open, channelSlug, name, onClose }: { open: bo
     start.current = null;
   }
   return createPortal(
-    <div className="chat-sheet" role="dialog" aria-modal="true" aria-label={`Chat: ${name}`} data-testid="branch-chat-sheet">
+    <div className="chat-sheet chat-sheet-full" role="dialog" aria-modal="true" aria-label={`Chat: ${name}`} data-testid="branch-chat-sheet">
       {/* Swipe right on the title bar to close; the chat below keeps its own scrolling and selecting. */}
       <div className="chat-sheet-head" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { start.current = null; }}>
         <span className="chat-sheet-name">{name}</span>

@@ -47,12 +47,16 @@ export function hasYouTubeConsent(): boolean {
   }
 }
 
+/** Sent when a visitor accepts YouTube's cookies: every YouTube embed on the page then plays without asking again. */
+export const YT_CONSENT_EVENT = "exomusica:yt-consent";
+
 export function grantYouTubeConsent(): void {
   try {
     localStorage.setItem(CONSENT_KEY, "1");
   } catch {
     // storage refused: the video still plays for this visit, the dialog asks again next time
   }
+  window.dispatchEvent(new Event(YT_CONSENT_EVENT));
 }
 
 // Players that are running (expand-mode embeds). Two at most, oldest first: a video that is started while two are

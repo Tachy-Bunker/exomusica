@@ -1,3 +1,4 @@
+import { followChannelForEveryone, followAllChannelsFor } from "../lib/follows.js";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { requireAdmin } from "../lib/auth.js";
@@ -183,9 +184,10 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
         const created = await tx.branch.create({
           data: { slug, name, description, coverArtUrl, parentId, posX, posY },
         });
-        await tx.forumChannel.create({
+        const chat = await tx.forumChannel.create({
           data: { slug: `branch-${slug}`, name, kind: "BRANCH", branchId: created.id },
         });
+        await followChannelForEveryone(tx, chat.id);
         await tx.auditLog.create({
           data: { actorId: req.user!.id, action: "branch.create", targetType: "Branch", targetId: created.id },
         });

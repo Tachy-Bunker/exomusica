@@ -1,6 +1,6 @@
 import { wasdActive } from "../lib/useWasd";
 import { branchHref } from "../lib/branchLinks";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { Link } from "react-router-dom";
@@ -13,6 +13,8 @@ import { RoomSwitcher, WHISPER } from "./RoomSwitcher";
 import { useDialPulse, useDialSync } from "../lib/dialPulse";
 import { isTypingTarget } from "../lib/isTypingTarget";
 import { dialOrder, tune } from "../lib/rooms";
+import { TreeIcon } from "./TreeView";
+import { TreeOverlay } from "./TreeOverlay";
 
 /** The chat dock: a side panel on a desktop, a sheet over the page on a phone. The chat bubble (ChatBubble) reopens it. */
 export function ChatDock() {
@@ -20,6 +22,7 @@ export function ChatDock() {
   const { openChannelSlug, openChannelName, openBranchSlug, collapsed, width, close, toggleCollapse, setWidth, goBack, setSwitcher, sheetOpen, history } = useChatDockStore();
   const back = history[0] ?? null;
   const dragging = useRef(false);
+  const [treeOpen, setTreeOpen] = useState(false);
   const portalRoot = useFixedPortalRoot();
   const switcherOpen = useChatDockStore((s) => s.switcherOpen);
   useDialSync();
@@ -51,7 +54,12 @@ export function ChatDock() {
     return () => window.removeEventListener("keydown", onKey);
   }, [isDesktop]);
 
-  const overlay = portalRoot && switcherOpen ? createPortal(<RoomSwitcher />, portalRoot) : null;
+  const overlay = (
+    <>
+      {portalRoot && switcherOpen ? createPortal(<RoomSwitcher />, portalRoot) : null}
+      {treeOpen ? createPortal(<TreeOverlay onClose={() => setTreeOpen(false)} />, document.body) : null}
+    </>
+  );
   if (!openChannelSlug || !portalRoot || collapsed || (!isDesktop && !sheetOpen)) return overlay;
 
   function startResize(e: ReactMouseEvent) {
@@ -106,6 +114,9 @@ export function ChatDock() {
             Rooms
           </button>
         )}
+        <button className="btn" style={{ padding: "0 0.4rem" }} onClick={() => setTreeOpen(true)} title="All chats, by category" aria-label="All chats, by category" data-testid="dock-tree">
+          <TreeIcon size={16} />
+        </button>
         <button className="btn" style={{ padding: "0 0.4rem" }} onClick={toggleCollapse} title="Collapse">
           _
         </button>

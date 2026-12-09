@@ -23,6 +23,9 @@ import { releaseLine } from "../lib/albumRelease";
 import { identityOf } from "../lib/branchIdentity";
 import { AlbumRelease, type ReleasePage } from "../components/AlbumRelease";
 import { DiscussedIn, type Discussed } from "../components/DiscussedIn";
+import { BranchChatInline } from "../components/BranchChatInline";
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 import { useAuth } from "../lib/auth";
 
 interface TrackWithComposers extends PlayableTrackDTO {
@@ -247,6 +250,7 @@ export function AlbumPage() {
             <span className="mono" style={{ color: "var(--text-dim)", fontSize: "0.8rem" }}>
               {i + 1}
             </span>
+            {t.durationSeconds ? <span className="mono track-len" data-testid="track-length" style={{ color: "var(--text-dim)", fontSize: "0.8rem" }}>{mmss(t.durationSeconds)}</span> : null}
             <span style={{ flex: 1 }}>
               {t.title}
               {t.composers.length > 0 && (
@@ -312,6 +316,7 @@ export function AlbumPage() {
         />
         </div>
       )}
+      {!isDesktop && album.branch.chatSlug && <BranchChatInline channelSlug={album.branch.chatSlug} name={album.branch.name} />}
       {discussed.length > 0 && <DiscussedIn items={discussed} isAdmin={!!user?.isAdmin} onChanged={loadDiscussed} />}
       <BranchChatEdge channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onOpen={() => setChatOpen(true)} />
       <BranchChatSheet open={chatOpen} channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onClose={() => setChatOpen(false)} />

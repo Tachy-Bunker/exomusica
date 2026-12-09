@@ -141,6 +141,17 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       },
     });
     if (!album) return reply.code(404).send({ error: "no such album" });
+    // A track with no length yet gets one now, read once from its own file; the album page shows it next to the track number.
+    const unknown = album.tracks.filter((t) => t.durationSeconds === null && t.fileUrl.startsWith("/uploads/")); // our own files only: an outside address is not fetched from a page view
+    if (unknown.length > 0) {
+      const found = await Promise.all(unknown.map((t) => probeAudioDuration(t.fileUrl).catch(() => null)));
+      await Promise.all(unknown.map((t, i) => {
+        const d = found[i];
+        if (d === null) return null;
+        t.durationSeconds = d;
+        return prisma.track.update({ where: { id: t.id }, data: { durationSeconds: d } }).catch(() => null);
+      }));
+    }
     // The album's credit order is the order the player names a multi-collaborator track's authors in.
     const creditOrder = new Map(album.collaborators.map((c, i) => [c.collaboratorId, i]));
     return {

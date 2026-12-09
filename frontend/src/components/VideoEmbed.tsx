@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useEmbedPlayer } from "../lib/embedPlayers";
-import { youTubeId, youTubeStart, isGifUrl, hasYouTubeConsent, grantYouTubeConsent, newVideoId, startVideo, showFullScreen, leaveFullScreen, useVideoStack, type VideoAttrs } from "../lib/videoEmbed";
+import { youTubeId, youTubeStart, isGifUrl, hasYouTubeConsent, grantYouTubeConsent, YT_CONSENT_EVENT, newVideoId, startVideo, showFullScreen, leaveFullScreen, useVideoStack, type VideoAttrs } from "../lib/videoEmbed";
 
 const YT_ALLOW = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen";
 /** The player's address: from the link's own start time (?t=, &start= or #t=) when it has one. */
@@ -17,6 +17,12 @@ export function VideoEmbed({ src, attrs }: { src: string; attrs: VideoAttrs }) {
   const ytStart = ytId ? youTubeStart(src) : 0;
   const gif = !ytId && isGifUrl(src);
   const [consented, setConsented] = useState<boolean>(hasYouTubeConsent);
+  // another embed on the page was accepted: this one stops asking too
+  useEffect(() => {
+    const on = () => setConsented(true);
+    window.addEventListener(YT_CONSENT_EVENT, on);
+    return () => window.removeEventListener(YT_CONSENT_EVENT, on);
+  }, []);
   const [asking, setAsking] = useState(false);
   const [id] = useState(newVideoId);
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);

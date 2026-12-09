@@ -1,3 +1,4 @@
+import { followChannelForEveryone, followAllChannelsFor } from "../lib/follows.js";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { requireAdmin, requireAuth } from "../lib/auth.js";
@@ -109,6 +110,7 @@ export async function channelRoutes(app: FastifyInstance): Promise<void> {
       const channel = await prisma.forumChannel.create({
         data: { slug, name, description, category, kind: "DISCUSSION" },
       });
+      await followChannelForEveryone(prisma, channel.id);
       await prisma.auditLog.create({
         data: { actorId: req.user!.id, action: "channel.create", targetType: "ForumChannel", targetId: channel.id },
       });
@@ -174,6 +176,7 @@ export async function channelRoutes(app: FastifyInstance): Promise<void> {
           select: { id: true, kind: true },
         });
       }
+      if (created) await followChannelForEveryone(prisma, channel.id);
       const have = new Set((await prisma.message.findMany({ where: { channelId: channel.id }, select: { authorId: true, createdAt: true, contentRaw: true } })).map((m) => messageKey(m.authorId, m.createdAt, m.contentRaw)));
       const fresh: { m: (typeof t.messages)[number]; authorId: number }[] = [];
       for (const m of t.messages) {

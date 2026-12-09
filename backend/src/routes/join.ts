@@ -1,3 +1,4 @@
+import { followChannelForEveryone, followAllChannelsFor } from "../lib/follows.js";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { hashPassword, requireAdmin } from "../lib/auth.js";
@@ -154,6 +155,7 @@ export async function joinRoutes(app: FastifyInstance): Promise<void> {
             links: joinRequest.links ?? undefined,
           },
         });
+        await followAllChannelsFor(tx, created.id);
         if (existingGhost) {
           await tx.user.update({ where: { id: existingGhost.id }, data: { linkedUserId: created.id } });
           if (existingGhost.discordId) {

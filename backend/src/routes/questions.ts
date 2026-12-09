@@ -1,3 +1,4 @@
+import { followChannelForEveryone, followAllChannelsFor } from "../lib/follows.js";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, verifyToken } from "../lib/auth.js";
@@ -43,6 +44,7 @@ export async function questionsRoutes(app: FastifyInstance): Promise<void> {
         askedById: req.user!.id,
       },
     });
+    await followChannelForEveryone(prisma, channel.id);
     return reply.code(201).send(channel);
   });
 }

@@ -1,3 +1,4 @@
+import { followChannelForEveryone, followAllChannelsFor } from "../lib/follows.js";
 import { playlistSlots } from "./upgrades.js";
 import { parseCoverLink } from "../lib/coverLink.js";
 import { probeAudioTags, titleFor } from "../lib/audioTags.js";
@@ -291,6 +292,7 @@ export async function communityMusicRoutes(app: FastifyInstance): Promise<void> 
         const channel = await prisma.forumChannel.create({
           data: { slug: channelSlug, name: `Submission: ${title}`, category: "Submissions", kind: "DISCUSSION", isUserQuestion: true, askedById: req.user!.id },
         });
+        await followChannelForEveryone(prisma, channel.id);
         submissionChannelId = channel.id;
       }
 

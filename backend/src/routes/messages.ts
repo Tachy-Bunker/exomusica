@@ -23,6 +23,9 @@ const messageInclude = {
 
 interface MessageQuery {
   day?: string; // YYYY-MM-DD - archived-day view
+  around?: string; // unix seconds - a window of messages either side of that moment (the time slider)
+  olderThan?: string; // unix seconds - the page of messages before that moment, for scrolling up in a window
+  newerThan?: string; // unix seconds - the page of messages after that moment, for scrolling down in a window
   before?: string; // message id cursor - live feed pagination
   q?: string; // search string - scoped to this channel
   limit?: string;
@@ -36,7 +39,27 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
       if (!channel) return reply.code(404).send({ error: "no such channel" });
 
       const limit = Math.min(Number(req.query.limit ?? 100), 300);
-      const { day, before, q } = req.query;
+      const { day, before, q, around, olderThan, newerThan } = req.query;
+
+      // --- a window around a moment, and the pages either side of it (the time slider) ---
+      if (around !== undefined || olderThan !== undefined || newerThan !== undefined) {
+        const page = Math.min(Math.max(1, limit), 300);
+        if (around !== undefined) {
+          const at = new Date(Number(around) * 1000);
+          const half = Math.max(1, Math.floor(page / 2));
+          const [older, newer] = await Promise.all([
+            prisma.message.findMany({ where: { channelId: channel.id, createdAt: { lte: at } }, include: messageInclude, orderBy: { createdAt: "desc" }, take: half }),
+            prisma.message.findMany({ where: { channelId: channel.id, createdAt: { gt: at } }, include: messageInclude, orderBy: { createdAt: "asc" }, take: half }),
+          ]);
+          return toMessageDTOs([...older.reverse(), ...newer]);
+        }
+        if (olderThan !== undefined) {
+          const rows = await prisma.message.findMany({ where: { channelId: channel.id, createdAt: { lt: new Date(Number(olderThan) * 1000) } }, include: messageInclude, orderBy: { createdAt: "desc" }, take: page });
+          return (await toMessageDTOs(rows)).reverse();
+        }
+        const rows = await prisma.message.findMany({ where: { channelId: channel.id, createdAt: { gt: new Date(Number(newerThan) * 1000) } }, include: messageInclude, orderBy: { createdAt: "asc" }, take: page });
+        return toMessageDTOs(rows);
+      }
 
       // --- search: scoped to this channel, most recent match first --------
       if (q) {
@@ -112,6 +135,19 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
       return dtos.reverse(); // oldest-first for display
     },
   );
+
+  // The moments of a room's messages, oldest first, for the time slider: one per message, every nth one once a room is very long.
+  app.get<{ Params: { slug: string } }>("/api/channels/:slug/timeline", async (req, reply) => {
+    const channel = await prisma.forumChannel.findUnique({ where: { slug: req.params.slug }, select: { id: true } });
+    if (!channel) return reply.code(404).send({ error: "no such channel" });
+    const rows = await prisma.message.findMany({ where: { channelId: channel.id }, select: { createdAt: true }, orderBy: { createdAt: "asc" } });
+    const MAX_STOPS = 4000;
+    const stride = Math.max(1, Math.ceil(rows.length / MAX_STOPS));
+    const times: number[] = [];
+    for (let i = 0; i < rows.length; i += stride) times.push(Math.floor(rows[i].createdAt.getTime() / 1000));
+    reply.header("cache-control", "public, max-age=60");
+    return { total: rows.length, stride, times };
+  });
 
   // Site-wide, any channel, regardless of follow status - powers the
   // notification widget's "recent activity" section and the client-side

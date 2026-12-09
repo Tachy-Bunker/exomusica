@@ -1,3 +1,4 @@
+import { followChannelForEveryone, followAllChannelsFor } from "../lib/follows.js";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { firstUrl, sameSource } from "../lib/citations.js";
@@ -111,6 +112,7 @@ export async function studiesRoutes(app: FastifyInstance): Promise<void> {
     const channel = await prisma.forumChannel.create({
       data: { slug: channelSlug, name: title.trim(), category: "Studies", kind: "DISCUSSION" },
     });
+    await followChannelForEveryone(prisma, channel.id);
     const study = await prisma.study.create({
       data: { slug, title: title.trim(), body: body?.trim() || "", ownerId: req.user!.id, channelId: channel.id },
     });
@@ -206,6 +208,7 @@ export async function studiesRoutes(app: FastifyInstance): Promise<void> {
       if (newChat === true) {
         const name = data.title ?? study.title;
         const created = await prisma.forumChannel.create({ data: { slug: await uniqueChannelSlug(name), name, category: "Studies", kind: "DISCUSSION" } });
+        await followChannelForEveryone(prisma, created.id);
         data.channelId = created.id;
       } else if (channelSlug === null) {
         data.channelId = null;

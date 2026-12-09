@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { BranchChatSheet } from "./BranchChatSheet";
+import { Joystick } from "./Joystick";
 import { api } from "../lib/api";
 import { hash } from "../lib/branchGrid";
 import { useChatDockStore } from "../lib/chatDockStore";
@@ -26,6 +27,7 @@ const MARGIN = 150;
 const STEP = 120; // one press of the pad or one arrow key
 const PULSE_MS = 2400;
 const MAP_W = 150;
+const STICK_SPEED = 9; // pixels per frame at the full push of the joystick
 
 /** Where each branch sits: its own layout hint from the server, scaled to the field; a branch without one gets a steady spot from its name. */
 function layoutOf(branches: HomeBranch[]): Map<string, Pt> {
@@ -59,7 +61,8 @@ const SKY = stars(260);
 /** A branch's chat level (0 to 4, how alive it is). A branch with no chat is quiet. */
 const levelOf = (b: HomeBranch, chats: Map<string, Conversation>): number => (b.chatSlug ? chats.get(b.chatSlug)?.level ?? 0 : 0);
 
-export function Observatory() {
+/** `controls` sit below the branch list: the members button and the views (the Observatory has the whole height above them). */
+export function Observatory({ controls }: { controls?: ReactNode } = {}) {
   const { home } = useHome();
   const isDesktop = useIsDesktop();
   const branches = useMemo(() => home?.branches ?? [], [home]);
@@ -116,6 +119,22 @@ export function Observatory() {
     return () => { alive = false; };
   }, [focusChat]);
 
+  // The joystick (a phone): held over, the field keeps moving in that direction; let go, it stops where it is.
+  const stick = useRef({ x: 0, y: 0 });
+  useEffect(() => {
+    let raf = 0;
+    const frame = () => {
+      const v = stick.current;
+      if (v.x !== 0 || v.y !== 0) {
+        setGliding(false);
+        setPan((p) => clampPan({ x: p.x - v.x * STICK_SPEED, y: p.y - v.y * STICK_SPEED }, zoomRef.current));
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
   const nudge = (dx: number, dy: number) => {
     setGliding(false);
     setPan((p) => clampPan({ x: p.x + dx, y: p.y + dy }, zoomRef.current));
@@ -162,11 +181,6 @@ export function Observatory() {
     return () => ro.disconnect();
   }, []);
 
-  function recentre() {
-    const p = focused ? at.get(focused.slug) : null;
-    setGliding(true);
-    setPan(p ? panToward(p, zoomRef.current) : { x: 0, y: 0 });
-  }
   function choose(slug: string) {
     if (justDragged.current) return;
     setFocus(slug);
@@ -220,23 +234,8 @@ export function Observatory() {
   }
 
   const lines = branches.filter((b) => b.parentSlug && at.has(b.parentSlug)).map((b) => ({ a: at.get(b.parentSlug!)!, b: at.get(b.slug)! }));
-  const hasFocus = !!focused;
   const chatReady = !!focusChat;
   const shown = visibleOf(pan, zoom, view.w, view.h);
-
-  const pad = (
-    <div className="obs-pad" role="group" aria-label="Move the map">
-      <span />
-      <button type="button" className="obs-key" onClick={() => nudge(0, STEP)} aria-label="Move up">▲</button>
-      <span />
-      <button type="button" className="obs-key" onClick={() => nudge(STEP, 0)} aria-label="Move left">◀</button>
-      <button type="button" className="obs-key obs-centre" onClick={recentre} aria-label={hasFocus ? `Centre on ${focused!.name}` : "Centre the map"} title={hasFocus ? `Centre on ${focused!.name}` : "Centre"} />
-      <button type="button" className="obs-key" onClick={() => nudge(-STEP, 0)} aria-label="Move right">▶</button>
-      <span />
-      <button type="button" className="obs-key" onClick={() => nudge(0, -STEP)} aria-label="Move down">▼</button>
-      <span />
-    </div>
-  );
 
   return (
     <section className="obs" data-testid="observatory">
@@ -281,7 +280,11 @@ export function Observatory() {
       </div>
 
       <div className="obs-bar" data-testid="obs-bar">
-        {!isDesktop && pad}
+        {!isDesktop && (
+          <div className="obs-stick">
+            <Joystick onMove={(x, y) => { stick.current = { x, y }; }} onRelease={() => { stick.current = { x: 0, y: 0 }; }} />
+          </div>
+        )}
         <div className="obs-zoom" role="group" aria-label="Zoom">
           <button type="button" className="obs-key" onClick={() => zoomTo(zoomRef.current / ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out" title="Zoom out (−)">−</button>
           <button type="button" className="obs-key" onClick={() => zoomTo(zoomRef.current * ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label="Zoom in" title="Zoom in (+)">+</button>
@@ -302,6 +305,7 @@ export function Observatory() {
         <span className="obs-focus" aria-live="polite">
           {focused ? <><Link to={`/soundbay?open=${encodeURIComponent(focused.slug)}`}>{focused.name}</Link>{focused.albums > 0 ? <span className="home-dim"> · {focused.albums} album{focused.albums === 1 ? "" : "s"}</span> : null}</> : <span className="home-dim">Choose a branch</span>}
         </span>
+        {controls && <div className="obs-controls">{controls}</div>}
       </div>
 
       <BranchChatSheet open={chatOpen && chatReady} channelSlug={focusChat} name={focused?.name ?? ""} onClose={() => setChatOpen(false)} />
