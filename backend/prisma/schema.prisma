@@ -57,6 +57,7 @@ model User {
   dialJson              Json?        // the chat dock's dial: pinned rooms, scenes, sleeping slots (follows the member across devices)
   pointsAwarded             ContributorPointsEntry[] @relation("PointsAwardedBy")
   bio                   String?
+  signature             String?      @db.VarChar(120) // one line shown under this member's posts in chat
   links                 Json?
   isAdmin               Boolean      @default(false)
   tokenVersion          Int          @default(0) // raised to sign out every session of this account (logout, password change)
@@ -95,6 +96,7 @@ model User {
   createdAt             DateTime     @default(now())
 
   messages         Message[]
+  anchorsMade      ConversationAnchor[]
   reactions        Reaction[]
   attachments      Attachment[]
   communityAlbums  CommunityAlbum[]
@@ -287,6 +289,7 @@ model Message {
   discordMessageId String? @unique // set once forwarded to Discord - lets a Discord-side reply resolve back to this message
   kind         String       @default("text") // text | cq | report | poll | ab | clip. contentRaw always holds a plain-text version, so Discord, search and exports keep working
   data         Json?        // the structured part of a non-text message, rebuilt server-side from known fields
+  anchors      ConversationAnchor[]
   pollVotes    PollVote[]
 
   reactions   Reaction[]
@@ -295,6 +298,7 @@ model Message {
 
   @@index([channelId, dayKey])
   @@index([channelId, createdAt])
+  @@index([authorId])
   @@index([deletedAt])
   @@unique([channelId, importedFrom])
 }
@@ -365,6 +369,21 @@ model Attachment {
   @@index([studyId])
 }
 
+// An admin's pick: a message that the album's page lists as "Discussed in". Goes when the message or the album goes.
+model ConversationAnchor {
+  id          Int      @id @default(autoincrement())
+  messageId   Int
+  message     Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  albumId     Int
+  album       Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  createdById Int
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@unique([messageId, albumId])
+  @@index([albumId])
+}
+
 model Album {
   id          Int      @id @default(autoincrement())
   branchId    Int
@@ -389,6 +408,7 @@ model Album {
   collaborators AlbumCollaborator[]
   links         AlbumLink[]
   galleryImages AlbumGalleryImage[]
+  anchors       ConversationAnchor[]
   releasePageId Int?      @unique // the Album Release article (a wiki page the album owns), once one has been written
   releasePage   WikiPage? @relation("AlbumReleasePage", fields: [releasePageId], references: [id], onDelete: SetNull)
 }

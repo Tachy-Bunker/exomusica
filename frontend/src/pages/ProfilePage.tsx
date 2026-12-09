@@ -20,7 +20,12 @@ interface Profile {
   collaboratorProfile?: { slug: string; name: string; role: string; pictureUrl: string | null } | null;
 }
 
-interface Stats { signals: number; trace: number[]; studies: { slug: string; title: string; status: string }[] }
+interface Stats {
+  signals: number;
+  trace: number[];
+  studies: { slug: string; title: string; status: string }[];
+  footprint?: { posts: number; rooms: number; since: string | null };
+}
 
 type RoomFind = { state: "in"; room: { slug: string; name: string } } | { state: "out" } | { state: "hidden" };
 /** Find in room: where this member is right now. Shown on every profile, unless the member has switched their room to Hidden: then nothing is shown to anyone. */
@@ -154,6 +159,13 @@ export function ProfilePage() {
             <div><b>{stats.signals.toLocaleString()}</b><span>Signals</span></div>
             <div><b>{stats.studies.length}</b><span>{stats.studies.length === 1 ? "Study" : "Studies"}</span></div>
           </div>
+          {stats.footprint && stats.footprint.posts > 0 && (
+            <div className="ps-row" data-testid="profile-footprint">
+              <div><b>{stats.footprint.posts.toLocaleString()}</b><span>{stats.footprint.posts === 1 ? "Post" : "Posts"}</span></div>
+              <div><b>{stats.footprint.rooms}</b><span>{stats.footprint.rooms === 1 ? "Room" : "Rooms"}</span></div>
+              <div><b>{stats.footprint.since ? new Date(stats.footprint.since).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }) : "–"}</b><span>Here since</span></div>
+            </div>
+          )}
           <Trace trace={stats.trace} />
           <span className="ps-cap">Signals · last 14 days</span>
           {stats.studies.length > 0 && (

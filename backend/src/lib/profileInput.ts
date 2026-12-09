@@ -36,7 +36,7 @@ function pick(body: unknown, rules: Record<string, Rule>): { data: Record<string
   return { data, bad };
 }
 
-export const memberProfile = (body: unknown) => pick(body, { bio: text(1000), links: cleanLinks });
+export const memberProfile = (body: unknown) => pick(body, { bio: text(1000), signature: text(120), links: cleanLinks });
 export const memberVisualEffects = (body: unknown) => pick(body, { caEnabled: bool, moireEnabled: bool, exclusiveMediaPlayback: bool });
 export const memberNotifications = (body: unknown) => pick(body, {
   notifyWeeklySummary: bool, notifyDailySummary: bool, notifyFollowedReplies: bool, notifyPrivateMessage: bool, notifyNews: bool,

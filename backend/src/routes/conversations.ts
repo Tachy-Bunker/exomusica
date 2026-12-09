@@ -69,10 +69,14 @@ export async function conversationRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { username: string } }>("/api/users/:username/stats", async (req, reply) => {
     const user = await prisma.user.findUnique({ where: { username: req.params.username }, select: { id: true, isGhost: true, deletedAt: true } });
     if (!user || user.isGhost || user.deletedAt) return reply.code(404).send({ error: "no such user" });
-    const [rows, studies] = await Promise.all([
+    const [rows, studies, byRoom] = await Promise.all([
       prisma.$queryRawUnsafe<{ total: number; ago: number | null }[]>(MEMBER_STATS_SQL, user.id),
       prisma.study.findMany({ where: { ownerId: user.id }, orderBy: { updatedAt: "desc" }, take: 50, select: { slug: true, title: true, status: true } }),
+      // the member's footprint: how many posts, in how many rooms, and since when (their first post)
+      prisma.message.groupBy({ by: ["channelId"], where: { authorId: user.id, isDeleted: false }, _count: { _all: true }, _min: { createdAt: true } }),
     ]);
+    const firstPost = byRoom.reduce<Date | null>((best, r) => (r._min.createdAt && (!best || r._min.createdAt < best) ? r._min.createdAt : best), null);
+    const footprint = { posts: byRoom.reduce((n, r) => n + r._count._all, 0), rooms: byRoom.length, since: firstPost ? firstPost.toISOString() : null };
     const trace = new Array<number>(TRACE_DAYS).fill(0);
     let signals = 0;
     for (const r of rows) {
@@ -80,6 +84,6 @@ export async function conversationRoutes(app: FastifyInstance): Promise<void> {
       else if (r.ago >= 0 && r.ago < TRACE_DAYS) trace[TRACE_DAYS - 1 - r.ago] += r.total;
     }
     reply.header("cache-control", "public, max-age=30");
-    return { signals, trace, studies };
+    return { signals, trace, studies, footprint };
   });
 }

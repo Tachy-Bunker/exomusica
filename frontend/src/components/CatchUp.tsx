@@ -14,7 +14,7 @@ export function CatchUp({ reel, onPick, onFirst, onLive, onClose }: { reel: Reel
           <li key={m.id}><button type="button" onClick={() => onPick(m)} data-testid="catchup-pick"><b>{m.authorUsername}</b> {excerpt(m)}</button></li>
         ))}
       </ul>
-      <div className="catchup-actions"><button type="button" className="btn" onClick={onFirst} data-testid="catchup-first">First unread</button><button type="button" className="btn" onClick={onLive}>Skip to live</button></div>
+      <div className="catchup-actions"><button type="button" className="btn" onClick={onFirst} data-testid="catchup-first">Unread messages</button><button type="button" className="btn" onClick={onLive}>Skip to live</button></div>
     </section>
   );
 }

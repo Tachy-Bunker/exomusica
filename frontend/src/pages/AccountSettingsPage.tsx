@@ -28,6 +28,7 @@ interface Me {
   email: string;
   avatarUrl: string | null;
   bio: string | null;
+  signature: string | null;
   links: { label: string; url: string }[] | null;
   collaboratorSlug: string | null;
   caEnabled: boolean;
@@ -134,7 +135,7 @@ export function AccountSettingsPage() {
     if (!me) return;
     await api("/api/account/profile", {
       method: "PATCH",
-      body: JSON.stringify({ bio: me.bio, links: (me.links ?? []).filter((l) => l.label.trim() && l.url.trim()) }),
+      body: JSON.stringify({ bio: me.bio, signature: (me.signature ?? "").trim() || null, links: (me.links ?? []).filter((l) => l.label.trim() && l.url.trim()) }),
     });
     setProfileSaved(true);
     setTimeout(() => setProfileSaved(false), 2000);
@@ -356,6 +357,11 @@ export function AccountSettingsPage() {
       <div className="field">
         <label>Bio</label>
         <textarea rows={3} value={me.bio ?? ""} onChange={(e) => updateMeField({ bio: e.target.value })} />
+      </div>
+      <div className="field">
+        <label htmlFor="account-signature">Signature</label>
+        <input id="account-signature" maxLength={120} value={me.signature ?? ""} onChange={(e) => updateMeField({ signature: e.target.value })} placeholder="One line under your posts in chat" />
+        <span className="home-dim" style={{ fontSize: "0.8rem" }}>{(me.signature ?? "").length}/120 · shows under each of your posts</span>
       </div>
       <div className="field">
         <label>Links</label>

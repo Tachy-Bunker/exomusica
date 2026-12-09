@@ -27,6 +27,7 @@ export interface MessageDTO {
   authorId: number;
   authorUsername: string;
   authorAvatarUrl: string | null;
+  authorSignature: string | null;
   unixTimestamp: number;
   replyToId: number | null;
   replyPreview: { id: number; authorUsername: string; excerpt: string } | null;

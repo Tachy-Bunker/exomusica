@@ -56,6 +56,7 @@ import { Toast } from "./Toast";
 import { createPortal } from "react-dom";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { ChatDock } from "./ChatDock";
+import { ChatBubble } from "./ChatBubble";
 import { NotificationWidget } from "./NotificationWidget";
 import { OnlineOrbs } from "./OnlineOrbs";
 import { useGuestOnline } from "../lib/useGuestOnline";
@@ -475,6 +476,7 @@ export function Layout() {
       <PlayerBar />
       <TrackPreloader />
       <ChatDock />
+      <ChatBubble />
       {(isDesktop || location.pathname === "/" || location.pathname.startsWith("/playlist/") || location.pathname.startsWith("/discussion")) && (
         <div className="crt-overlay" />
       )}

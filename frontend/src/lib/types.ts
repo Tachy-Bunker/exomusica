@@ -24,6 +24,8 @@ export interface MessageDTO {
   authorId: number;
   authorUsername: string;
   authorAvatarUrl: string | null;
+  /** One line the author chose to show under their posts (null when they have none). */
+  authorSignature?: string | null;
   unixTimestamp: number;
   replyToId: number | null;
   replyPreview: { id: number; authorUsername: string; excerpt: string } | null;

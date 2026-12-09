@@ -52,6 +52,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
       username: me.username,
       email: me.email,
       bio: me.bio,
+      signature: me.signature,
       links: me.links,
       collaboratorSlug: me.collaboratorProfile?.slug ?? null,
       volumeNotifications: me.volumeNotifications,
@@ -138,7 +139,7 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.patch<{ Body: Partial<{ bio: string; links: { label: string; url: string }[] }> }>(
+  app.patch<{ Body: Partial<{ bio: string; signature: string; links: { label: string; url: string }[] }> }>(
     "/api/account/profile",
     { preHandler: requireAuth },
     async (req, reply) => {

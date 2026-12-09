@@ -15,7 +15,7 @@ import { cleanKind, optionCountOf, pollTally } from "../lib/chatKinds.js";
 import { fillDiscordIds, forwardMessageToDiscord, sendDiscordDM, triggerDiscordTyping } from "../lib/discordBot.js";
 
 const messageInclude = {
-  author: { select: { username: true, avatarUrl: true, isGhost: true, discordUsername: true, discordUserId: true, linkedUserId: true, linkedUser: { select: { username: true, avatarUrl: true } } } },
+  author: { select: { username: true, avatarUrl: true, signature: true, isGhost: true, discordUsername: true, discordUserId: true, linkedUserId: true, linkedUser: { select: { username: true, avatarUrl: true, signature: true } } } },
   reactions: { include: { emoji: true, user: { select: { username: true } } } },
   attachments: true,
   replyTo: { select: { id: true, contentRaw: true, discordMessageId: true, author: { select: { username: true } } } },

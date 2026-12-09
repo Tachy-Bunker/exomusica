@@ -7399,3 +7399,36 @@ a.sbv2-credit:hover .sbv2-credit-name { text-decoration: underline; }
 
 /* the branch's colour on the donate and merch buttons, where a branch is in view */
 .branch-tint .donate-btn { border-color: var(--branch-accent); }
+
+/* ---- chat: bubble, back, unread line, signatures, track cards, time wheel, anchors (2026-12-09) ---- */
+.chat-bubble { position: fixed; right: 14px; bottom: calc(14px + var(--player-height, 0px)); z-index: 46; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; padding: 0; background: var(--bg-elevated); color: var(--accent-forum); border: 1px solid var(--accent-forum); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.chat-bubble:focus-visible { outline: 2px solid var(--accent-forum); outline-offset: 3px; }
+.chat-bubble-n { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--accent-danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
+.chat-bubble-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-forum); }
+.chat-back { font-size: 0.9rem; padding: 0.1rem 0.5rem; white-space: nowrap; flex-shrink: 0; }
+.unread-rule { display: flex; align-items: center; gap: 0.6rem; margin: 0.7rem 0; color: var(--accent-forum); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.unread-rule::before, .unread-rule::after { content: ""; flex: 1; height: 1px; background: var(--accent-forum); }
+.msg-sig { margin-top: 0.3rem; font-size: 0.8rem; font-style: italic; color: var(--text-dim); }
+.track-card { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.2rem; padding: 0.5rem; max-width: 34rem; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); }
+.track-card-play { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--accent-audio); background: transparent; color: var(--accent-audio); cursor: pointer; font-size: 1rem; }
+.track-card-cover { width: 44px; height: 44px; flex-shrink: 0; object-fit: cover; border-radius: 6px; background: var(--bg-inset); }
+.track-card-meta { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1; }
+.track-card-meta > b, .track-card-meta > span:not(.track-card-bar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-card-bar { display: block; height: 3px; margin-top: 0.3rem; background: var(--border); border-radius: 2px; overflow: hidden; }
+.track-card-bar i { display: block; height: 100%; background: var(--accent-audio); }
+.chat-time-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.6rem; flex-shrink: 0; }
+.chat-time-wheel { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 16rem; }
+.chat-time-wheel input[type="range"] { flex: 1; min-width: 6rem; accent-color: var(--accent-forum); }
+.chat-time-wheel output { font-size: 0.75rem; white-space: nowrap; }
+.anchor-picker { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem; border-top: 1px solid var(--border); }
+.anchor-picker input { min-height: 44px; }
+.anchor-hits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.anchor-hits .btn { width: 100%; text-align: left; min-height: 44px; }
+.discussed { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.discussed-h { font-size: 1rem; margin: 0 0 0.6rem; }
+.discussed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.discussed-item { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 0.5rem; align-items: start; }
+.discussed-item > a { grid-column: 1; grid-row: 1; }
+.discussed-excerpt { grid-column: 1; grid-row: 2; font-size: 0.9rem; color: var(--text-dim); }
+.discussed-item > .btn { grid-column: 2; grid-row: 1; min-height: 44px; }
+@media (hover: none) { .message-menu-trigger { display: none; } }

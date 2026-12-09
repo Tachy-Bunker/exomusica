@@ -4,7 +4,8 @@ import { trackRefIds } from "./trackRefs.js";
 import type { MessageDTO, PlayableTrackDTO } from "./types.js";
 
 type LinkableAuthor = Pick<User, "username" | "avatarUrl" | "isGhost" | "linkedUserId"> & {
-  linkedUser: Pick<User, "username" | "avatarUrl"> | null;
+  signature?: string | null;
+  linkedUser: (Pick<User, "username" | "avatarUrl"> & { signature?: string | null }) | null;
 };
 
 /** Resolves a message's displayed author through a ghost's link, if one is
@@ -12,11 +13,11 @@ type LinkableAuthor = Pick<User, "username" | "avatarUrl" | "isGhost" | "linkedU
  *  resolution keeps working for messages a future Discord bot bridge
  *  creates under the ghost's discordId, without needing per-message
  *  reassignment. */
-function resolveAuthor(author: LinkableAuthor): { username: string; avatarUrl: string | null } {
+function resolveAuthor(author: LinkableAuthor): { username: string; avatarUrl: string | null; signature: string | null } {
   if (author.isGhost && author.linkedUserId && author.linkedUser) {
-    return { username: author.linkedUser.username, avatarUrl: author.linkedUser.avatarUrl };
+    return { username: author.linkedUser.username, avatarUrl: author.linkedUser.avatarUrl, signature: author.linkedUser.signature ?? null };
   }
-  return { username: author.username, avatarUrl: author.avatarUrl };
+  return { username: author.username, avatarUrl: author.avatarUrl, signature: author.signature ?? null };
 }
 
 type MessageWithRelations = Message & {
@@ -62,6 +63,7 @@ function buildMessageDTO(message: MessageWithRelations, embeds: PlayableTrackDTO
     authorId: message.authorId,
     authorUsername: resolvedAuthor.username,
     authorAvatarUrl: resolvedAuthor.avatarUrl,
+    authorSignature: resolvedAuthor.signature,
     unixTimestamp: Math.floor(message.createdAt.getTime() / 1000),
     replyToId: message.replyToId,
     replyPreview: message.replyTo

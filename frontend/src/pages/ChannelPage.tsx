@@ -4,7 +4,7 @@ import { useChatDockStore } from "../lib/chatDockStore";
 import { fireJingle } from "../lib/jingleBus";
 import { VoiceNoteRecorder, type FinishedVoiceNote } from "../components/VoiceNoteRecorder";
 import { uploadChatAttachment, voiceNoteFilename } from "../lib/voiceNoteUpload";
-import { useEffect, useMemo, useRef, useState, useCallback, useContext, createContext, type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useCallback, useContext, createContext, type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useToastStore } from "../lib/toastStore";
@@ -23,13 +23,16 @@ import { freqOf, showFreq } from "../lib/atlas";
 import { fmtClock, PIN_EVENT, pinsByTarget, usePinStore } from "../lib/voicePins";
 import { ChatStrip } from "../components/ChatStrip";
 import { CatchUp } from "../components/CatchUp";
+import { ArchiveCalendar } from "../components/ArchiveCalendar";
+import { ChatTimeWheel } from "../components/ChatTimeWheel";
+import { ChatTrackCard } from "../components/ChatTrackCard";
+import { AnchorPicker } from "../components/AnchorPicker";
 import { catchUp, getSeen, setSeen, type Reel } from "../lib/chatStrip";
 import { EntityPicker } from "../components/EntityPicker";
 import type { Entity } from "../lib/atlas";
 import { exportChatHistory } from "../lib/exportChat";
 import { ExportIcon } from "../components/Icons";
 import { useAuth } from "../lib/auth";
-import { useAudioStore } from "../lib/audioStore";
 import { renderMessageContent } from "../lib/formatMessage";
 import { KindCard } from "../components/MessageCards";
 import { hintFor, parseSlash } from "../lib/chatCommands";
@@ -68,6 +71,13 @@ interface ReplyTarget {
   id: number;
   authorUsername: string;
   excerpt: string;
+  /** unix seconds of the message replied to, so the banner can say when it was (a reply can reach back months) */
+  at?: number;
+}
+
+/** The line where the messages you had not seen begin. */
+function UnreadRule() {
+  return <div className="unread-rule" role="separator" aria-label="Unread messages" data-testid="unread-rule"><span>Unread messages</span></div>;
 }
 
 function upsertMessage(list: MessageDTO[], msg: MessageDTO): MessageDTO[] {
@@ -122,17 +132,24 @@ function MessageMenu({
   onQuote,
   onCopyLink,
   canModerate,
+  openSignal,
 }: {
   message: MessageDTO;
   onDelete: (id: number) => void;
   onQuote: (m: MessageDTO) => void;
   onCopyLink: (m: MessageDTO) => void;
   canModerate: boolean;
+  /** Goes up by one each time the message is right-clicked: opens this menu. */
+  openSignal: number;
 }) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [reacting, setReacting] = useState(false);
+  const [anchoring, setAnchoring] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { if (openSignal) setOpen(true); }, [openSignal]);
+  useEffect(() => { if (!open) setAnchoring(false); }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -156,8 +173,8 @@ function MessageMenu({
 
   return (
     <div className="message-menu" ref={menuRef} onClick={(e) => e.stopPropagation()}>
-      <button className="btn message-menu-trigger" onClick={() => setOpen((v) => !v)} title="More">
-        ⋮
+      <button className="btn message-menu-trigger" onClick={() => setOpen((v) => !v)} title="Message menu" aria-label="Message menu" aria-expanded={open}>
+        ☰
       </button>
       {open && (
         <div className="message-menu-dropdown">
@@ -190,9 +207,18 @@ function MessageMenu({
               onCopyLink(message);
             }}
           >
-            Copy link
+            Copy message URL
           </button>
           {user && <small style={{ display: "block", padding: "0.2rem 0.4rem", color: "var(--text-dim)" }}>Tip: rest on a message and press A for quick actions</small>}
+          {user?.isAdmin && !message.isDeleted && (
+            anchoring ? (
+              <AnchorPicker messageId={message.id} onDone={() => setOpen(false)} />
+            ) : (
+              <button className="btn" style={{ width: "100%", textAlign: "left" }} onClick={() => setAnchoring(true)}>
+                Pin to an album…
+              </button>
+            )
+          )}
           {user?.isAdmin && !message.isDeleted && (!message.kind || message.kind === "text") && (
             <EchoToggle messageId={message.id} onDone={() => setOpen(false)} />
           )}
@@ -226,7 +252,7 @@ function MessageBody({
   onCopyLink: (m: MessageDTO) => void;
 }) {
   const { user } = useAuth();
-  const play = useAudioStore((s) => s.play);
+  const [menuSignal, setMenuSignal] = useState(0);
   const canModerate = !!user && (user.id === message.authorId || user.isAdmin);
   const mentionCache = useMentionResolutionStore((s) => s.cache);
   const resolveMentions = useMentionResolutionStore((s) => s.resolve);
@@ -250,7 +276,7 @@ function MessageBody({
     if (fan?.react) return emojis.slice(0, 6).map((e) => ({ id: `e${e.id}`, label: e.name, glyph: <img src={e.imageUrl} alt="" width={24} height={24} /> }));
     const l: RadialItem[] = [];
     if (user) { l.push({ id: "reply", label: "Reply", glyph: "↩" }); if (emojis.length) l.push({ id: "react", label: "React", glyph: "☺" }); }
-    l.push({ id: "link", label: "Copy link", glyph: "🔗" }, { id: "text", label: "Copy text", glyph: "⧉" });
+    l.push({ id: "link", label: "Copy message URL", glyph: "🔗" }, { id: "text", label: "Copy text", glyph: "⧉" });
     if (links.length) l.push({ id: "pocket", label: "Pocket", glyph: "◧" });
     if (canModerate) l.push({ id: "delete", label: "Delete", glyph: "🗑", danger: true });
     return l;
@@ -276,17 +302,25 @@ function MessageBody({
     onHoldEnd: () => { const f = fanRef.current; const it = f && f.sel >= 0 ? fanItemsRef.current[f.sel] : null; if (it) choose(it); },
     onSwipeRight: pocketIt,
   });
+  // Right-click with a mouse opens the message menu (where "Copy message URL" is). Touch keeps the hold fan.
+  function onRightClick(e: ReactMouseEvent) {
+    gestures.onContextMenu(e);
+    if (coarse || e.defaultPrevented || message.isDeleted) return;
+    if ((e.target as Element).closest("a,button,input,textarea,audio,video,img,pre,code")) return;
+    e.preventDefault();
+    setMenuSignal((n) => n + 1);
+  }
 
   if (message.isDeleted) {
-    return <em style={{ color: "var(--text-dim)" }}>message deleted</em>;
+    return <em style={{ color: "var(--text-dim)" }}>Deleted message</em>;
   }
   const structured = !!message.kind && message.kind !== "text";
 
   return (
-    <div style={{ position: "relative" }} className="msg-gest" ref={gestures.ref} onPointerDown={gestures.onPointerDown} onPointerMove={gestures.onPointerMove} onPointerUp={gestures.onPointerUp} onPointerCancel={gestures.onPointerCancel} onContextMenu={gestures.onContextMenu}>
+    <div style={{ position: "relative" }} className="msg-gest" ref={gestures.ref} onPointerDown={gestures.onPointerDown} onPointerMove={gestures.onPointerMove} onPointerUp={gestures.onPointerUp} onPointerCancel={gestures.onPointerCancel} onContextMenu={onRightClick}>
       <span className="msg-swipe-hint" aria-hidden="true">◧ pocket</span>
       {fan && centre && <RadialMenu x={fan.x} y={fan.y} items={fanItems} sel={fan.sel} onPick={choose} onClose={() => setFan(null)} />}
-      <MessageMenu message={message} onDelete={onDelete} onQuote={onQuote} onCopyLink={onCopyLink} canModerate={canModerate} />
+      <MessageMenu message={message} onDelete={onDelete} onQuote={onQuote} onCopyLink={onCopyLink} canModerate={canModerate} openSignal={menuSignal} />
       {message.replyPreview && (
         <a href={`#m-${message.replyPreview.id}`} style={{ display: "block", fontSize: "0.75rem", color: "var(--text-dim)", marginBottom: "0.2rem" }}>
           ↪ {message.replyPreview.authorUsername}: {message.replyPreview.excerpt}
@@ -294,11 +328,8 @@ function MessageBody({
       )}
       {structured ? <div style={{ paddingRight: "1.6rem" }}><KindCard m={message} onReply={onQuote} /></div> : <div style={{ paddingRight: "1.6rem" }}>{renderMessageContent(message.contentRaw, useContext(LinkClickContext), mentionCache)}</div>}
       {(message.kind === "clip" ? [] : message.embeds).map((track) => (
-        <div className="track-embed" key={track.id} onClick={(e) => e.stopPropagation()}>
-          <button onClick={() => play(track)}>▶</button>
-          <span>
-            {track.title} - <span style={{ color: "var(--text-dim)" }}>{track.albumTitle}</span>
-          </span>
+        <div key={track.id} onClick={(e) => e.stopPropagation()} style={{ marginTop: "0.35rem" }}>
+          <ChatTrackCard track={track} />
         </div>
       ))}
       <MessageAttachments attachments={message.attachments} messageId={message.id} />
@@ -330,6 +361,7 @@ function StandardMessage({
           {message.editedAt && <span>(edited)</span>}
         </div>
         <MessageBody message={message} onDelete={onDelete} onQuote={onQuote} onCopyLink={onCopyLink} />
+        {message.authorSignature && <div className="msg-sig">{message.authorSignature}</div>}
       </div>
     </div>
   );
@@ -372,6 +404,7 @@ function MessageGroup({
             <MessageBody message={m} onDelete={onDelete} onQuote={onQuote} onCopyLink={onCopyLink} />
           </div>
         ))}
+        {group[group.length - 1].authorSignature && <div className="msg-sig">{group[group.length - 1].authorSignature}</div>}
       </div>
     </div>
   );
@@ -468,6 +501,10 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingScrollTo, setPendingScrollTo] = useState<number | null>(null);
+  // the first message you had not seen when this room was opened (live view only)
+  const [unreadFromId, setUnreadFromId] = useState<number | null>(null);
+  // the moment the time wheel asked for, until the archive day that holds it has loaded
+  const pendingTimeRef = useRef<number | null>(null);
 
   const [exportAttachments, setExportAttachments] = useState<{ filename: string; url: string }[] | null>(null);
 
@@ -540,6 +577,22 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
       setMode("day");
     }
     setPendingScrollTo(m.id);
+  }
+  // The time wheel: the archive day that holds the moment (or the nearest day with messages), then the first message at or after it.
+  function jumpToTime(ts: number) {
+    const want = Date.parse(`${new Date(ts).toISOString().slice(0, 10)}T00:00:00Z`);
+    let nearest: string | null = null;
+    for (const d of archiveDays) if (nearest === null || Math.abs(Date.parse(d.day) - want) < Math.abs(Date.parse(nearest) - want)) nearest = d.day;
+    if (nearest === null) return;
+    if (mode === "day" && selectedDay === nearest) {
+      const here = messagesRef.current;
+      const hit = here.find((m) => m.unixTimestamp * 1000 >= ts) ?? here[here.length - 1];
+      if (hit) setPendingScrollTo(hit.id);
+      return;
+    }
+    pendingTimeRef.current = ts;
+    setSelectedDay(nearest);
+    setMode("day");
   }
   useDocumentTitle(channelName ?? "");
   const wsRef = useRef<WebSocket | null>(null);
@@ -648,12 +701,19 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
     setHasMoreOlder(true);
     api<MessageDTO[]>(`/api/channels/${slug}/messages?${params}`).then((data) => {
       setMessages(data);
+      if (pendingTimeRef.current !== null && data.length > 0) {
+        const at = pendingTimeRef.current;
+        pendingTimeRef.current = null;
+        setPendingScrollTo((data.find((m) => m.unixTimestamp * 1000 >= at) ?? data[data.length - 1]).id);
+      }
+      if (mode !== "live") setUnreadFromId(null);
       if (mode === "live" && data.length < 100) setHasMoreOlder(false);
       if (mode === "live" && data.length > 0) {
         const last = data[data.length - 1];
         // where you left off: the reel is worked out from what you had seen before this visit, then "seen" moves up to now
         const seen = getSeen(slug);
         setReel(seen !== null ? catchUp(data, seen, user?.id ?? null) : null);
+        setUnreadFromId(seen !== null ? (data.find((m) => m.id > seen && !m.isDeleted)?.id ?? null) : null);
         setSeen(slug, last.id);
         // Wait a tick for the DOM to actually contain the new messages before scrolling to one.
         requestAnimationFrame(() => {
@@ -947,7 +1007,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
   }
 
   function handleQuote(m: MessageDTO) {
-    setReplyTarget({ id: m.id, authorUsername: m.authorUsername, excerpt: m.contentRaw.slice(0, 80) });
+    setReplyTarget({ id: m.id, authorUsername: m.authorUsername, excerpt: m.contentRaw.slice(0, 80), at: m.unixTimestamp });
     textareaRef.current?.focus();
   }
 
@@ -1128,6 +1188,12 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
         )}
       </div>
 
+      {archiveDays.length > 0 && (
+        <div className="chat-time-row" data-testid="chat-time-row">
+          <ArchiveCalendar archiveDays={archiveDays} selectedDay={mode === "day" ? selectedDay : null} onSelect={(day) => { setSelectedDay(day); setMode("day"); }} label="Browse by day…" />
+          <ChatTimeWheel days={archiveDays} onCommit={jumpToTime} />
+        </div>
+      )}
       {exportAttachments && (
         <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "0.6rem", marginBottom: "0.6rem", maxHeight: 200, overflowY: "auto" }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.3rem" }}>
@@ -1186,10 +1252,18 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
             </div>
           ))
         ) : displayMode === "standard" ? (
-          shownMessages.map((m) => <StandardMessage key={m.id} message={m} onDelete={handleDelete} onQuote={handleQuote} onCopyLink={handleCopyLink} />)
+          shownMessages.map((m) => (
+            <Fragment key={m.id}>
+              {mode === "live" && m.id === unreadFromId && <UnreadRule />}
+              <StandardMessage message={m} onDelete={handleDelete} onQuote={handleQuote} onCopyLink={handleCopyLink} />
+            </Fragment>
+          ))
         ) : (
           groupMessages(shownMessages).map((g) => (
-            <MessageGroup key={g[0].id} group={g} onDelete={handleDelete} onQuote={handleQuote} onCopyLink={handleCopyLink} />
+            <Fragment key={g[0].id}>
+              {mode === "live" && unreadFromId !== null && g.some((m) => m.id === unreadFromId) && <UnreadRule />}
+              <MessageGroup group={g} onDelete={handleDelete} onQuote={handleQuote} onCopyLink={handleCopyLink} />
+            </Fragment>
           ))
         )}
       </div>
@@ -1270,7 +1344,7 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight }: {
           )}
           {replyTarget && (
             <div style={{ fontSize: "0.8rem", color: "var(--text-dim)", display: "flex", gap: "0.4rem", alignItems: "center" }}>
-              Replying to <strong>{replyTarget.authorUsername}</strong>: {replyTarget.excerpt}
+              Replying to <strong>{replyTarget.authorUsername}</strong>{replyTarget.at ? ` · ${new Date(replyTarget.at * 1000).toLocaleString()}` : ""}: {replyTarget.excerpt}
               <button className="btn" style={{ padding: "0 0.4rem" }} onClick={() => setReplyTarget(null)}>
                 ×
               </button>

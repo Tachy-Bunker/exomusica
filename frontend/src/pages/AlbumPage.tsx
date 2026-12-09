@@ -22,6 +22,7 @@ import { parseAutoplay } from "../lib/shareState";
 import { releaseLine } from "../lib/albumRelease";
 import { identityOf } from "../lib/branchIdentity";
 import { AlbumRelease, type ReleasePage } from "../components/AlbumRelease";
+import { DiscussedIn, type Discussed } from "../components/DiscussedIn";
 import { useAuth } from "../lib/auth";
 
 interface TrackWithComposers extends PlayableTrackDTO {
@@ -48,6 +49,11 @@ interface AlbumDetail {
 
 export function AlbumPage() {
   const { slug } = useParams<{ slug: string }>();
+  const [discussed, setDiscussed] = useState<Discussed[]>([]);
+  function loadDiscussed() {
+    if (slug) api<Discussed[]>(`/api/albums/${slug}/discussed`).then(setDiscussed).catch(() => setDiscussed([]));
+  }
+  useEffect(() => { loadDiscussed(); }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
   const lightbox = useLightbox();
@@ -306,6 +312,7 @@ export function AlbumPage() {
         />
         </div>
       )}
+      {discussed.length > 0 && <DiscussedIn items={discussed} isAdmin={!!user?.isAdmin} onChanged={loadDiscussed} />}
       <BranchChatEdge channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onOpen={() => setChatOpen(true)} />
       <BranchChatSheet open={chatOpen} channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onClose={() => setChatOpen(false)} />
     </div>
