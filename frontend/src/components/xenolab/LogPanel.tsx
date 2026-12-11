@@ -31,6 +31,7 @@ export function LogPanel() {
     <div data-testid="log-panel">
       <div className="xl-bar">
         <p className="home-dim xl-bar-text">The Log: what the community has written down about how this all works.</p>
+        <Link className="btn" to="/wiki/glossary">The glossary</Link>
         <Link className="btn" to="/wiki">Open the Log</Link>
       </div>
       <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the Log" aria-label="Search the Log" className="xl-search" />

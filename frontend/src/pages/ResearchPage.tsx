@@ -1,32 +1,42 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { PlotTool } from "../components/xenolab/PlotTool";
-import { PhenomenaPanel } from "../components/xenolab/PhenomenaPanel";
+import { LogPanel } from "../components/xenolab/LogPanel";
 import { StudiesPanel } from "../components/xenolab/StudiesPanel";
 import { SoundAnalyzer } from "../components/SoundAnalyzer";
 import { ChallengesPanel } from "./ChallengesPage";
-import { SamplesPanel } from "./SampleBankPage";
 import { api } from "../lib/api";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { LAB_TABS, parseTab, rememberedTab, rememberTab, type LabTab, type StudyCard } from "../lib/xenolab";
 import { Loading } from "../components/Loading";
 
 const VoiceLab = lazy(() => import("./VoiceLabPage").then((m) => ({ default: m.VoiceLabPage })));
-const Contribute = lazy(() => import("./ContributePage").then((m) => ({ default: m.ContributePage })));
+
+/** Sections that moved: the resources and the submit form live in the Workshop, the phenomena are the glossary in the Log. */
+function movedTo(tab: LabTab, item: string | null): string | null {
+  if (tab === "resources") return `/workshop?tab=resources${item ? `&item=${encodeURIComponent(item)}` : ""}`;
+  if (tab === "contribute") return "/workshop?tab=submit";
+  if (tab === "phenomena") return "/wiki/glossary";
+  return null;
+}
 
 export function ResearchPage() {
   useDocumentTitle("XenoLab");
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = parseTab(params.get("tab"));
+  const moved = movedTo(tab, params.get("item"));
   // With no section named in the address, open the one left open last time in this browser.
   const [remembered] = useState(() => (params.get("tab") ? null : rememberedTab()));
   useEffect(() => { if (remembered && remembered !== "studies") setParams({ tab: remembered }, { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const named = params.get("tab"); if (named) rememberTab(parseTab(named)); }, [params]);
+  useEffect(() => { if (moved) navigate(moved, { replace: true }); }, [moved, navigate]);
+  useEffect(() => { const named = params.get("tab"); if (named && !moved) rememberTab(parseTab(named)); }, [params, moved]);
   // switching section starts that section clean: another section's search or filter doesn't follow along
   const go = (t: LabTab) => { rememberTab(t); setParams(t === "studies" ? {} : { tab: t }, { replace: true }); window.scrollTo({ top: 0 }); };
   const [studies, setStudies] = useState<StudyCard[] | null>(null);
   useEffect(() => { api<StudyCard[]>("/api/studies").then(setStudies).catch(() => setStudies([])); }, []);
 
+  if (moved) return <Loading />;
   return (
     <div className="page-column xl2" data-testid="xenolab-page">
       <header className="xl2-head">
@@ -38,7 +48,9 @@ export function ResearchPage() {
       </nav>
 
       {tab === "studies" && <StudiesPanel studies={studies} />}
-      {tab === "resources" && <SamplesPanel onAnalyze={() => go("analyze")} focusId={Number(params.get("item")) || null} />}
+      {tab === "log" && <LogPanel />}
+      {tab === "open" && <ChallengesPanel focusId={Number(params.get("call")) || null} />}
+      {/* Not listed for now (the user's menu gets them later), but their addresses still open them */}
       {tab === "analyze" && (
         <div>
           <SoundAnalyzer />
@@ -46,9 +58,6 @@ export function ResearchPage() {
         </div>
       )}
       {tab === "effects" && <Suspense fallback={<Loading />}><VoiceLab embedded /></Suspense>}
-      {tab === "phenomena" && <PhenomenaPanel focusSlug={params.get("item")} />}
-      {tab === "open" && <ChallengesPanel focusId={Number(params.get("call")) || null} />}
-      {tab === "contribute" && <Suspense fallback={<Loading />}><Contribute embedded /></Suspense>}
     </div>
   );
 }

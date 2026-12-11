@@ -52,13 +52,13 @@ WITH msgs AS (
 ), studies AS (
   SELECT s."ownerId" AS uid, COUNT(*) AS n FROM "Study" s GROUP BY s."ownerId"
 )
-SELECT u.username, u."avatarUrl", u.bio, u."createdAt", u."upgradeChoice"->>'tint' AS tint,
+SELECT u.username, u."avatarUrl", u.bio, u."createdAt", u."upgradeChoice"->>'tint' AS tint, u."ghostReason"::text AS "ghostReason",
        COALESCE(st.n, 0)::int AS studies,
        COALESCE(ms.n, 0)::int AS messages
 FROM "User" u
 LEFT JOIN msgs ms ON ms.uid = u.id
 LEFT JOIN studies st ON st.uid = u.id
-WHERE u."isGhost" = false AND u."deletedAt" IS NULL
+WHERE u."deletedAt" IS NULL AND (u."isGhost" = false OR u."ghostReason" = 'DISCORD_IMPORT')
 ORDER BY u."createdAt" DESC, u.id DESC
 LIMIT 1000
 `;

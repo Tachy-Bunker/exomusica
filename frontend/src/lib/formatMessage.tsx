@@ -7,6 +7,7 @@ import { parseBlocks, isAudioUrl, isLocalImage } from "./messageBlocks";
 import { VideoEmbed } from "../components/VideoEmbed";
 import { youTubeId } from "./videoEmbed";
 import { isLinkable, linkAttrs } from "./linkSchemes";
+import { glossNodes } from "../components/GlossRef";
 
 function Spoiler({ children }: { children: ReactNode }) {
   const [revealed, setRevealed] = useState(false);
@@ -74,7 +75,7 @@ function renderInline(
   // (e.g. **bold *italic***) can't corrupt the outer loop's position.
   for (const match of text.matchAll(INLINE_PATTERN)) {
     if (match.index === undefined) continue;
-    if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
+    if (match.index > lastIndex) nodes.push(...glossNodes(text.slice(lastIndex, match.index), keyPrefix + '-t' + i));
     const key = `${keyPrefix}-${i++}`;
     const [, bold, italic, underline, strike, code, spoiler, linkText, linkUrl, timestamp, roleId, userId, channelId, emojiName, bareUrl, imgAlt, imgUrl] =
       match;
@@ -149,7 +150,7 @@ function renderInline(
 
     lastIndex = match.index + match[0].length;
   }
-  if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
+  if (lastIndex < text.length) nodes.push(...glossNodes(text.slice(lastIndex), keyPrefix + '-end'));
   return nodes;
 }
 

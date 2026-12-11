@@ -74,21 +74,24 @@ import { resumeAnalyserContextIfNeeded } from "../lib/audioAnalyser";
 import { shortcutsOn } from "../lib/shortcutsPref";
 import { useMonthlyListening } from "../lib/monthlyListen";
 import { saveAppearance } from "../lib/appearanceCache";
+import { GlossPopover } from "./GlossPopover";
+import { preloadGlossary } from "../lib/glossary";
 
 // Pages name themselves with useDocumentTitle. A section that does not gets its name here, after the page has mounted.
-const SECTION_TITLES: [prefix: string, name: string][] = [["/soundbay", "Soundbay"], ["/xenolab", "XenoLab"], ["/telemetry", "Telemetry"], ["/wiki", "Log"]];
+const SECTION_TITLES: [prefix: string, name: string][] = [["/soundbay", "Soundbay"], ["/xenolab", "XenoLab"], ["/workshop", "Workshop"], ["/telemetry", "Telemetry"], ["/wiki", "Log"]];
 
 const NAV_SECTIONS: { section: Section; label: string; to: string; letter: string }[] = [
   { section: "soundbay", label: "Soundbay", to: "/soundbay", letter: "b" },
   { section: "xenolab", label: "XenoLab", to: "/xenolab", letter: "x" },
+  { section: "workshop", label: "Workshop", to: "/workshop", letter: "w" },
   { section: "telemetry", label: "Telemetry", to: "/telemetry", letter: "m" },
-  { section: "log", label: "Log", to: "/wiki", letter: "g" },
 ];
 
 export function Layout() {
   const { user } = useAuth();
   useEffect(() => { useProbeStore.getState().setAllowed(PROBE_VISIBLE && !!user?.isAdmin); }, [user?.isAdmin]);
   useEffect(() => { if (user) void loadChoice(); else applyTint(null); }, [user?.id]);
+  useEffect(() => { preloadGlossary(); }, []);
   useEffect(() => { if (user) void syncJingles(); }, [user?.id]); // each pickup jingle plays once per account, on any device
   const pathname = useLocation().pathname;
   useEffect(() => {
@@ -485,6 +488,7 @@ export function Layout() {
       <TrackPreloader />
       <ChatDock />
       <ChatBubble />
+      <GlossPopover />
       {(isDesktop || location.pathname === "/" || location.pathname.startsWith("/playlist/") || location.pathname.startsWith("/discussion")) && (
         <div className="crt-overlay" />
       )}

@@ -1,7 +1,7 @@
 import { GlossRef } from "../components/GlossRef";
 import { GlossaryList } from "../components/GlossaryList";
 import { MilestoneEmbed } from "../components/MilestoneCard";
-import { splitTerms } from "./glossary";
+import { currentGlossary, splitTerms } from "./glossary";
 import { CiteRef } from "../components/CiteRef";
 import { IMAGE_LINE, parseImageAttrs, isUploadingUrl, type ImageAttrs } from "./images";
 import { ALIGN_OPEN, ALIGN_CLOSE } from "./textEdit";
@@ -67,12 +67,12 @@ const EXTENDED_INLINE =
 function renderInline(text: string, onLinkClick?: (path: string) => void, options?: MarkdownOptions, inLink = false): ReactNode[] {
   const ext = !!options?.extended;
   const spaced = (t: string) => (ext ? t.replace(/\t/g, "\u2003\u2003") : t); // a tab in the middle of a line is a visible gap (two em spaces)
-  const g = options?.glossary;
+  const g = options && "glossary" in options ? options.glossary : currentGlossary();
   const gap = (t: string): ReactNode => {
     if (!g) return spaced(t);
     const parts = splitTerms(t, g);
     if (parts.length === 1 && typeof parts[0] === "string") return spaced(t);
-    return parts.map((p, k) => (typeof p === "string" ? spaced(p) : <GlossRef key={`g${k}`} word={p.word} entry={p.entry} pageSlug={g.pageSlug} />));
+    return parts.map((p, k) => (typeof p === "string" ? spaced(p) : <GlossRef key={'g' + k} word={p.word} entry={p.entry} />));
   };
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
@@ -176,8 +176,7 @@ function hideClassOf(attrs: string | undefined): string {
 
 export function renderMarkdown(markdown: string, onLinkClick?: (path: string) => void, options?: MarkdownOptions): ReactNode {
   const ext = !!options?.extended;
-  options?.glossary?.used.clear(); // each render links the first mention of every term afresh
-  const headOptions = options?.glossary ? { ...options, glossary: null } : options; // headings stay plain
+  const headOptions: MarkdownOptions = { ...options, glossary: null }; // headings stay plain
   const lines = markdown.split("\n");
   const blocks: ReactNode[] = [];
   let listBuffer: string[] = [];

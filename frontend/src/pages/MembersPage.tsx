@@ -106,14 +106,14 @@ export function MembersPage() {
               <article key={m.username} className="sig-card member-card" data-username={m.username}>
                 <Avatar m={m} inChat={inChat.has(m.username)} />
                 <div className="crew-main">
-                  <h3 className="sig-title"><Link className="sig-link uname-color" to={`/u/${encodeURIComponent(m.username)}`}>{m.username}</Link><DmButton username={m.username} /></h3>
-                  <p className="home-dim crew-joined">Joined {monthYear(m.joinedAt)}</p>
+                  <h3 className="sig-title"><Link className="sig-link uname-color" to={`/u/${encodeURIComponent(m.username)}`}>{m.username}</Link>{!m.fromDiscord && <DmButton username={m.username} />}</h3>
+                  <p className="home-dim crew-joined">Joined {monthYear(m.joinedAt)}{m.fromDiscord && " · from Discord"}</p>
                   {m.bio && <p className="crew-bio">{m.bio}</p>}
                   <p className="sig-meta home-dim">
                     {m.studies} {m.studies === 1 ? "study" : "studies"} · {m.messages} {m.messages === 1 ? "message" : "messages"} this month
                   </p>
                 </div>
-                {user && user.username !== m.username && (
+                {user && user.username !== m.username && !m.fromDiscord && (
                   <Link className="btn crew-message" to={`/pms/${encodeURIComponent(m.username)}`} aria-label={`Message ${m.username}`}>Message</Link>
                 )}
               </article>

@@ -16,6 +16,7 @@ import { useIsDesktop } from "../lib/useIsDesktop";
 import { recordVisit } from "../lib/visits";
 import { BranchIntroOverlay } from "../components/BranchIntroOverlay";
 import { isTypingTarget } from "../lib/isTypingTarget";
+import { glossNodes } from "../components/GlossRef";
 
 export function BranchPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -113,7 +114,7 @@ export function BranchPage() {
         <h1>{branch.name}</h1>
         {GAME_RELEASED && <p style={{ margin: "0 0 .4rem" }}><Link to={`/branch/${branch.slug}/room`} data-testid="branch-room-link">Walk into this room (3D)</Link> · <label style={{ fontSize: "0.85rem" }}><input type="checkbox" data-testid="rooms-first" checked={rooms3d} onChange={(e) => { setRoomsFirst(e.target.checked); setRooms3d(e.target.checked); }} /> Open branches as 3D rooms</label></p>}
         <FeedLink href={`/api/feed/branch/${branch.slug}`} title={`${branch.name} — new work`} />
-        {branch.description && <p style={{ color: "var(--text-dim)", maxWidth: 640 }}>{branch.description}</p>}
+        {branch.description && <p style={{ color: "var(--text-dim)", maxWidth: 640 }}>{glossNodes(branch.description, "branch")}</p>}
       </div>
 
       {!isDesktop && branch.channel && (

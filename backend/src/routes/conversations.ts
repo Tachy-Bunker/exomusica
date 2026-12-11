@@ -67,8 +67,8 @@ export async function conversationRoutes(app: FastifyInstance): Promise<void> {
   });
   // One member's public footprint: Signals (messages in public chats), a 14-day trace, and the studies they own.
   app.get<{ Params: { username: string } }>("/api/users/:username/stats", async (req, reply) => {
-    const user = await prisma.user.findUnique({ where: { username: req.params.username }, select: { id: true, isGhost: true, deletedAt: true } });
-    if (!user || user.isGhost || user.deletedAt) return reply.code(404).send({ error: "no such user" });
+    const user = await prisma.user.findUnique({ where: { username: req.params.username }, select: { id: true, isGhost: true, ghostReason: true, deletedAt: true } });
+    if (!user || (user.isGhost && user.ghostReason !== "DISCORD_IMPORT") || user.deletedAt) return reply.code(404).send({ error: "no such user" });
     const [rows, studies, byRoom] = await Promise.all([
       prisma.$queryRawUnsafe<{ total: number; ago: number | null }[]>(MEMBER_STATS_SQL, user.id),
       prisma.study.findMany({ where: { ownerId: user.id }, orderBy: { updatedAt: "desc" }, take: 50, select: { slug: true, title: true, status: true } }),

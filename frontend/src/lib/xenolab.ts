@@ -1,18 +1,16 @@
 // XenoLab's sections. The address says which one is open (?tab=), so each can be linked and the back button works.
-export type LabTab = "studies" | "resources" | "analyze" | "effects" | "phenomena" | "open" | "contribute";
+export type LabTab = "studies" | "open" | "log" | "analyze" | "effects" | "resources" | "contribute" | "phenomena";
+/** The tabs on the page. Analyze and Effects are not listed (the user's menu gets them later), but their addresses still open them. */
 export const LAB_TABS: { id: LabTab; label: string }[] = [
   { id: "studies", label: "Studies" },
-  { id: "contribute", label: "Contribute" },
-  { id: "resources", label: "Resources" },
-  { id: "analyze", label: "Analyze" },
-  { id: "effects", label: "Effects" },
-  { id: "phenomena", label: "Phenomena" },
   { id: "open", label: "Open calls" },
+  { id: "log", label: "Log" },
 ];
 // Addresses from before the tabs were renamed keep working.
-const OLD_TABS: Record<string, LabTab> = { overview: "studies", samples: "resources", voice: "effects", challenges: "open", log: "studies" };
+const OLD_TABS: Record<string, LabTab> = { overview: "studies", samples: "resources", voice: "effects", challenges: "open" };
+const ALL_TABS: LabTab[] = ["studies", "open", "log", "analyze", "effects", "resources", "contribute", "phenomena"];
 export function parseTab(value: string | null): LabTab {
-  if (LAB_TABS.some((t) => t.id === value)) return value as LabTab;
+  if (ALL_TABS.includes(value as LabTab)) return value as LabTab;
   return (value && OLD_TABS[value]) || "studies";
 }
 

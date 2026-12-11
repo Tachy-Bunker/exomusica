@@ -118,6 +118,7 @@ const NotificationsAdminPage = lazy(() => import("./pages/admin/NotificationsAdm
 const GuideAssetsAdminPage = lazy(() => import("./pages/admin/GuideAssetsAdminPage").then((m) => ({ default: m.GuideAssetsAdminPage })));
 const CommunitySpotlightAdminPage = lazy(() => import("./pages/admin/CommunitySpotlightAdminPage").then((m) => ({ default: m.CommunitySpotlightAdminPage })));
 import { useIsDesktop } from "./lib/useIsDesktop";
+import { WorkshopPage } from "./pages/WorkshopPage";
 
 /** The old address of Telemetry: same page, same filters in the address. */
 function ConversationsRedirect() {
@@ -173,12 +174,13 @@ export default function App() {
             <Route path="jam/:code" element={<JamPage />} />
             <Route path="studies" element={<Navigate to="/xenolab?tab=studies" replace />} />
             <Route path="lab/voice" element={<Suspense fallback={null}><VoiceLabPage /></Suspense>} />
-            <Route path="contribute" element={<Navigate to="/xenolab?tab=contribute" replace />} />
+            <Route path="contribute" element={<Navigate to="/workshop?tab=submit" replace />} />
             <Route path="listen" element={<ListenPage />} />
             <Route path="merch" element={<Suspense fallback={null}><MerchHomePage /></Suspense>} />
             <Route path="merch/cart" element={<Suspense fallback={null}><MerchCartPage /></Suspense>} />
             <Route path="merch/product/:slug" element={<Suspense fallback={null}><MerchProductPage /></Suspense>} />
             <Route path="merch/:slug" element={<Suspense fallback={null}><MerchCategoryPage /></Suspense>} />
+              <Route path="workshop" element={<WorkshopPage />} />
               <Route path="xenolab" element={<ResearchPage />} />
               <Route path="research" element={<Navigate to="/xenolab" replace />} />
               <Route path="soundbay" element={<SoundbayPage />} />
@@ -202,7 +204,7 @@ export default function App() {
             <Route path="community-album/:slug" element={<CommunityAlbumPage />} />
             <Route path="cult" element={<CommunityPage />} />
             <Route path="my-music" element={<MyMusicPage />} />
-            <Route path="sample-bank" element={<Navigate to="/xenolab?tab=resources" replace />} />
+            <Route path="sample-bank" element={<Navigate to="/workshop?tab=resources" replace />} />
             <Route path="challenges" element={<Navigate to="/xenolab?tab=open" replace />} />
             <Route path="resource/:id" element={<ResourcePage />} />
             <Route path="open-call/:id" element={<OpenCallRedirect />} />

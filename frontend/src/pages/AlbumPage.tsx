@@ -27,6 +27,7 @@ import { BranchChatInline } from "../components/BranchChatInline";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 import { useAuth } from "../lib/auth";
+import { glossNodes } from "../components/GlossRef";
 
 interface TrackWithComposers extends PlayableTrackDTO {
   composers: { id: number; name: string; slug: string | null; roles?: string[] }[];
@@ -156,7 +157,7 @@ export function AlbumPage() {
         </div>
       </div>
 
-      {album.description && <p style={{ marginTop: "1.2rem" }}>{album.description}</p>}
+      {album.description && <p style={{ marginTop: "1.2rem" }}>{glossNodes(album.description, "album")}</p>}
       {album.contentMarkdown && <div style={{ marginTop: "1rem" }}>{renderMarkdown(album.contentMarkdown, navigate)}</div>}
 
       {album.gallery.length > 0 && (
