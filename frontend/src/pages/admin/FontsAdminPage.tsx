@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { useCustomFont } from "../../lib/useCustomFont";
+import { TreeLayoutSection } from "./TreeLayoutSection";
 
 interface Font {
   id: number;
@@ -454,6 +455,8 @@ export function FontsAdminPage() {
         </select>
         <button className="btn btn-primary" onClick={saveBubble} style={{ marginTop: "0.4rem" }}>Save the bubble room</button>
       </div>
+
+      <TreeLayoutSection />
 
       <div className="field" style={{ maxWidth: 420 }}>
         <label>Chat-open sound</label>

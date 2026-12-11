@@ -103,7 +103,7 @@ export function MembersPage() {
         <>
           <div className="space-grid" data-testid="members-list">
             {shown.slice(0, limit).map((m) => (
-              <article key={m.username} className="crew-card" data-username={m.username}>
+              <article key={m.username} className="sig-card member-card" data-username={m.username}>
                 <Avatar m={m} inChat={inChat.has(m.username)} />
                 <div className="crew-main">
                   <h3 className="sig-title"><Link className="sig-link uname-color" to={`/u/${encodeURIComponent(m.username)}`}>{m.username}</Link><DmButton username={m.username} /></h3>

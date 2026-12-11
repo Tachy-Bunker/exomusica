@@ -1,20 +1,28 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useChatDockStore } from "../lib/chatDockStore";
 import { useHome } from "../lib/home";
 import { identityOf, isHexColor } from "../lib/branchIdentity";
 import { type Conversation, type ConversationKind } from "../lib/spaceHubs";
+import { categoryOf, columnOf, useReelLayoutStore, type ReelLayout } from "../lib/reelLayout";
 
-// Every chat as a reel of text, by category. The middle one is the chat under the hand: drag the reel (anywhere that is not a
-// button) to bring the others past it, or pull the hand along the bar below, and let go to choose the chat in the middle.
+// Every chat as a reel of text, by category, in the columns the admin chose. The middle one is the chat under the hand: drag the reel
+// (anywhere that is not a button) to bring the others past it, or pull the hand along the bar below, and let go to choose the chat in
+// the middle. The chat in the middle is shown in brackets.
 
-const HEAD_H = 34, ROW_H = 24, GAP = 14;
 /** How far the reel bends away from the middle: far rows shrink and fade, so a few chats read at a time. */
 const BEND = 0.0045;
 const HAND_GAIN = 3.2;
+/** The font is as big as the widest name lets it be in one column, within these sizes (px). */
+const MIN_FONT = 11, MAX_FONT = 40;
+/** Room in a column, in ems, beside the name: the kind icon and its gap, and some air on both sides. */
+const ICON_EM = 1.45, AIR_EM = 2.2;
 
-interface HeadRow { kind: "head"; key: string; label: string; count: number; y: number; h: number }
-interface ChatRow { kind: "chat"; key: string; conv: Conversation; color: string; hue: number; y: number; h: number }
+interface Metrics { row: number; head: number; gap: number }
+interface HeadRow { kind: "head"; key: string; label: string; count: number; col: number; y: number; h: number }
+interface ChatRow { kind: "chat"; key: string; conv: Conversation; color: string; hue: number; col: number; y: number; h: number }
 type Row = HeadRow | ChatRow;
+
+const measurer = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
 
 /** Hue in degrees (0 to 360) of a colour, so the chats of one category can be arranged next to their nearest colours. */
 function hueOf(color: string): number {
@@ -30,40 +38,50 @@ function hueOf(color: string): number {
   return (h * 60 + 360) % 360;
 }
 
-const CATEGORY_OF = (c: Conversation): string => (c.branch ? "Branches" : c.kind === "study" ? "Studies" : c.kind === "question" ? "Questions" : c.category?.trim() || "Topics");
+/** The biggest font size (px) at which the widest chat name, with its brackets and icon, fits one column. */
+export function fitFontPx(columnWidth: number, names: string[], family: string): number {
+  if (!measurer || columnWidth <= 0 || names.length === 0) return 14;
+  measurer.font = `500 100px ${family}`;
+  let widest = 0;
+  for (const n of names) widest = Math.max(widest, measurer.measureText(`[ ${n} ]`).width);
+  const em = widest / 100 + ICON_EM + AIR_EM;
+  return Math.max(MIN_FONT, Math.min(MAX_FONT, columnWidth / em));
+}
 
-/** The rows of the reel: each category's heading, then its chats in colour order (the branch's own colour, or the chat's own). */
-export function buildReel(list: Conversation[], branchColor: Map<string, string | null>): { rows: Row[]; total: number } {
+/** The rows of the reel: each category's heading, then its chats in colour order, in the column the layout gives the category. */
+export function buildReel(list: Conversation[], branchColor: Map<string, string | null>, layout: ReelLayout, m: Metrics): { rows: Row[]; chats: ChatRow[] } {
   const groups = new Map<string, Conversation[]>();
   for (const c of list) {
-    const k = CATEGORY_OF(c);
+    const k = categoryOf(c);
     const bucket = groups.get(k) ?? [];
     bucket.push(c);
     groups.set(k, bucket);
   }
   const names = [...groups.keys()].sort((a, b) => (a === "Branches" ? -1 : b === "Branches" ? 1 : a.localeCompare(b)));
+  const ys = Array.from({ length: layout.columns }, () => 0);
   const rows: Row[] = [];
-  let y = 0;
   for (const name of names) {
+    const col = columnOf(name, layout);
     const chats = (groups.get(name) ?? []).map((c) => {
       const color = identityOf({ slug: c.branch?.slug ?? c.slug, color: c.branch ? branchColor.get(c.branch.slug) ?? null : null, glyph: null, seed: false }).color;
       return { conv: c, color, hue: hueOf(color) };
     }).sort((a, b) => a.hue - b.hue || a.conv.name.localeCompare(b.conv.name));
-    rows.push({ kind: "head", key: `h:${name}`, label: name, count: chats.length, y, h: HEAD_H });
-    y += HEAD_H;
+    rows.push({ kind: "head", key: `h:${name}`, label: name, count: chats.length, col, y: ys[col], h: m.head });
+    ys[col] += m.head;
     for (const ch of chats) {
-      rows.push({ kind: "chat", key: ch.conv.slug, conv: ch.conv, color: ch.color, hue: ch.hue, y, h: ROW_H });
-      y += ROW_H;
+      rows.push({ kind: "chat", key: ch.conv.slug, conv: ch.conv, color: ch.color, hue: ch.hue, col, y: ys[col], h: m.row });
+      ys[col] += m.row;
     }
-    y += GAP;
+    ys[col] += m.gap;
   }
-  return { rows, total: y };
+  const chats = rows.filter((r): r is ChatRow => r.kind === "chat");
+  return { rows, chats };
 }
 
 /** A small icon for the kind of chat, drawn in the chat's colour. */
 export function KindIcon({ kind, color, level }: { kind: ConversationKind; color: string; level: number }) {
   const style = { color, opacity: 0.55 + level * 0.11 } as CSSProperties;
-  const common = { width: 14, height: 14, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinejoin: "round" as const, "aria-hidden": true, style };
+  const common = { width: "1em", height: "1em", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinejoin: "round" as const, "aria-hidden": true, style, className: "tr-icon" };
   if (kind === "branch") return <svg {...common}><circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="2" fill="currentColor" /></svg>;
   if (kind === "study") return <svg {...common}><path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="currentColor" fillOpacity="0.35" /></svg>;
   if (kind === "question") return <svg {...common}><path d="M8 1.5 14.5 14h-13Z" fill="currentColor" fillOpacity="0.35" /><path d="M6.4 11.2h3.2" /></svg>;
@@ -79,27 +97,20 @@ function Hand() {
   );
 }
 
-export function TreeReel({ conversations, onPicked, variant = "page" }: { conversations: Conversation[]; onPicked?: () => void; variant?: "page" | "overlay" }) {
+export function TreeReel({ conversations, onPicked, variant = "page" }: { conversations: Conversation[]; onPicked?: () => void; variant?: "page" | "overlay" | "dock" }) {
   const { home } = useHome();
+  const layout = useReelLayoutStore((s) => s.layout);
   const branchColor = useMemo(() => new Map((home?.branches ?? []).map((b) => [b.slug, isHexColor(b.color) ? b.color : null])), [home]);
-  const { rows, total } = useMemo(() => buildReel(conversations, branchColor), [conversations, branchColor]);
-  const chats = useMemo(() => rows.filter((r): r is ChatRow => r.kind === "chat"), [rows]);
-  const [pos, setPos] = useState(() => (chats[0] ? chats[0].y + ROW_H / 2 : 0));
-  const [viewH, setViewH] = useState(0);
   const view = useRef<HTMLDivElement>(null);
-  const posRef = useRef(pos);
-  posRef.current = pos;
-  const drag = useRef<{ y: number; start: number; moved: boolean; lastY: number; lastT: number; v: number } | null>(null);
-  const suppressClick = useRef(false);
-  const anim = useRef(0);
-  const [handX, setHandX] = useState(0);
-  const [barW, setBarW] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const [family, setFamily] = useState("sans-serif");
+  const [barW, setBarW] = useState(0);
 
   useEffect(() => {
     const el = view.current;
     if (!el) return;
-    const measure = () => setViewH(el.clientHeight);
+    const measure = () => { setBox({ w: el.clientWidth, h: el.clientHeight }); setFamily(getComputedStyle(el).fontFamily || "sans-serif"); };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
@@ -116,6 +127,19 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  const columns = layout.columns;
+  const fs = useMemo(() => fitFontPx(box.w / columns, conversations.map((c) => c.name), family), [box.w, columns, conversations, family]);
+  const metrics = useMemo<Metrics>(() => ({ row: fs * 1.75, head: fs * 1.6, gap: fs * 1.2 }), [fs]);
+  const { rows, chats } = useMemo(() => buildReel(conversations, branchColor, layout, metrics), [conversations, branchColor, layout, metrics]);
+  const viewH = box.h;
+  const [pos, setPos] = useState(() => (chats[0] ? chats[0].y + chats[0].h / 2 : 0));
+  const posRef = useRef(pos);
+  posRef.current = pos;
+  const drag = useRef<{ y: number; start: number; moved: boolean; lastY: number; lastT: number; v: number } | null>(null);
+  const suppressClick = useRef(false);
+  const anim = useRef(0);
+  const [handX, setHandX] = useState(0);
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
 
   /** The chat nearest the middle, and its distance from the middle. */
@@ -208,12 +232,21 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
     window.addEventListener("pointercancel", up);
   }
 
-  function key(e: React.KeyboardEvent) {
-    const idx = chats.findIndex((c) => c === current);
+  // Up and down stay in the column; left and right go to the neighbouring column at the same height.
+  function key(e: ReactKeyboardEvent) {
+    if (!current) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const next = chats[Math.max(0, Math.min(chats.length - 1, idx + (e.key === "ArrowDown" ? 1 : -1)))];
+      const inCol = chats.filter((c) => c.col === current.col);
+      const i = inCol.indexOf(current);
+      const next = inCol[Math.max(0, Math.min(inCol.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
       if (next) glide(next.y + next.h / 2, 160);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const target = current.col + (e.key === "ArrowRight" ? 1 : -1);
+      let best: ChatRow | null = null, bd = Infinity;
+      for (const c of chats) if (c.col === target) { const d = Math.abs(c.y - current.y); if (d < bd) { bd = d; best = c; } }
+      if (best) glide(best.y + best.h / 2, 160);
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       choose(current);
@@ -221,16 +254,16 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
   }
 
   const middle = viewH / 2;
+  const colW = 100 / columns;
   return (
     <div className={`tr tr-${variant}`} data-testid="tree-reel">
-      <div className="tr-view" ref={view} onPointerDown={down} tabIndex={0} onKeyDown={key} role="listbox" aria-label="All chats, by category. Drag to browse; pull the hand, or press Enter, to choose the chat in the middle.">
-        <div className="tr-middle" aria-hidden="true" />
+      <div className="tr-view" ref={view} onPointerDown={down} onDragStart={(e) => e.preventDefault()} tabIndex={0} onKeyDown={key} role="listbox" aria-label="All chats, by category. Drag to browse; pull the hand, or press Enter, to choose the chat in the middle.">
         {rows.map((r) => {
           const d = r.y + r.h / 2 - pos;
           const sy = d / (1 + BEND * Math.abs(d));
           const s = 1 / (1 + BEND * Math.abs(d));
-          const op = Math.max(0.14, 1 - Math.abs(d) / 640);
-          const style = { transform: `translate3d(0, ${middle + sy - r.h / 2}px, 0) scale(${s})`, opacity: op } as CSSProperties;
+          const op = Math.max(0.14, 1 - Math.abs(d) / (fs * 28));
+          const style = { left: `${r.col * colW}%`, width: `${colW}%`, height: r.h, fontSize: fs, transform: `translate3d(0, ${middle + sy - r.h / 2}px, 0) scale(${s})`, opacity: op } as CSSProperties;
           if (r.kind === "head") return <div key={r.key} className="tr-head" style={style}>{r.label} <span>{r.count}</span></div>;
           const isCurrent = current?.key === r.key;
           return (
@@ -247,7 +280,7 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
         <button type="button" className="tr-hand" style={{ transform: `translate(calc(-50% + ${handX}px), -50%)` }} onPointerDown={handDown} aria-label="Pull to choose the chat in the middle" tabIndex={-1}>
           <Hand />
         </button>
-        <span className="tr-current">{current ? `${current.conv.name}` : ""}</span>
+        <span className="tr-current">{current ? current.conv.name : ""}</span>
       </div>
     </div>
   );

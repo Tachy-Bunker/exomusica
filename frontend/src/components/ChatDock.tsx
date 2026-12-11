@@ -8,6 +8,7 @@ import { ChannelPage } from "../pages/ChannelPage";
 import { useFixedPortalRoot } from "../lib/useFixedPortalRoot";
 import { DialRail } from "./DialRail";
 import { RoomSwitcher, WHISPER } from "./RoomSwitcher";
+import { DockTree } from "./TreeOverlay";
 import { useDialPulse, useDialSync } from "../lib/dialPulse";
 import { isTypingTarget } from "../lib/isTypingTarget";
 import { dialOrder, tune } from "../lib/rooms";
@@ -15,7 +16,7 @@ import { dialOrder, tune } from "../lib/rooms";
 /** The chat dock: a side panel on a desktop, a sheet over the page on a phone. The chat bubble (ChatBubble) reopens it. */
 export function ChatDock() {
   const isDesktop = useIsDesktop();
-  const { openChannelSlug, collapsed, width, close, toggleCollapse, setWidth, sheetOpen } = useChatDockStore();
+  const { openChannelSlug, collapsed, width, close, toggleCollapse, setWidth, sheetOpen, treeOpen, closeTree } = useChatDockStore();
   const dragging = useRef(false);
   const portalRoot = useFixedPortalRoot();
   const switcherOpen = useChatDockStore((s) => s.switcherOpen);
@@ -115,7 +116,11 @@ export function ChatDock() {
       <div onMouseDown={startResize} title="Drag to resize" className="dock-resize-handle" />
       <DialRail />
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "0.4rem 0.6rem 0.6rem" }}>
-        <ChannelPage channelSlug={openChannelSlug} fillHeight dock={{ mobile: false, onCollapse: toggleCollapse, onClose: close }} />
+        {/* The room stays mounted while the tree is open: its draft and its place in the chat are kept */}
+        <div style={{ flex: 1, minHeight: 0, display: treeOpen ? "none" : "flex", flexDirection: "column" }}>
+          <ChannelPage channelSlug={openChannelSlug} fillHeight dock={{ mobile: false, onCollapse: toggleCollapse, onClose: close }} />
+        </div>
+        {treeOpen && <DockTree onBack={closeTree} />}
       </div>
     </div>,
     portalRoot,

@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { Loading } from "../components/Loading";
 import { ResourceEditor } from "../components/ResourceEditor";
 import { DonationLine, ResourceMedia, ResourcePreview, UnlockBox } from "../components/ResourceParts";
-import type { ResourceItem } from "../lib/resources";
+import { downloadAttrs, kindWord, type ResourceItem } from "../lib/resources";
 
 /** Raw material to build with. Lives in XenoLab's Resources tab. A resource's card plays its listen, can be sent to the Analyzer, and (for its author or an admin) edited here or on its own page. */
 export function SamplesPanel({ onAnalyze, focusId = null }: { onAnalyze: () => void; focusId?: number | null }) {
@@ -87,7 +87,7 @@ export function SamplesPanel({ onAnalyze, focusId = null }: { onAnalyze: () => v
   }
 
   async function analyze(item: ResourceItem) {
-    if (!item.fileUrl) return;
+    if (!item.fileUrl || item.linked) return;
     setBusyId(item.id); setError(null);
     try {
       const res = await fetch(item.fileUrl);
@@ -142,18 +142,18 @@ export function SamplesPanel({ onAnalyze, focusId = null }: { onAnalyze: () => v
               {item.cover && <img className="xl-cover" src={item.cover} alt="" loading="lazy" />}
               <div className="xl-card-top">
                 <b><Link to={`/resource/${item.id}`}>{item.title}</Link></b>
-                <span className="home-dim"><Username name={item.owner} /> · {item.kind.toLowerCase()}{item.paid && <> · <span className={`res-badge${item.locked ? "" : " open"}`}>{item.locked ? (item.price ? `paid · ${item.price}` : "paid") : "unlocked"}</span></>}{item.donationware && <> · <span className="res-badge open">donationware</span></>}</span>
+                <span className="home-dim"><Username name={item.owner} />{kindWord(item) && <> · {kindWord(item)}</>}{item.paid && <> · <span className={`res-badge${item.locked ? "" : " open"}`}>{item.locked ? (item.price ? `paid · ${item.price}` : "paid") : "unlocked"}</span></>}{item.donationware && <> · <span className="res-badge open">donationware</span></>}</span>
               </div>
               {item.description && <p className="xl-card-text">{item.description}</p>}
               {item.gallery && item.gallery.length > 0 && <div className="res-gallery">{item.gallery.map((g) => <ResourceMedia key={g} url={g} className="res-thumb" />)}</div>}
-              {!(item.kind === "AUDIO" && item.fileUrl) && <ResourcePreview item={item} />}
-              {item.kind === "AUDIO" && item.fileUrl && <audio controls preload="none" src={item.fileUrl} className="xl-audio" aria-label={`Preview ${item.title}`} />}
+              {!(item.kind === "AUDIO" && item.fileUrl && !item.linked) && <ResourcePreview item={item} />}
+              {item.kind === "AUDIO" && item.fileUrl && !item.linked && <audio controls preload="none" src={item.fileUrl} className="xl-audio" aria-label={`Preview ${item.title}`} />}
               {item.tags.length > 0 && <div className="xl-chips">{item.tags.map((t) => <button key={t} className="xl-chip" onClick={() => setTagFilter(t)}>{t}</button>)}</div>}
               <DonationLine item={item} />
               {item.locked && <UnlockBox item={item} balance={balance} signedIn={!!user} onUnlocked={(url) => unlock(item.id, url)} onSpent={setBalance} />}
               <div className="xl-card-actions">
-                {item.fileUrl && <a className="btn" href={item.fileUrl} download={item.filename}>Download</a>}
-                {item.kind === "AUDIO" && item.fileUrl && <button className="btn" disabled={busyId === item.id} onClick={() => analyze(item)}>{busyId === item.id ? "Loading…" : "Analyze"}</button>}
+                {item.fileUrl && <a className="btn" href={item.fileUrl} {...downloadAttrs(item)}>{item.linked ? "Open the download" : "Download"}</a>}
+                {item.kind === "AUDIO" && item.fileUrl && !item.linked && <button className="btn" disabled={busyId === item.id} onClick={() => analyze(item)}>{busyId === item.id ? "Loading…" : "Analyze"}</button>}
                 <button className="btn" onClick={() => void copyLink(item.id)} aria-label={`Copy a link to ${item.title}`}>{copied === item.id ? "Link copied" : "Copy link"}</button>
                 <Link className="btn" to={`/resource/${item.id}`}>Open the page</Link>
                 {item.canEdit && <button className="btn" aria-expanded={editingId === item.id} onClick={() => setEditingId(editingId === item.id ? null : item.id)}>{editingId === item.id ? "Close editing" : "Edit"}</button>}

@@ -8,6 +8,7 @@ export interface ResourceItem {
   kind: string;
   fileUrl: string | null; // null while a paid resource is still locked
   filename: string;
+  linked?: boolean; // the download is a link to another page (a releases page), not an uploaded file
   paid?: boolean;
   locked?: boolean;
   price?: string | null;
@@ -24,6 +25,16 @@ export interface ResourceItem {
   article?: string | null;
   createdAt?: string;
 }
+
+/** The kind shown after the owner's name: a link when the download is one, otherwise the file's kind. "other" (a file that is none of the known kinds) is not shown. */
+export function kindWord(item: { kind: string; linked?: boolean }): string | null {
+  if (item.linked) return "link";
+  return item.kind === "OTHER" ? null : item.kind.toLowerCase();
+}
+
+/** A download button's link attributes: an uploaded file downloads, a link opens in a new tab. */
+export const downloadAttrs = (item: { linked?: boolean; filename: string }) =>
+  item.linked ? { target: "_blank", rel: "noopener noreferrer" } : { download: item.filename };
 
 export const isVideoAddress = (u: string): boolean => /\.(mp4|m4v|webm|mov|ogv)(?:[?#][^\s]*)?$/i.test(u);
 

@@ -1159,12 +1159,17 @@ export function ChannelPage({ channelSlug, fillHeight, parentControlsHeight, doc
         {(!isMobileWindow || isChatFullscreen) && (
           <>
             {dock?.mobile && <button className="btn chat-back" onClick={dock.onCollapse} aria-label="Collapse the chat" title="Collapse the chat" data-testid="dock-back">←</button>}
-            <TopicSwitcher label={channelName ?? undefined} />
-            {channelBranch && branchHref(channelBranch.slug) !== location.pathname + location.search && (
-              <Link className="tether" to={branchHref(channelBranch.slug)} draggable onDragStart={(e) => dragPayload(e, channelBranch.name, branchHref(channelBranch.slug))} title={`This room belongs to ${channelBranch.name}`} data-testid="tether">
-                <TypeGlyph type="branch" size={14} /><b>{channelBranch.name}</b><i>{showFreq(freqOf("branch", channelBranch.slug))}</i>
-              </Link>
-            )}
+            <TopicSwitcher
+              label={channelName ?? undefined}
+              inDock={!!dock && !dock.mobile}
+              branch={channelBranch && branchHref(channelBranch.slug) !== location.pathname + location.search ? {
+                name: channelBranch.name,
+                href: branchHref(channelBranch.slug),
+                icon: <TypeGlyph type="branch" size={14} />,
+                freq: showFreq(freqOf("branch", channelBranch.slug)),
+                onDragStart: (e) => dragPayload(e, channelBranch.name, branchHref(channelBranch.slug)),
+              } : undefined}
+            />
             {isDesktop && (
               <button className="btn" onClick={popOutChat} title="Open in a floating window">
                 ↗ Pop out

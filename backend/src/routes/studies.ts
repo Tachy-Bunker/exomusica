@@ -267,8 +267,9 @@ export async function studiesRoutes(app: FastifyInstance): Promise<void> {
     const q = (req.query.q ?? "").trim();
     if (q.length < 2) return [];
     const [tracks, community] = await Promise.all([
-      prisma.track.findMany({ where: { title: { contains: q, mode: "insensitive" } }, take: 12, orderBy: { id: "desc" }, select: { id: true, title: true, fileUrl: true, album: { select: { title: true } } } }),
-      prisma.communityTrack.findMany({ where: { title: { contains: q, mode: "insensitive" }, attachmentId: { not: null } }, take: 12, orderBy: { id: "desc" }, select: { id: true, title: true, attachment: { select: { storagePath: true } }, album: { select: { title: true } } } }),
+      prisma.track.findMany({ where: { OR: [{ title: { contains: q, mode: "insensitive" } }, { album: { title: { contains: q, mode: "insensitive" } } }] }, take: 12, orderBy: { id: "desc" }, select: { id: true, title: true, fileUrl: true, album: { select: { title: true } } } }),
+      // community tracks by title, composer or album; a linked (external) one is listed too, marked as not hosted here
+      prisma.communityTrack.findMany({ where: { OR: [{ title: { contains: q, mode: "insensitive" } }, { composer: { contains: q, mode: "insensitive" } }, { album: { title: { contains: q, mode: "insensitive" } } }] }, take: 12, orderBy: { id: "desc" }, select: { id: true, title: true, externalUrl: true, attachment: { select: { storagePath: true } }, album: { select: { title: true } } } }),
     ]);
     return [
       ...tracks.map((t) => ({ kind: "track" as const, id: t.id, title: t.title, detail: t.album.title, hosted: hostedHere(t.fileUrl) })),

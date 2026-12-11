@@ -46,6 +46,18 @@ export function ResourceEditor({ item, onChanged }: { item: ResourceItem; onChan
     void run(() => api(`/api/sample-bank/${item.id}/file`, { method: "POST", body: fd }), "The file is replaced. The old one is deleted.").then(() => { if (fileRef.current) fileRef.current.value = ""; });
   }
 
+  // ---- the download link: a link (a releases page) is the download instead of the uploaded file
+  const [dlLink, setDlLink] = useState("");
+  function replaceWithLink() {
+    const url = dlLink.trim();
+    if (!item.linked && !window.confirm(`Replace “${item.filename}” with this link?
+
+The uploaded file is deleted from the server straight away. This cannot be undone.
+
+${url}`)) return;
+    void run(() => api(`/api/sample-bank/${item.id}/link`, { method: "POST", body: JSON.stringify({ url }) }), "The download is now the link. The file is deleted.");
+  }
+
   // ---- the cover
   const coverRef = useRef<HTMLInputElement>(null);
   function replaceCover() {
@@ -132,9 +144,16 @@ export function ResourceEditor({ item, onChanged }: { item: ResourceItem; onChan
 
       <section>
         <h3>The file</h3>
-        <span className="home-dim">Current: {item.filename}</span>
+        <span className="home-dim">Current: {item.linked ? "the download link below" : item.filename}</span>
         <input ref={fileRef} type="file" aria-label="New file" />
         <div><button type="button" className="btn" disabled={busy} onClick={replaceFile}>Replace the file</button></div>
+      </section>
+
+      <section>
+        <h3>…or a download link</h3>
+        <span className="home-dim">{item.linked ? "Downloads open this link now. Pasting another one replaces it." : "A link (for example a GitHub releases page) replaces the uploaded file: the file is deleted from the server straight away."}</span>
+        <label>Link to the download <input value={dlLink} onChange={(e) => setDlLink(e.target.value)} placeholder="https://github.com/…/releases" aria-label="Download link" /></label>
+        <div><button type="button" className="btn" disabled={busy || !dlLink.trim()} onClick={replaceWithLink} data-testid="resource-link-save">Use this link for the download</button></div>
       </section>
 
       <section>

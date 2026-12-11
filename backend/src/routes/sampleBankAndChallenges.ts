@@ -53,9 +53,13 @@ interface ResourceRow {
   previewTrack: { title: string; fileUrl: string } | null;
   imageUrls: string[];
   createdAt: Date;
-  attachment: { storagePath: string; filename: string };
+  attachment: { storagePath: string; filename: string } | null;
+  externalUrl: string | null;
   owner: { username: string };
 }
+
+/** Where a resource's download goes: the link that replaced the upload, or the uploaded file. */
+const fileAddressOf = (i: { externalUrl: string | null; attachment: { storagePath: string } | null }): string | null => i.externalUrl ?? i.attachment?.storagePath ?? null;
 
 /** What a page or a card is given for one resource. The file's address is only sent to someone who may have the file. */
 function resourceView(i: ResourceRow, viewer: AuthedUser | null, unlocked: boolean, withArticle: boolean) {
@@ -67,8 +71,9 @@ function resourceView(i: ResourceRow, viewer: AuthedUser | null, unlocked: boole
     description: i.description,
     tags: i.tags,
     kind: i.kind,
-    fileUrl: open ? i.attachment.storagePath : null, // a locked resource's file address is not sent at all
-    filename: i.attachment.filename,
+    fileUrl: open ? fileAddressOf(i) : null, // a locked resource's file address is not sent at all
+    filename: i.attachment?.filename ?? "",
+    linked: !!i.externalUrl, // the download is a link (a releases page), not an uploaded file
     paid: i.paid,
     locked: !open,
     price: i.price,
@@ -185,8 +190,21 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
     } catch (err) {
       return reply.code(400).send({ error: err instanceof Error ? err.message : "upload failed" });
     }
-    await prisma.sampleBankItem.update({ where: { id: item.id }, data: { attachmentId: attachment.id, kind: kindFromMime(sound.mimetype) } });
-    await deleteAttachmentAndReclaim(item.attachmentId).catch(() => {});
+    await prisma.sampleBankItem.update({ where: { id: item.id }, data: { attachmentId: attachment.id, kind: kindFromMime(sound.mimetype), externalUrl: null } });
+    if (item.attachmentId !== null) await deleteAttachmentAndReclaim(item.attachmentId).catch(() => {});
+    return { status: "ok" };
+  });
+
+  // Makes a link the download (a GitHub releases page, for one). Any uploaded file is deleted from the server straight away.
+  app.post<{ Params: { id: string }; Body: { url?: unknown } }>("/api/sample-bank/:id/link", { preHandler: requireAuth }, async (req, reply) => {
+    const found = await editable(req.params.id, req.user);
+    if (!found.ok) return reply.code(found.status).send({ error: found.message });
+    const url = cleanText(req.body?.url, 1000);
+    if (!url || !/^https?:\/\/\S+$/i.test(url)) return reply.code(400).send({ error: "The download link must be a web address (https://...)." });
+    const previous = found.item.attachmentId;
+    await prisma.sampleBankItem.update({ where: { id: found.item.id }, data: { externalUrl: url, attachmentId: null } });
+    if (previous !== null) await deleteAttachmentAndReclaim(previous).catch(() => {});
+    await prisma.auditLog.create({ data: { actorId: req.user!.id, action: "resource.link", targetType: "SampleBankItem", targetId: found.item.id, meta: { url } } });
     return { status: "ok" };
   });
 
@@ -278,7 +296,7 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
     if (!redeemLimiter.hit(viewer ? `u${viewer.id}` : `ip${req.ip}`)) return reply.code(429).send({ error: "Too many tries. Wait a few minutes and try again." });
     const item = await prisma.sampleBankItem.findUnique({ where: { id: Number(req.params.id) }, include: { attachment: { select: { storagePath: true, filename: true } } } });
     if (!item) return reply.code(404).send({ error: "no such resource" });
-    if (!item.paid) return reply.send({ fileUrl: item.attachment.storagePath, filename: item.attachment.filename });
+    if (!item.paid) return reply.send({ fileUrl: fileAddressOf(item), filename: item.attachment?.filename ?? "" });
     const code = normalizeCode(req.body?.code);
     const coupon = code ? await prisma.resourceCoupon.findUnique({ where: { code } }) : null;
     if (!coupon) return reply.code(400).send({ error: "That code isn't valid." });
@@ -291,7 +309,7 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
       if (used.count === 0) return reply.code(400).send({ error: "That code has been used up." });
       if (viewer) await prisma.resourceUnlock.create({ data: { userId: viewer.id, itemId: item.id, couponId: coupon.id } }).catch(() => {});
     }
-    return reply.send({ fileUrl: item.attachment.storagePath, filename: item.attachment.filename, kept: !!viewer });
+    return reply.send({ fileUrl: fileAddressOf(item), filename: item.attachment?.filename ?? "", kept: !!viewer });
   });
 
   // --- Admin: pricing, SEO and coupons of resources -------------------------
@@ -415,7 +433,7 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
     if (!item) return reply.code(404).send({ error: "no such item" });
     if (item.ownerId !== req.user!.id && !req.user!.isAdmin) return reply.code(403).send({ error: "not yours" });
     await prisma.sampleBankItem.delete({ where: { id: item.id } });
-    await deleteAttachmentAndReclaim(item.attachmentId).catch(() => {});
+    if (item.attachmentId !== null) await deleteAttachmentAndReclaim(item.attachmentId).catch(() => {});
     for (const id of item.imageAttachmentIds) if (id > 0) await deleteAttachmentAndReclaim(id).catch(() => {});
     if (item.previewAttachmentId) await deleteAttachmentAndReclaim(item.previewAttachmentId).catch(() => {});
     return { status: "ok" };

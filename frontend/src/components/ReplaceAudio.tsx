@@ -56,14 +56,25 @@ export function ReplaceAudio({ slug, url, onDone }: { slug: string; url: string;
       <label className="home-dim">Upload a new file <input type="file" accept="audio/*,.mp3,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} data-testid="audio-replace-file" /></label>
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="…or search a track on Exomusica" aria-label="Search Exomusica tracks" data-testid="audio-replace-search" />
       {hits && (
-        <ul className="track-hits" data-testid="audio-replace-hits">
-          {hits.length === 0 && <li className="home-dim">Nothing found.</li>}
-          {hits.map((h) => (
-            <li key={`${h.kind}${h.id}`}>
-              <button type="button" className="track-hit" disabled={busy || !h.hosted} title={h.hosted ? undefined : "Hosted outside Exomusica: upload the file instead"} onClick={() => void swap(h.kind === "track" ? { trackId: h.id } : { communityTrackId: h.id })} data-testid="audio-replace-hit"><b>{h.title}</b><span className="home-dim"> {h.detail}{h.hosted ? "" : " · external"}</span></button>
-            </li>
-          ))}
-        </ul>
+        <div className="track-hits-wrap" data-testid="audio-replace-hits">
+          {hits.length === 0 && <p className="home-dim" style={{ margin: "0.3rem 0 0", fontSize: "0.85rem" }}>Nothing found.</p>}
+          {(["track", "community"] as const).map((kind) => {
+            const list = hits.filter((h) => h.kind === kind);
+            if (list.length === 0) return null;
+            return (
+              <div key={kind} className="track-hits-group">
+                <span className="home-dim" style={{ fontSize: "0.78rem" }}>{kind === "track" ? "Exomusica tracks (branches)" : "Community tracks"}</span>
+                <ul className="track-hits">
+                  {list.map((h) => (
+                    <li key={`${h.kind}${h.id}`}>
+                      <button type="button" className="track-hit" disabled={busy || !h.hosted} title={h.hosted ? undefined : "Hosted outside Exomusica: upload the file instead"} onClick={() => void swap(h.kind === "track" ? { trackId: h.id } : { communityTrackId: h.id })} data-testid="audio-replace-hit"><b>{h.title}</b><span className="home-dim"> {h.detail}{h.hosted ? "" : " · external"}</span></button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
       )}
       {busy && <span className="home-dim" role="status">Working…</span>}
       {err && <p role="alert" style={{ color: "var(--accent-danger)", margin: 0, fontSize: "0.85rem" }} data-testid="audio-replace-err">{err}</p>}

@@ -9,6 +9,7 @@ import { restartDiscordBotIfNeeded, getDiscordBridgeStatus, discordBotReady, fet
 import { probeColorsProblem } from "../lib/probe.js";
 import { Prisma } from "@prisma/client";
 import { isJingleEvent, withJingle } from "../lib/jingles.js";
+import { cleanReelLayout } from "../lib/reelLayout.js";
 
 export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/site-settings", async () => {
@@ -99,6 +100,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
         cultActivitiesChannelId: true,
         soundbayOpenBranchSlug: true,
         bubbleChannelSlug: true,
+        reelLayout: true,
       },
     });
     const out = (
@@ -176,6 +178,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
         cultActivitiesChannelId: null,
         soundbayOpenBranchSlug: null,
         bubbleChannelSlug: null,
+        reelLayout: null,
       }
     );
     // the chat bubble's room, by its address and name (null while none is chosen)
@@ -327,6 +330,7 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
       albumReleaseParentId: number | null;
       soundbayOpenBranchSlug: string | null;
       bubbleChannelSlug: string | null;
+      reelLayout: { columns: number; assign: Record<string, number> } | null;
     }>;
   }>("/api/admin/site-settings", { preHandler: requireAdmin }, async (req, reply) => {
     const data: Record<string, unknown> = {};
@@ -344,6 +348,11 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(400).send({ error: "no chat has that address" });
       }
       body.bubbleChannelSlug = slug || null;
+    }
+    if (body.reelLayout !== undefined && body.reelLayout !== null) {
+      const layout = cleanReelLayout(body.reelLayout);
+      if (!layout) return reply.code(400).send({ error: "The tree needs 2 or 3 columns, and each category goes into one of them." });
+      body.reelLayout = layout;
     }
     if (body.usernameColor !== undefined && body.usernameColor !== null && !isHexColor(body.usernameColor)) {
       return reply.code(400).send({ error: "usernameColor must be a colour like #e8b86f" });
@@ -415,8 +424,9 @@ export async function siteSettingsRoutes(app: FastifyInstance): Promise<void> {
       "cultActivitiesChannelId",
       "soundbayOpenBranchSlug",
       "bubbleChannelSlug",
+      "reelLayout",
     ] as const) {
-      if (key in body) data[key] = key === "probeColors" && body[key] === null ? Prisma.DbNull : body[key]; // a Json column is cleared with DbNull, not a bare null
+      if (key in body) data[key] = (key === "probeColors" || key === "reelLayout") && body[key] === null ? Prisma.DbNull : body[key]; // a Json column is cleared with DbNull, not a bare null
     }
     if ("albumReleaseParentId" in data) {
       // Existing album release pages move under the new parent (or out of any, when it is cleared). A release page can't be its own parent.

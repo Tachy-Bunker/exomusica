@@ -49,6 +49,7 @@ import { announcePlaying, registerPlayer } from "../lib/mediaPlayback";
 import { useEmojiStore } from "../lib/emojiStore";
 import { useGlobalPlayerShortcuts } from "../lib/useGlobalPlayerShortcuts";
 import { useChatDockStore } from "../lib/chatDockStore";
+import { useReelLayoutStore, type ReelLayout } from "../lib/reelLayout";
 import { usePresenceStore } from "../lib/presenceStore";
 import { useChatPipStore } from "../lib/chatPipStore";
 import { PopoutChatContent } from "./PopoutChatContent";
@@ -314,8 +315,10 @@ export function Layout() {
       usernameColor: string | null;
       playHighlightColor?: string | null;
       bubbleChannel?: { slug: string; name: string } | null;
+      reelLayout?: ReelLayout | null;
     }>("/api/site-settings").then((s) => {
       useChatDockStore.getState().setDefaultRoom(s.bubbleChannel ?? null);
+      useReelLayoutStore.getState().setLayout(s.reelLayout ?? null);
       setSiteFont(s.defaultFont);
       useAmbienceStore.getState().setUrl(s.ambienceUrl);
       if (s.faviconUrl) {

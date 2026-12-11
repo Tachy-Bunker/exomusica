@@ -7,7 +7,7 @@ import { Loading } from "../components/Loading";
 import { ResourceEditor } from "../components/ResourceEditor";
 import { DonationLine, ResourceMedia, ResourcePreview, UnlockBox } from "../components/ResourceParts";
 import { Username } from "../components/Username";
-import type { ResourceItem } from "../lib/resources";
+import { downloadAttrs, kindWord, type ResourceItem } from "../lib/resources";
 
 // The article editor is heavy: it loads only when someone who may edit this resource opens it.
 const ArticleEditor = lazy(() => import("../components/ArticleEditor").then((m) => ({ default: m.ArticleEditor })));
@@ -47,7 +47,7 @@ export function ResourcePage() {
   if (!item) return <Loading />;
 
   const mayEdit = !!item.canEdit;
-  const listensAsFile = item.kind === "AUDIO" && !!item.fileUrl;
+  const listensAsFile = item.kind === "AUDIO" && !!item.fileUrl && !item.linked;
   const gallery = item.gallery ?? [];
 
   async function saveArticle() {
@@ -68,7 +68,7 @@ export function ResourcePage() {
         {item.cover && <ResourceMedia url={item.cover} alt="" className="res-cover" />}
         <div>
           <h1>{item.title}</h1>
-          <span className="home-dim"><Username name={item.owner} /> · {item.kind.toLowerCase()}{item.paid && <> · <span className={`res-badge${item.locked ? "" : " open"}`}>{item.locked ? (item.price ? `paid · ${item.price}` : "paid") : "unlocked"}</span></>}{item.donationware && <> · <span className="res-badge open">donationware</span></>}</span>
+          <span className="home-dim"><Username name={item.owner} />{kindWord(item) && <> · {kindWord(item)}</>}{item.paid && <> · <span className={`res-badge${item.locked ? "" : " open"}`}>{item.locked ? (item.price ? `paid · ${item.price}` : "paid") : "unlocked"}</span></>}{item.donationware && <> · <span className="res-badge open">donationware</span></>}</span>
           {item.tags.length > 0 && <div className="xl-chips">{item.tags.map((t) => <span key={t} className="xl-chip">{t}</span>)}</div>}
         </div>
       </header>
@@ -78,7 +78,7 @@ export function ResourcePage() {
       {listensAsFile && <audio controls preload="none" src={item.fileUrl!} className="xl-audio" aria-label={`Listen to ${item.title}`} />}
       <DonationLine item={item} />
       <div className="xl-card-actions">
-        {item.fileUrl && <a className="btn btn-primary" href={item.fileUrl} download={item.filename}>Download</a>}
+        {item.fileUrl && <a className="btn btn-primary" href={item.fileUrl} {...downloadAttrs(item)}>{item.linked ? "Open the download" : "Download"}</a>}
         {mayEdit && <button type="button" className="btn" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>{editing ? "Close the editing" : "Edit this resource"}</button>}
         {mayEdit && <button type="button" className="btn" aria-expanded={writing} onClick={() => setWriting((v) => !v)}>{writing ? "Close the article" : "Write the article"}</button>}
       </div>

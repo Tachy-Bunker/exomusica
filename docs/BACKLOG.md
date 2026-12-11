@@ -934,3 +934,15 @@ Built (`components/TreeReel.tsx`, replacing `TreeMap`; search and filters are re
 Choices (the owner can change them):
 - The middle chat is chosen when the hand is released, or when a row is tapped; a drag on the reel only browses.
 - A chat's colour is its branch's colour; a chat that is not a branch's has its own colour from its name.
+
+## Round 2026-12-11: resource links, the tree columns, the tree in the dock, members
+
+- Resources: a resource can keep a link to its download (a GitHub releases page) instead of an uploaded file. The author or an admin pastes it in the file section (`POST /api/sample-bank/:id/link`), which deletes the uploaded file. Links open in a new tab; a linked audio resource is not played in the page. Migration `20261211100000_resource_download_link` (`SampleBankItem.externalUrl`, `attachmentId` nullable).
+- Resources: "other" is no longer shown after the owner's name. It is the kind a file gets when its type is neither audio, text/script nor json/xml (set at upload, not editable). A linked resource shows "link".
+- Study: replacing a recording searches Exomusica tracks and community tracks by title, composer or album, in two groups. A linked community track is listed and marked external (not hosted here, so it can't be used).
+- Telemetry tree: two or three equal columns. An admin sets the column of each category on Fonts & Misc (`SiteSettings.reelLayout`, migration `20261211110000_tree_columns`); branches default to the first column. The font is the biggest that fits the widest name in one column. The chat in the middle is shown in brackets; the line is gone. Text does not select while dragging. Up and down stay in a column; left and right go to the neighbouring column.
+- Tree from a room title on a desktop opens in the chat dock (back arrow or cross returns to the room, which stays mounted). On a phone it still opens over the page.
+- Branch topics: the branch icon and frequency sit before the title. The icon and frequency link to the branch; the rest of the title opens the tree. The separate branch pill is gone.
+- Telemetry: the live lamp next to the realtime counts is removed (the word stays for screen readers).
+- Members: the list cards used the class name of the homepage popover (`.crew-card`, absolutely positioned), so all cards stacked at the top left. Member cards now use `sig-card member-card`.
+- Open: Discord-import placeholders (ghost accounts, which cannot log in) are not listed on Members. That is the rule today; say if they should be. The XenoLab redesign is not started. The tree columns, the dock tree, the branch title and the member cards are not yet checked in a browser by the assistant (typecheck and build pass).

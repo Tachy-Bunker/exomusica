@@ -34,6 +34,10 @@ interface ChatDockState {
   setDefaultRoom: (room: Room | null) => void;
   /** On a phone the chat is a sheet that opens by a tap (never on its own when a page loads). Not persisted. */
   sheetOpen: boolean;
+  /** The tree of every chat is open in the dock (desktop): the room stays mounted under it, so going back finds it as it was. Not persisted. */
+  treeOpen: boolean;
+  openTree: () => void;
+  closeTree: () => void;
   /** Rooms you were in before the current one, newest first. The dock's back button goes to the first. */
   history: Room[];
   goBack: () => void;
@@ -71,6 +75,7 @@ function movedTo(s: DockPosition, room: Room): Partial<ChatDockState> {
     collapsed: false,
     lastRoom: room,
     sheetOpen: true,
+    treeOpen: false,
     history: (from ? [from, ...rest] : rest).slice(0, HISTORY_MAX),
   };
 }
@@ -94,6 +99,9 @@ export const useChatDockStore = create<ChatDockState>()(
       defaultRoom: null,
       setDefaultRoom: (room) => set({ defaultRoom: room }),
       sheetOpen: false,
+      treeOpen: false,
+      openTree: () => set({ treeOpen: true }),
+      closeTree: () => set({ treeOpen: false }),
       history: [],
       goBack: () => set((s) => {
         const [prev, ...rest] = s.history;
@@ -146,6 +154,7 @@ export const useChatDockStore = create<ChatDockState>()(
         openBranchSlug: null,
         collapsed: false,
         sheetOpen: false,
+        treeOpen: false,
         lastRoom: s.openChannelSlug ? { slug: s.openChannelSlug, name: s.openChannelName ?? s.openChannelSlug, branchSlug: s.openBranchSlug ?? undefined } : s.lastRoom,
       })),
       toggleCollapse: () => set((s) => ({ collapsed: !s.collapsed, sheetOpen: s.collapsed })),
