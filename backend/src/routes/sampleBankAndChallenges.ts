@@ -43,6 +43,7 @@ interface ResourceRow {
   kind: string;
   paid: boolean;
   price: string | null;
+  priceCents: number | null;
   payNote: string | null;
   paypalUrl: string | null;
   donationware: boolean;
@@ -77,6 +78,7 @@ function resourceView(i: ResourceRow, viewer: AuthedUser | null, unlocked: boole
     paid: i.paid,
     locked: !open,
     price: i.price,
+    priceCents: i.paid ? i.priceCents : null, // what the Workshop cart charges (a paid resource with a price)
     payNote: i.payNote,
     paypalUrl: i.paypalUrl,
     donationware: i.donationware,
@@ -316,13 +318,22 @@ export async function sampleBankAndChallengesRoutes(app: FastifyInstance): Promi
 
   app.get("/api/admin/resources", { preHandler: requireAdmin }, async () => {
     const items = await prisma.sampleBankItem.findMany({ include: { owner: { select: { username: true } }, _count: { select: { coupons: true, unlocks: true } } }, orderBy: { createdAt: "desc" } });
-    return items.map((i) => ({ id: i.id, title: i.title, description: i.description, owner: i.owner.username, kind: i.kind, cover: i.imageUrls[0] ?? null, previewUrl: i.previewUrl, paid: i.paid, price: i.price, payNote: i.payNote, paypalUrl: i.paypalUrl, ogTitle: i.ogTitle, ogDescription: i.ogDescription, ogImageUrl: i.ogImageUrl, couponCount: i._count.coupons, unlockCount: i._count.unlocks }));
+    return items.map((i) => ({ id: i.id, title: i.title, description: i.description, owner: i.owner.username, kind: i.kind, cover: i.imageUrls[0] ?? null, previewUrl: i.previewUrl, paid: i.paid, price: i.price, priceUsd: i.priceCents === null ? "" : (i.priceCents / 100).toFixed(2), payNote: i.payNote, paypalUrl: i.paypalUrl, ogTitle: i.ogTitle, ogDescription: i.ogDescription, ogImageUrl: i.ogImageUrl, couponCount: i._count.coupons, unlockCount: i._count.unlocks }));
   });
 
   app.patch<{ Params: { id: string }; Body: Record<string, unknown> }>("/api/admin/resources/:id", { preHandler: requireAdmin }, async (req, reply) => {
     const b = req.body ?? {};
     const data: Record<string, unknown> = {};
     if (b.paid !== undefined) data.paid = b.paid === true;
+    if (b.priceUsd !== undefined) {
+      const raw = String(b.priceUsd ?? "").trim();
+      if (raw === "") data.priceCents = null;
+      else {
+        const usd = Number(raw);
+        if (!Number.isFinite(usd) || usd <= 0 || usd > 100000) return reply.code(400).send({ error: "The shop price is in USD, for example 5.00. Leave it blank to keep the resource out of the cart." });
+        data.priceCents = Math.round(usd * 100);
+      }
+    }
     if (data.paid === true) {
       const cur = await prisma.sampleBankItem.findUnique({ where: { id: Number(req.params.id) }, select: { previewUrl: true, imageUrls: true, previewTrackId: true } });
       if (!cur) return reply.code(404).send({ error: "no such resource" });

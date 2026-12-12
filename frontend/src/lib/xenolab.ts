@@ -5,6 +5,7 @@ export const LAB_TABS: { id: LabTab; label: string }[] = [
   { id: "studies", label: "Studies" },
   { id: "open", label: "Open calls" },
   { id: "log", label: "Log" },
+  { id: "contribute", label: "Submit" },
 ];
 // Addresses from before the tabs were renamed keep working.
 const OLD_TABS: Record<string, LabTab> = { overview: "studies", samples: "resources", voice: "effects", challenges: "open" };

@@ -36,8 +36,8 @@ LEFT JOIN last l ON l.cid = c.id
 `;
 
 /**
- * Real accounts only (no ghosts, no deleted accounts), each with how many studies they own and how many messages they wrote in the
- * last 30 days in chats the public may read. The message count is one pass over the messages, not one search per member.
+ * Real accounts only (no ghosts, no deleted accounts), each with how many studies they own and how many messages they wrote, all time, in
+ * chats the public may read. The message count is one pass over the messages, not one search per member.
  */
 export const MEMBER_LIST_SQL = `
 WITH msgs AS (
@@ -46,7 +46,6 @@ WITH msgs AS (
   JOIN "ForumChannel" c ON c.id = m."channelId"
   LEFT JOIN "Branch" b ON b.id = c."branchId"
   WHERE m."isDeleted" = false
-    AND m."createdAt" > (now() AT TIME ZONE 'UTC') - interval '30 days'
     AND (c."branchId" IS NULL OR b.visibility <> 'HIDDEN')
   GROUP BY m."authorId"
 ), studies AS (

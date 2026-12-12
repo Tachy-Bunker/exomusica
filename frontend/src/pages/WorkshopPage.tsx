@@ -1,41 +1,31 @@
-import { Suspense, lazy } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { SamplesPanel } from "./SampleBankPage";
-import { MerchHomePage } from "./merch/MerchPages";
-import { Loading } from "../components/Loading";
+import { useSearchParams } from "react-router-dom";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
+import { pickCurrency, useCatalog, useMerchCurrency, useProducts } from "../lib/merch";
+import { MerchCartIcon, MerchCurrencySelect, MerchFrame } from "../components/merch/MerchShell";
+import { ShopCategories, ShopFooter } from "./merch/MerchPages";
+import { ResourceShelves } from "../components/workshop/ResourceShelves";
 
-const Contribute = lazy(() => import("./ContributePage").then((m) => ({ default: m.ContributePage })));
-
-const TABS = [
-  { id: "resources", label: "Resources" },
-  { id: "merch", label: "Merch" },
-  { id: "submit", label: "Submit" },
-] as const;
-type WorkshopTab = (typeof TABS)[number]["id"];
-
-/** The Workshop: what you can download and use (resources), what you can buy (merch), and the place to send your own work. */
+/** The Workshop: the merch and the resources in one shop and one cart. The merch comes first, by category; the resources below it, by kind. */
 export function WorkshopPage() {
   useDocumentTitle("Workshop");
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const named = params.get("tab");
-  const tab: WorkshopTab = TABS.some((t) => t.id === named) ? (named as WorkshopTab) : "resources";
-  const go = (t: WorkshopTab) => setParams(t === "resources" ? {} : { tab: t }, { replace: true });
-
+  const [params] = useSearchParams();
+  const { catalog, failed } = useCatalog();
+  const items = useProducts();
+  const cur = pickCurrency(catalog, useMerchCurrency((s) => s.code));
+  const focusId = Number(params.get("item")) || null;
   return (
-    <div className="page-column xl2" data-testid="workshop-page">
-      <header className="xl2-head">
-        <h1>Workshop</h1>
-        <p className="home-dim">Resources to download and use, merch from the shop, and a place to send your own work.</p>
-      </header>
-      <nav className="xl-tabs" aria-label="Workshop sections">
-        {TABS.map((t) => <button key={t.id} className={`xl-tab${tab === t.id ? " on" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => go(t.id)} data-testid={`ws-tab-${t.id}`}>{t.label}</button>)}
-      </nav>
-
-      {tab === "resources" && <SamplesPanel onAnalyze={() => navigate("/xenolab?tab=analyze")} focusId={Number(params.get("item")) || null} />}
-      {tab === "merch" && <MerchHomePage />}
-      {tab === "submit" && <Suspense fallback={<Loading />}><Contribute embedded /></Suspense>}
-    </div>
+    <MerchFrame catalog={catalog} bar={false}>
+      <section className="merch-hero" data-testid="workshop-page">
+        <div className="merch-hero-row">
+          <h1>Workshop</h1>
+          <MerchCartIcon className="merch-hero-cart" />
+        </div>
+        <p className="merch-hero-sub">Merch and resources in one cart.</p>
+        {catalog && <MerchCurrencySelect catalog={catalog} />}
+      </section>
+      {catalog ? <ShopCategories catalog={catalog} items={items} cur={cur} /> : <p className="home-dim" role="status">{failed ? "Couldn't load the shop. Reload to try again." : "Loading…"}</p>}
+      <ResourceShelves cur={cur} focusId={focusId} />
+      {catalog && <ShopFooter catalog={catalog} />}
+    </MerchFrame>
   );
 }

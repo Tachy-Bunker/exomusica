@@ -12,6 +12,7 @@ export interface ResourceItem {
   paid?: boolean;
   locked?: boolean;
   price?: string | null;
+  priceCents?: number | null; // what the Workshop cart charges (paid resources only)
   payNote?: string | null;
   paypalUrl?: string | null;
   donationware?: boolean;

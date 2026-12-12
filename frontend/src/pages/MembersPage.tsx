@@ -12,7 +12,7 @@ import { useUrlParams } from "../lib/useUrlParams";
 
 const SORTS: { id: MemberSort; label: string }[] = [
   { id: "newest", label: "Newest" },
-  { id: "active", label: "Most active" },
+  { id: "active", label: "Most messages" },
   { id: "az", label: "A to Z" },
 ];
 const PAGE = 60;
@@ -59,7 +59,7 @@ export function MembersPage() {
   const chips: { id: MemberFilter; label: string; n: number }[] = [
     { id: "all", label: "Everyone", n: all.length },
     { id: "new", label: "New this month", n: newCount },
-    { id: "active", label: "Active this month", n: activeCount },
+    { id: "active", label: "Has posted", n: activeCount },
     ...(inChat.size > 0 ? [{ id: "chat" as const, label: "In chat now", n: all.filter((m) => inChat.has(m.username)).length }] : []),
   ];
 
@@ -110,7 +110,7 @@ export function MembersPage() {
                   <p className="home-dim crew-joined">Joined {monthYear(m.joinedAt)}{m.fromDiscord && " · from Discord"}</p>
                   {m.bio && <p className="crew-bio">{m.bio}</p>}
                   <p className="sig-meta home-dim">
-                    {m.studies} {m.studies === 1 ? "study" : "studies"} · {m.messages} {m.messages === 1 ? "message" : "messages"} this month
+                    {m.messages.toLocaleString()} {m.messages === 1 ? "message" : "messages"}{m.studies > 0 && ` · ${m.studies} ${m.studies === 1 ? "study" : "studies"}`}
                   </p>
                 </div>
                 {user && user.username !== m.username && !m.fromDiscord && (

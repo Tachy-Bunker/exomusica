@@ -11,8 +11,12 @@ const ANYWHERE = "*";
 /** Volumetric weight: mm³ ÷ 5000 is grams (the same as cm³ ÷ 5000 is kg). Check this divisor against La Poste's rule before relying on it. */
 export const MM3_PER_VOLUMETRIC_GRAM = 5000;
 
-export interface PriceProduct { slug: string; name: string; priceCents: number; stock: number | null; active: boolean; weightG: number | null; lengthMm: number | null; widthMm: number | null; heightMm: number | null }
-export interface PricedLine { slug: string; name: string; qty: number; unitCents: number; lineCents: number }
+export interface PriceProduct { slug: string; name: string; priceCents: number; stock: number | null; active: boolean; weightG: number | null; lengthMm: number | null; widthMm: number | null; heightMm: number | null; images?: string[] }
+/** A paid resource sold in the cart. Its cart key is `resource:<id>`; it has no weight, no stock and no postage. */
+export interface PriceResource { id: number; title: string; priceCents: number; image: string | null }
+export const RESOURCE_KEY = "resource:";
+/** One line of a priced cart. `resourceId` is set for a resource (its line is one copy, and the order gives it a code). */
+export interface PricedLine { slug: string; name: string; qty: number; unitCents: number; lineCents: number; image: string | null; resourceId?: number; couponCode?: string }
 export interface Priced {
   lines: PricedLine[];
   itemCount: number;
@@ -92,13 +96,14 @@ export function shippingFor(zone: MerchShippingZone, lines: PricedLine[], produc
   return { cents: band.cents, parcelGrams: parcel.billable };
 }
 
-/** Prices a cart. Duplicate lines are merged. Throws MerchError with a sentence the customer can read. */
+/** Prices a cart: shop items (postage by weight) and resources (no postage). Duplicate lines are merged. Throws MerchError with a sentence the customer can read. */
 export function priceCart(
   request: { slug: string; qty: number }[],
   products: Map<string, PriceProduct>,
   zone: MerchShippingZone | null,
   discount: MerchDiscount | null,
   gift: MerchGiftCard | null,
+  resources: Map<number, PriceResource> = new Map(),
 ): Priced {
   const merged = new Map<string, number>();
   for (const r of request) merged.set(r.slug, (merged.get(r.slug) ?? 0) + Math.trunc(Number(r.qty)));
@@ -107,17 +112,30 @@ export function priceCart(
 
   const lines: PricedLine[] = [];
   for (const [slug, qty] of merged) {
+    if (slug.startsWith(RESOURCE_KEY)) {
+      const r = resources.get(Number(slug.slice(RESOURCE_KEY.length)));
+      if (!r) throw new MerchError("One of the things in the cart isn't on sale any more.");
+      if (qty !== 1) throw new MerchError(`Only one copy of ${r.title} can be bought.`);
+      lines.push({ slug, name: r.title, qty: 1, unitCents: r.priceCents, lineCents: r.priceCents, image: r.image, resourceId: r.id });
+      continue;
+    }
     const p = products.get(slug);
     if (!p || !p.active) throw new MerchError("One of the things in the cart isn't on sale any more.");
     if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) throw new MerchError(`Choose between 1 and ${MAX_QTY} of ${p.name}.`);
     if (p.stock !== null && qty > p.stock) throw new MerchError(p.stock === 0 ? `${p.name} is sold out.` : `Only ${p.stock} of ${p.name} left.`);
-    lines.push({ slug, name: p.name, qty, unitCents: p.priceCents, lineCents: p.priceCents * qty });
+    lines.push({ slug, name: p.name, qty, unitCents: p.priceCents, lineCents: p.priceCents * qty, image: p.images?.[0] ?? null });
   }
 
   const itemCount = lines.reduce((n, l) => n + l.qty, 0);
   const subtotalCents = lines.reduce((n, l) => n + l.lineCents, 0);
-  if (!zone) throw new MerchError("We don't ship to that country yet.");
-  const shipping = shippingFor(zone, lines, products, subtotalCents);
+  // Postage is for the shop items only; a cart of resources has none, so it needs no country.
+  const items = lines.filter((l) => l.resourceId === undefined);
+  const itemsCents = items.reduce((n, l) => n + l.lineCents, 0);
+  let shipping = { cents: 0, parcelGrams: 0 };
+  if (items.length > 0) {
+    if (!zone) throw new MerchError("We don't ship to that country yet.");
+    shipping = shippingFor(zone, items, products, itemsCents);
+  }
   const discountCents = discount ? discountAmount(discount, subtotalCents) : 0;
   const beforeGift = subtotalCents - discountCents + shipping.cents;
   const giftCents = gift && gift.active ? Math.min(gift.balanceCents, beforeGift) : 0;

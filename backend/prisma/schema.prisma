@@ -1107,6 +1107,7 @@ model SampleBankItem {
   // Paid resources: the file is only handed out to someone who holds a coupon (the artist is given one). Free ones are open to everyone.
   paid         Boolean    @default(false)
   price        String?    // shown as typed, e.g. "5 USD"
+  priceCents   Int?       // USD cents for the Workshop cart (paid resources only). Blank = not sold in the cart: the donate link and code do it instead
   payNote      String?    @db.Text // how to pay, in the admin's words (the PayPal donation button instruction)
   paypalUrl    String?    // the donation button / link for this resource; blank = the site's donate link
   ogTitle       String?

@@ -174,7 +174,7 @@ export default function App() {
             <Route path="jam/:code" element={<JamPage />} />
             <Route path="studies" element={<Navigate to="/xenolab?tab=studies" replace />} />
             <Route path="lab/voice" element={<Suspense fallback={null}><VoiceLabPage /></Suspense>} />
-            <Route path="contribute" element={<Navigate to="/workshop?tab=submit" replace />} />
+            <Route path="contribute" element={<Navigate to="/xenolab?tab=contribute" replace />} />
             <Route path="listen" element={<ListenPage />} />
             <Route path="merch" element={<Suspense fallback={null}><MerchHomePage /></Suspense>} />
             <Route path="merch/cart" element={<Suspense fallback={null}><MerchCartPage /></Suspense>} />
@@ -204,7 +204,7 @@ export default function App() {
             <Route path="community-album/:slug" element={<CommunityAlbumPage />} />
             <Route path="cult" element={<CommunityPage />} />
             <Route path="my-music" element={<MyMusicPage />} />
-            <Route path="sample-bank" element={<Navigate to="/workshop?tab=resources" replace />} />
+            <Route path="sample-bank" element={<Navigate to="/workshop" replace />} />
             <Route path="challenges" element={<Navigate to="/xenolab?tab=open" replace />} />
             <Route path="resource/:id" element={<ResourcePage />} />
             <Route path="open-call/:id" element={<OpenCallRedirect />} />

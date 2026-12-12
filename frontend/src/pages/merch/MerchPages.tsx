@@ -3,11 +3,67 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import { useIsDesktop } from "../../lib/useIsDesktop";
-import { MAX_QTY, money, pickCurrency, useCatalog, useMerchCart, useMerchCurrency, useProducts, type MerchCurrency, type MerchProductCard, type MerchProductDetail } from "../../lib/merch";
+import { MAX_QTY, money, pickCurrency, useCatalog, useMerchCart, useMerchCurrency, useProducts, type MerchCatalog, type MerchCurrency, type MerchProductCard, type MerchProductDetail } from "../../lib/merch";
 import { MerchCartIcon, MerchCurrencySelect, MerchFrame, MerchMarkdown, ShippingCalc } from "../../components/merch/MerchShell";
-import { MerchStrip } from "../../components/merch/MerchStrip";
+import { MerchStrip, type ShelfItem } from "../../components/merch/MerchStrip";
 
-/** The shop's front: the title, every item in a sliding row, the categories as tiles, shipping, and the questions people ask. */
+/** A shop item as a slide: its picture, its name and price, and a click opens its page. */
+export function shopShelfItem(p: MerchProductCard, cur: MerchCurrency): ShelfItem {
+  return { key: p.slug, name: p.name, href: `/merch/product/${p.slug}`, image: p.images[0] ?? null, caption: money(p.priceCents, cur), featured: p.featured, soldOut: p.soldOut };
+}
+
+/** The items in the order they came (the shop's category order), gathered under their category. */
+function byCategory(items: MerchProductCard[]): { slug: string; name: string; items: MerchProductCard[] }[] {
+  const groups: { slug: string; name: string; items: MerchProductCard[] }[] = [];
+  for (const p of items) {
+    const slug = p.category?.slug ?? "";
+    let g = groups.find((x) => x.slug === slug);
+    if (!g) { g = { slug, name: p.category?.name ?? "Merch", items: [] }; groups.push(g); }
+    g.items.push(p);
+  }
+  return groups;
+}
+
+/** The shop's categories: each one a slideshow of its items, and the category links below all of them (as on an item's page). */
+export function ShopCategories({ catalog, items, cur }: { catalog: MerchCatalog; items: MerchProductCard[] | null; cur: MerchCurrency }) {
+  return (
+    <>
+      {byCategory(items ?? []).map((g) => (
+        <section key={g.slug} className="merch-all" aria-labelledby={`merch-cat-${g.slug}`}>
+          <h2 id={`merch-cat-${g.slug}`} className="merch-h2"><Link to={`/merch/${g.slug}`}>{g.name}</Link></h2>
+          <MerchStrip items={g.items.map((p) => shopShelfItem(p, cur))} label={`${g.name}, items`} />
+        </section>
+      ))}
+      {catalog.categories.length > 0 && (
+        <nav className="merch-chips merch-chips-foot" aria-label="Categories">
+          {catalog.categories.map((c) => <Link key={c.slug} to={`/merch/${c.slug}`} className="merch-chip">{c.name}</Link>)}
+        </nav>
+      )}
+    </>
+  );
+}
+
+/** Shipping by country, and the questions people ask. Shared by the Merch front and the Workshop. */
+export function ShopFooter({ catalog }: { catalog: MerchCatalog }) {
+  return (
+    <>
+      <ShippingCalc catalog={catalog} />
+      {catalog.faq.length > 0 && (
+        <section className="merch-faq" aria-labelledby="merch-faq-h">
+          <h2 id="merch-faq-h" className="merch-h2">Questions</h2>
+          {catalog.faq.map((f) => (
+            <details key={f.question} className="merch-faq-item">
+              <summary>{f.question}</summary>
+              <p>{f.answer}</p>
+            </details>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+/** The shop's front: the title, the categories as slideshows of their items, the category links, shipping and the questions. */
 export function MerchHomePage() {
   useDocumentTitle("Merch");
   const { catalog, failed } = useCatalog();
@@ -26,36 +82,9 @@ export function MerchHomePage() {
         <p className="merch-hero-sub">∻ to support the art research ∻</p>
         <MerchCurrencySelect catalog={catalog} />
       </section>
-      {items && items.length > 0 && (
-        <section className="merch-all" aria-labelledby="merch-all-h">
-          <h2 id="merch-all-h" className="merch-h2">All items</h2>
-          <MerchStrip items={items} cur={cur} />
-        </section>
-      )}
-      {catalog.categories.length === 0 ? <p className="home-dim">Nothing in the shop yet.</p> : (
-        <ul className="merch-tiles">
-          {catalog.categories.map((c) => (
-            <li key={c.slug}>
-              <Link to={`/merch/${c.slug}`} className="merch-tile">
-                <b>{c.name}</b>
-                <span className="home-dim">{c.count} {c.count === 1 ? "item" : "items"}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <ShippingCalc catalog={catalog} />
-      {catalog.faq.length > 0 && (
-        <section className="merch-faq" aria-labelledby="merch-faq-h">
-          <h2 id="merch-faq-h" className="merch-h2">Questions</h2>
-          {catalog.faq.map((f) => (
-            <details key={f.question} className="merch-faq-item">
-              <summary>{f.question}</summary>
-              <p>{f.answer}</p>
-            </details>
-          ))}
-        </section>
-      )}
+      {catalog.categories.length === 0 && <p className="home-dim">Nothing in the shop yet.</p>}
+      <ShopCategories catalog={catalog} items={items} cur={cur} />
+      <ShopFooter catalog={catalog} />
     </MerchFrame>
   );
 }
@@ -210,7 +239,7 @@ export function MerchProductPage() {
         {items && items.length > 0 && (
           <aside className="merch-item-side">
             <h2 className="merch-h2">All items</h2>
-            <MerchStrip items={items} cur={cur} vertical={isDesktop} />
+            <MerchStrip items={items.map((i) => shopShelfItem(i, cur))} vertical={isDesktop} label="All items" />
           </aside>
         )}
       </div>

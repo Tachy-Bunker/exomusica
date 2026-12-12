@@ -2,10 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Link } from "react-router-dom";
 import { stepToward } from "../../lib/branchGrid";
 import { IDLE_MS, RESUME_MS, cardLook, clampCamera, settleIndex, shouldAutoplay, stepIndex } from "../../lib/featured";
-import { money, type MerchCurrency } from "../../lib/merch";
 
-/** What the strip shows of an item. */
-export interface ShelfItem { slug: string; name: string; priceCents: number; images: string[]; featured: boolean; soldOut: boolean }
+/** What a slide shows: its key, the page it opens, its picture, its name, and a caption (the price, or what it is). */
+export interface ShelfItem { key: string; name: string; href: string; image: string | null; caption: string; featured?: boolean; soldOut?: boolean }
 
 const GAP = 14; // px between items (also in the CSS)
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -14,9 +13,12 @@ const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(p
  * Every item of the shop in one row that slides (a column when `vertical`), with the motion of the homepage's Featured articles: a drag or a
  * flick glides it, the arrow keys step it, and when nobody is touching it, it moves on by itself. The chosen item is full size; the rest sink away.
  */
-export function MerchStrip({ items, cur, vertical = false }: { items: ShelfItem[]; cur: MerchCurrency; vertical?: boolean }) {
+export function MerchStrip({ items, vertical = false, value, onChange, label = "All items" }: { items: ShelfItem[]; vertical?: boolean; value?: number; onChange?: (i: number) => void; label?: string }) {
   const n = items.length;
-  const [sel, setSel] = useState(0);
+  const [own, setOwn] = useState(0);
+  const sel = value ?? own; // a parent that gives `value` decides the choice itself
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   const [inView, setInView] = useState(true);
   const [hovering, setHovering] = useState(false);
   const [bump, setBump] = useState(0);
@@ -34,8 +36,10 @@ export function MerchStrip({ items, cur, vertical = false }: { items: ShelfItem[
   const choose = useCallback((i: number) => {
     if (i === selRef.current) return;
     selRef.current = i;
-    setSel(i);
+    setOwn(i);
+    onChangeRef.current?.(i);
   }, []);
+  useEffect(() => { selRef.current = sel; }, [sel]); // a choice from the parent moves the camera too
   const touched = useCallback(() => {
     lastTouch.current = performance.now();
     window.clearTimeout(resumeTimer.current);
@@ -163,27 +167,27 @@ export function MerchStrip({ items, cur, vertical = false }: { items: ShelfItem[
   }
 
   return (
-    <section ref={rootRef} className={`merch-shelf${vertical ? " merch-shelf-v" : ""}`} aria-roledescription="carousel" aria-label="All items" onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovering(true); }} onPointerLeave={() => setHovering(false)} onFocus={() => touched()}>
+    <section ref={rootRef} className={`merch-shelf${vertical ? " merch-shelf-v" : ""}`} aria-roledescription="carousel" aria-label={label} onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovering(true); }} onPointerLeave={() => setHovering(false)} onFocus={() => touched()}>
       <div ref={stripRef} className={`merch-strip${vertical ? " merch-strip-v" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key} role="group" aria-label="Drag, flick or use the arrow keys to slide through the items" data-testid="merch-strip">
         <div ref={trackRef} className={`merch-track${vertical ? " merch-track-v" : ""}`}>
           {items.map((it, i) => (
             <Link
-              key={it.slug}
-              to={`/merch/product/${it.slug}`}
+              key={it.key}
+              to={it.href}
               ref={(el) => { cardRefs.current[i] = el; }}
               className={`merch-slide${i === sel ? " on" : ""}`}
               aria-current={i === sel ? "true" : undefined}
-              aria-label={`${it.name}, ${money(it.priceCents, cur)}${it.soldOut ? ", sold out" : ""}`}
+              aria-label={`${it.name}, ${it.caption}${it.soldOut ? ", sold out" : ""}`}
               onClick={(e) => itemClick(e, i)}
               draggable={false}
               style={{ ["--d" as string]: `${-((i * 1.7) % 5).toFixed(2)}s` }}
               data-testid="merch-slide"
             >
               <span className="merch-slide-in">
-                {it.images[0] ? <img src={it.images[0]} alt="" loading="lazy" decoding="async" draggable={false} /> : <span className="merch-card-blank" aria-hidden="true">{it.name.slice(0, 1)}</span>}
+                {it.image ? <img src={it.image} alt="" loading="lazy" decoding="async" draggable={false} /> : <span className="merch-card-blank" aria-hidden="true">{it.name.slice(0, 1)}</span>}
                 {it.featured && <span className="merch-badge">Featured</span>}
                 {it.soldOut && <span className="merch-badge merch-badge-out">Sold out</span>}
-                <span className="merch-slide-text"><b>{it.name}</b><span>{money(it.priceCents, cur)}</span></span>
+                <span className="merch-slide-text"><b>{it.name}</b><span>{it.caption}</span></span>
               </span>
             </Link>
           ))}

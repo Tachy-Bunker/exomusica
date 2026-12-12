@@ -15,7 +15,7 @@ interface AdminFaq { id: number; question: string; answer: string }
 interface AdminCatalog { categories: AdminCategory[]; currencies: AdminCurrency[]; zones: AdminZone[]; faq: AdminFaq[] }
 interface AdminDiscount { id: number; code: string; kind: string; value: number; minSubtotalCents: number; maxUses: number | null; uses: number; expiresAt: string | null; active: boolean }
 interface AdminGift { id: number; code: string; initialCents: number; balanceCents: number; note: string; active: boolean; createdAt: string }
-interface AdminOrder { id: number; number: string; email: string; name: string; country: string; address: string; currency: string; rate: number; items: { name: string; qty: number }[]; totalCents: number; status: string; createdAt: string; discountCode: string | null; giftCode: string | null }
+interface AdminOrder { id: number; number: string; email: string; name: string; country: string; address: string; currency: string; rate: number; items: { name: string; qty: number; couponCode?: string }[]; totalCents: number; status: string; createdAt: string; discountCode: string | null; giftCode: string | null }
 
 const STATUSES = ["awaiting-payment", "paid", "shipped", "cancelled"];
 const usd = (cents: number | null | undefined) => (cents === null || cents === undefined ? "" : (cents / 100).toFixed(2));
@@ -546,7 +546,7 @@ function OrdersTab() {
           <li key={o.id} className="hp-item merch-order">
             <span className="hp-item-text">
               <b>{o.number}</b> <span className="home-dim">{new Date(o.createdAt).toLocaleString()} · {o.name} · {o.email} · {countryName(o.country)}</span>
-              <br /><span className="home-dim">{o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")}{o.discountCode ? ` · code ${o.discountCode}` : ""}{o.giftCode ? ` · gift card ${o.giftCode}` : ""}</span>
+              <br /><span className="home-dim">{o.items.map((i) => `${i.qty} × ${i.name}${i.couponCode ? ` (code ${i.couponCode})` : ""}`).join(", ")}{o.discountCode ? ` · code ${o.discountCode}` : ""}{o.giftCode ? ` · gift card ${o.giftCode}` : ""}</span>
               <br /><span className="merch-order-address">{o.address}</span>
             </span>
             <b className="merch-price">{money(o.totalCents, { code: o.currency, symbol: "", rate: o.rate })}</b>

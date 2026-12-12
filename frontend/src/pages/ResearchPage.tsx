@@ -11,11 +11,11 @@ import { LAB_TABS, parseTab, rememberedTab, rememberTab, type LabTab, type Study
 import { Loading } from "../components/Loading";
 
 const VoiceLab = lazy(() => import("./VoiceLabPage").then((m) => ({ default: m.VoiceLabPage })));
+const Contribute = lazy(() => import("./ContributePage").then((m) => ({ default: m.ContributePage })));
 
-/** Sections that moved: the resources and the submit form live in the Workshop, the phenomena are the glossary in the Log. */
+/** Sections that moved: the resources live in the Workshop, the phenomena are the glossary in the Log. */
 function movedTo(tab: LabTab, item: string | null): string | null {
-  if (tab === "resources") return `/workshop?tab=resources${item ? `&item=${encodeURIComponent(item)}` : ""}`;
-  if (tab === "contribute") return "/workshop?tab=submit";
+  if (tab === "resources") return `/workshop${item ? `?item=${encodeURIComponent(item)}` : ""}`;
   if (tab === "phenomena") return "/wiki/glossary";
   return null;
 }
@@ -50,6 +50,7 @@ export function ResearchPage() {
       {tab === "studies" && <StudiesPanel studies={studies} />}
       {tab === "log" && <LogPanel />}
       {tab === "open" && <ChallengesPanel focusId={Number(params.get("call")) || null} />}
+      {tab === "contribute" && <Suspense fallback={<Loading />}><Contribute embedded /></Suspense>}
       {/* Not listed for now (the user's menu gets them later), but their addresses still open them */}
       {tab === "analyze" && (
         <div>

@@ -6,14 +6,14 @@ import { Loading } from "../../components/Loading";
 
 interface Resource {
   id: number; title: string; description: string | null; owner: string; kind: string; cover: string | null;
-  paid: boolean; price: string | null; payNote: string | null; paypalUrl: string | null;
+  paid: boolean; price: string | null; priceUsd: string; payNote: string | null; paypalUrl: string | null;
   ogTitle: string | null; ogDescription: string | null; ogImageUrl: string | null;
   couponCount: number; unlockCount: number;
 }
 interface Coupon { id: number; code: string; itemId: number | null; itemTitle: string | null; note: string | null; maxUses: number | null; uses: number; expiresAt: string | null; active: boolean }
 
 function ResourceEditor({ r, onSaved, onClose }: { r: Resource; onSaved: () => void; onClose: () => void }) {
-  const [f, setF] = useState({ paid: r.paid, price: r.price ?? "", payNote: r.payNote ?? "", paypalUrl: r.paypalUrl ?? "", ogTitle: r.ogTitle ?? "", ogDescription: r.ogDescription ?? "", ogImageUrl: r.ogImageUrl ?? "" });
+  const [f, setF] = useState({ paid: r.paid, price: r.price ?? "", priceUsd: r.priceUsd ?? "", payNote: r.payNote ?? "", paypalUrl: r.paypalUrl ?? "", ogTitle: r.ogTitle ?? "", ogDescription: r.ogDescription ?? "", ogImageUrl: r.ogImageUrl ?? "" });
   const [msg, setMsg] = useState<string | null>(null);
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -30,6 +30,7 @@ function ResourceEditor({ r, onSaved, onClose }: { r: Resource; onSaved: () => v
       {f.paid && (
         <>
           <div className="field"><label>Price (shown as typed)</label><input value={f.price} onChange={(e) => setF((x) => ({ ...x, price: e.target.value }))} placeholder="e.g. 5 USD" maxLength={60} /></div>
+          <div className="field"><label>Shop price in USD <span className="home-dim">(sold in the Workshop cart; blank = not sold there)</span></label><input value={f.priceUsd} onChange={(e) => setF((x) => ({ ...x, priceUsd: e.target.value }))} placeholder="e.g. 5.00" inputMode="decimal" /></div>
           <div className="field"><label>PayPal donation link <span className="home-dim">(blank = the site's Donate link)</span></label><input value={f.paypalUrl} onChange={(e) => setF((x) => ({ ...x, paypalUrl: e.target.value }))} placeholder="https://www.paypal.com/donate/?hosted_button_id=…" /></div>
           <div className="field"><label>How to pay <span className="home-dim">(shown on the card; blank = a standard sentence)</span></label><textarea rows={3} value={f.payNote} onChange={(e) => setF((x) => ({ ...x, payNote: e.target.value }))} placeholder="Use the PayPal donation button below, put the resource's name in the note, and you will be sent your code." /></div>
         </>

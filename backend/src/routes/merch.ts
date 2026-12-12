@@ -3,10 +3,11 @@ import { randomBytes } from "node:crypto";
 import { Prisma, type MerchDiscount, type MerchGiftCard } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireAdmin } from "../lib/auth.js";
-import { MAX_LINES, MerchError, discountProblem, priceCart, zoneBands, zoneCodes, zoneFor, type PriceProduct } from "../lib/merchPricing.js";
+import { MAX_LINES, MerchError, RESOURCE_KEY, discountProblem, priceCart, zoneBands, zoneCodes, zoneFor, type PriceProduct, type PriceResource, type PricedLine } from "../lib/merchPricing.js";
 
 // The Exomusica merch store. Public: the catalog, a category, a product, a quote and an order. Admin: everything that is edited.
-// Orders are recorded as "awaiting-payment": no payment provider is connected yet.
+// Orders are recorded as "awaiting-payment": no payment provider is connected yet. A paid resource can be in the cart too (its key is "resource:<id>"):
+// it gets a one-use code with the order, switched on when the order is paid.
 
 type B = Record<string, unknown>;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -40,12 +41,18 @@ function cartLines(v: unknown): { slug: string; qty: number }[] {
 /** Prices a cart from the database. The browser's numbers are never trusted. */
 async function priceRequest(b: B, now: number) {
   const lines = cartLines(b.lines);
-  const slugs = [...new Set(lines.map((l) => l.slug))];
-  const rows = await prisma.merchProduct.findMany({ where: { slug: { in: slugs } }, select: { slug: true, name: true, priceCents: true, stock: true, active: true, weightG: true, lengthMm: true, widthMm: true, heightMm: true } });
+  const isResource = (slug: string) => slug.startsWith(RESOURCE_KEY);
+  const slugs = [...new Set(lines.filter((l) => !isResource(l.slug)).map((l) => l.slug))];
+  const rows = slugs.length ? await prisma.merchProduct.findMany({ where: { slug: { in: slugs } }, select: { slug: true, name: true, priceCents: true, stock: true, active: true, weightG: true, lengthMm: true, widthMm: true, heightMm: true, images: true } }) : [];
   const products = new Map<string, PriceProduct>(rows.map((r) => [r.slug, r]));
+  // Only paid resources with a shop price can be bought; the id is the number after "resource:".
+  const resourceIds = [...new Set(lines.filter((l) => isResource(l.slug)).map((l) => Number(l.slug.slice(RESOURCE_KEY.length))))].filter((n) => Number.isInteger(n));
+  const resourceRows = resourceIds.length ? await prisma.sampleBankItem.findMany({ where: { id: { in: resourceIds }, paid: true, priceCents: { gt: 0 } }, select: { id: true, title: true, priceCents: true, imageUrls: true } }) : [];
+  const resources = new Map<number, PriceResource>(resourceRows.map((r) => [r.id, { id: r.id, title: r.title, priceCents: r.priceCents ?? 0, image: r.imageUrls[0] ?? null }]));
+  const hasItems = lines.some((l) => !isResource(l.slug));
   const zones = await prisma.merchShippingZone.findMany();
-  const zone = zoneFor(zones, str(b.country, 4));
-  const plain = priceCart(lines, products, zone, null, null); // checks the lines, stock and the zone first
+  const zone = hasItems ? zoneFor(zones, str(b.country, 4)) : null;
+  const plain = priceCart(lines, products, zone, null, null, resources); // checks the lines, stock and the zone first
 
   // One code box for both kinds: a discount code, or a gift card code when no discount has that code.
   let discount: MerchDiscount | null = null;
@@ -61,7 +68,7 @@ async function priceRequest(b: B, now: number) {
       if (!gift || !gift.active || gift.balanceCents <= 0) throw new MerchError("That isn't a discount code, or a gift card with a balance left.");
     }
   }
-  return { priced: priceCart(lines, products, zone, discount, gift), discount, gift, products };
+  return { priced: priceCart(lines, products, zone, discount, gift, resources), discount, gift, products };
 }
 
 async function currencyFor(code: string) {
@@ -190,7 +197,7 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
     const products = await prisma.merchProduct.findMany({
       where: { active: true, category: { active: true } },
       orderBy: [{ category: { position: "asc" } }, { featured: "desc" }, { position: "asc" }, { id: "asc" }],
-      select: { slug: true, name: true, summary: true, priceCents: true, images: true, stock: true, featured: true },
+      select: { slug: true, name: true, summary: true, priceCents: true, images: true, stock: true, featured: true, category: { select: { slug: true, name: true } } },
     });
     return { products: products.map((p) => ({ ...p, soldOut: p.stock === 0 })) };
   });
@@ -222,10 +229,13 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
     const country = str(b.country, 4).toUpperCase();
     if (!EMAIL.test(email)) return reply.code(400).send({ error: "Write an email address we can reply to." });
     if (name.length < 2) return reply.code(400).send({ error: "Write your name." });
-    if (address.length < 5) return reply.code(400).send({ error: "Write the address to ship to." });
     try {
       const { priced, discount, gift, products } = await priceRequest(b, Date.now());
+      // Shop items need a postal address; an order of resources alone doesn't.
+      const posted = priced.lines.some((l) => l.resourceId === undefined);
+      if (posted && address.length < 5) return reply.code(400).send({ error: "Write the address to ship to." });
       const currency = await currencyFor(str(b.currency, 3));
+      const number = orderNumber();
       const order = await prisma.$transaction(async (tx) => {
         for (const l of priced.lines) {
           const p = products.get(l.slug);
@@ -245,16 +255,23 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
           const r = await tx.merchGiftCard.updateMany({ where: { id: gift.id, active: true, balanceCents: { gte: priced.giftCents } }, data: { balanceCents: { decrement: priced.giftCents } } });
           if (r.count !== 1) throw new MerchError("That gift card has just been used up. Check the cart and try again.");
         }
+        // Each resource in the order gets its own one-use code, switched off until the order is paid (see the status route).
+        const lines: PricedLine[] = [];
+        for (const l of priced.lines) {
+          if (l.resourceId === undefined) { lines.push(l); continue; }
+          const coupon = await tx.resourceCoupon.create({ data: { code: cardCode(), itemId: l.resourceId, note: `Order ${number}`, maxUses: 1, active: false } });
+          lines.push({ ...l, couponCode: coupon.code });
+        }
         return tx.merchOrder.create({
           data: {
-            number: orderNumber(),
+            number,
             email,
             name,
-            country,
-            address,
+            country: posted ? country : "",
+            address: posted ? address : "",
             currency: currency.code,
             rate: currency.rate,
-            items: priced.lines as unknown as Prisma.InputJsonValue,
+            items: lines as unknown as Prisma.InputJsonValue,
             subtotalCents: priced.subtotalCents,
             shippingCents: priced.shippingCents,
             discountCents: priced.discountCents,
@@ -265,7 +282,7 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
           },
         });
       });
-      return reply.code(201).send({ number: order.number, status: order.status, totalCents: order.totalCents, currency: order.currency });
+      return reply.code(201).send({ number: order.number, status: order.status, totalCents: order.totalCents, currency: order.currency, withResources: !!priced.lines.some((l) => l.resourceId !== undefined) });
     } catch (e) {
       return fail(reply, e);
     }
@@ -519,6 +536,9 @@ export async function merchRoutes(app: FastifyInstance): Promise<void> {
           if (order.discountCode) await tx.merchDiscount.updateMany({ where: { code: order.discountCode, uses: { gt: 0 } }, data: { uses: { decrement: 1 } } });
           if (order.giftCode && order.giftCents > 0) await tx.merchGiftCard.updateMany({ where: { code: order.giftCode }, data: { balanceCents: { increment: order.giftCents } } });
         }
+        // The resources in the order: their codes work once the order is paid (or shipped), and not after it is cancelled.
+        const codes = ((order.items as unknown as PricedLine[]) ?? []).map((l) => l.couponCode).filter((c): c is string => !!c);
+        if (codes.length > 0) await tx.resourceCoupon.updateMany({ where: { code: { in: codes } }, data: { active: status === "paid" || status === "shipped" } });
         return tx.merchOrder.update({ where: { id }, data: { status } });
       });
     } catch (e) {

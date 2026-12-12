@@ -15,9 +15,9 @@ export interface MerchCatalog {
   zones: MerchZone[];
   faq: { question: string; answer: string }[];
 }
-export interface MerchProductCard { slug: string; name: string; summary: string; priceCents: number; images: string[]; stock: number | null; featured: boolean; soldOut: boolean }
+export interface MerchProductCard { slug: string; name: string; summary: string; priceCents: number; images: string[]; stock: number | null; featured: boolean; soldOut: boolean; category?: { slug: string; name: string } }
 export interface MerchProductDetail extends MerchProductCard { body: string; category: { slug: string; name: string } }
-export interface MerchQuoteLine { slug: string; name: string; qty: number; unitCents: number; lineCents: number }
+export interface MerchQuoteLine { slug: string; name: string; qty: number; unitCents: number; lineCents: number; image: string | null }
 export interface MerchQuote {
   lines: MerchQuoteLine[];
   itemCount: number;
@@ -34,6 +34,12 @@ export interface MerchQuote {
 
 export const MAX_QTY = 20;
 export const ELSEWHERE = "ZZ"; // what the country list sends for "everywhere else": the server's "*" zone
+
+// A paid resource in the cart has the key "resource:<id>" (the server reads the id after the colon).
+const RESOURCE_PREFIX = "resource:";
+export const resourceCartKey = (id: number) => `${RESOURCE_PREFIX}${id}`;
+export const isResourceLine = (slug: string) => slug.startsWith(RESOURCE_PREFIX);
+export const resourceIdOf = (slug: string) => Number(slug.slice(RESOURCE_PREFIX.length));
 
 const KEY_CART = "exo-merch-cart";
 const KEY_CURRENCY = "exo-merch-currency";

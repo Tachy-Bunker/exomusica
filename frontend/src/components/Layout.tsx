@@ -80,11 +80,12 @@ import { preloadGlossary } from "../lib/glossary";
 // Pages name themselves with useDocumentTitle. A section that does not gets its name here, after the page has mounted.
 const SECTION_TITLES: [prefix: string, name: string][] = [["/soundbay", "Soundbay"], ["/xenolab", "XenoLab"], ["/workshop", "Workshop"], ["/telemetry", "Telemetry"], ["/wiki", "Log"]];
 
+// The header's order: the first two sit left of the brand, the last two right of it.
 const NAV_SECTIONS: { section: Section; label: string; to: string; letter: string }[] = [
-  { section: "soundbay", label: "Soundbay", to: "/soundbay", letter: "b" },
   { section: "xenolab", label: "XenoLab", to: "/xenolab", letter: "x" },
-  { section: "workshop", label: "Workshop", to: "/workshop", letter: "w" },
+  { section: "soundbay", label: "Soundbay", to: "/soundbay", letter: "b" },
   { section: "telemetry", label: "Telemetry", to: "/telemetry", letter: "m" },
+  { section: "workshop", label: "Workshop", to: "/workshop", letter: "w" },
 ];
 
 export function Layout() {
