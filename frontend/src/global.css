@@ -7527,15 +7527,31 @@ html[data-appearance="pending"] #root { visibility: hidden; }
 .tr-chat.on { font-size: 16px; }
 .tr-chat.on .tr-name { text-decoration: underline; text-underline-offset: 4px; }
 .tr-name { overflow: hidden; text-overflow: ellipsis; max-width: 80%; }
-.tr-bar { position: relative; flex: none; height: 2.8rem; margin-top: 0.5rem; border-radius: 999px; background: var(--bg-elevated); border: 1px solid var(--border); }
-.tr-hand { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid var(--accent-forum); background: var(--bg); color: var(--accent-forum); display: grid; place-items: center; cursor: grab; touch-action: none; transform: translate(-50%, -50%); }
+.tr-bar { position: relative; flex: none; height: 2.8rem; margin-top: 0.5rem; border-radius: 999px; background: var(--bg-elevated); border: 1px solid var(--border); cursor: pointer; touch-action: none; }
+.tr-tick { position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--text-dim); opacity: 0.5; pointer-events: none; }
+.tr-hand { position: absolute; left: 0; top: 50%; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid var(--accent-forum); background: var(--bg); color: var(--accent-forum); display: grid; place-items: center; cursor: grab; touch-action: none; transform: translateY(-50%); }
+.tr-hand.snap { transition: left 0.22s ease; }
 .tr-hand:active { cursor: grabbing; }
-.tr-current { position: absolute; top: 0; bottom: 0; left: 3.6rem; right: 3.6rem; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.tr-current { flex: none; height: 1.5rem; margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--text-dim); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.tr-view.idle { touch-action: pan-y; cursor: default; }
+.tr-lane { position: absolute; left: 0; right: 0; overflow: hidden; transition: top 0.28s ease, height 0.28s ease; }
+.tr-lane + .tr-lane { border-top: 1px solid var(--border); }
+.tr-lane.flow { overflow-y: auto; overscroll-behavior: contain; padding: 0.7rem 0.6rem; box-sizing: border-box; }
+.tr-lane-head { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0; background: none; border: 0; color: var(--text-dim); font-family: var(--font-display); font-size: 0.9rem; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.tr-lane-count { font-size: 0.7rem; opacity: 0.7; }
+.tr-flow-group + .tr-flow-group { margin-top: 0.9rem; }
+.tr-flow-head { margin: 0 0 0.4rem; font-family: var(--font-display); font-size: 0.8rem; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); text-align: center; }
+.tr-flow-head span { font-size: 0.7rem; opacity: 0.7; }
+.tr-flow { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 0.45rem; }
+.tr-flow-chat { display: inline-flex; align-items: center; gap: 0.3em; max-width: 100%; padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); color: var(--c); font-size: 12.5px; cursor: pointer; }
+.tr-flow-chat .tr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16em; }
+.tr-flow-chat:focus-visible { outline: 2px solid var(--accent-forum); outline-offset: 2px; }
+.tr-empty { margin: 0; text-align: center; color: var(--text-dim); font-size: 0.85rem; }
 
 /* The telemetry tree (the reel of every chat): several columns, the chat in the middle in brackets, no text selection while dragging,
    and the same reel inside the chat dock on a desktop. */
 .tr-view, .tr-view * { user-select: none; -webkit-user-select: none; }
-.tr-chat, .tr-head { left: 0; right: auto; justify-content: center; padding: 0 0.5em; box-sizing: border-box; }
+.tr-chat, .tr-head { left: 0; right: 0; justify-content: center; padding: 0 0.5em; box-sizing: border-box; }
 .tr-chat { color: var(--c); }
 .tr-chat.on .tr-name { text-decoration: none; }
 .tr-chat.on .tr-name::before { content: "[ "; color: var(--text); }
@@ -7555,3 +7571,27 @@ html[data-appearance="pending"] #root { visibility: hidden; }
 .gloss-pop { position: fixed; z-index: 95; max-width: calc(100vw - 16px); padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elevated); color: var(--text); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); font-size: 0.9rem; line-height: 1.45; }
 .gloss-pop b { display: block; margin-bottom: 0.2rem; font-family: var(--font-display); font-weight: 600; }
 .gloss-pop p { margin: 0; }
+
+/* ---- the front page's map of the collective: four sections in a loop round the name, the verbs on the arcs, and each section's places as icons ---- */
+.cmap-section { margin: 0.25rem 0 1.5rem; }
+.cmap { position: relative; width: min(100%, 36rem); aspect-ratio: 1 / 1; margin: 0 auto; }
+.cmap-arcs { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cmap-arc { fill: none; stroke: var(--text-dim); stroke-width: 1.5px; vector-effect: non-scaling-stroke; opacity: 0.55; }
+.cmap-head { fill: var(--text-dim); opacity: 0.75; }
+.cmap-verb { position: absolute; transform: translate(-50%, -50%); padding: 0 0.3rem; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); background: var(--bg); border-radius: 4px; white-space: nowrap; pointer-events: none; }
+.cmap-core { position: absolute; left: 50%; top: 50%; width: 24%; aspect-ratio: 1 / 1; transform: translate(-50%, -50%); box-sizing: border-box; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: 0.15rem; padding: 0.3rem; text-align: center; border: 1px solid var(--accent-forum-dim); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent-forum) 18%, transparent), var(--bg-elevated) 72%); }
+.cmap-core-name { font-family: var(--font-display); font-size: clamp(0.78rem, 3.4vw, 1.1rem); letter-spacing: 0.03em; white-space: nowrap; }
+.cmap-core-sub { font-size: 0.64rem; color: var(--text-dim); }
+.cmap-node { position: absolute; width: 30%; transform: translate(-50%, -50%); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.55rem 0.35rem 0.5rem; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nc) 60%, transparent); background: linear-gradient(color-mix(in srgb, var(--nc) 12%, transparent), color-mix(in srgb, var(--nc) 12%, transparent)), var(--bg-elevated); text-align: center; }
+.cmap-main { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 0; color: var(--nc); text-decoration: none; }
+.cmap-main:hover .cmap-name, .cmap-main:focus-visible .cmap-name { text-decoration: underline; text-underline-offset: 3px; }
+.cmap-main:focus-visible { outline: 2px solid var(--accent-forum); outline-offset: 3px; border-radius: 8px; }
+.cmap-glyph { display: inline-flex; width: 1.5rem; height: 1.5rem; }
+.cmap-glyph svg { width: 100%; height: 100%; }
+.cmap-name { font-family: var(--font-display); font-size: 0.92rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.cmap-stat { font-size: 0.7rem; color: var(--text-dim); white-space: nowrap; }
+.cmap-acts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
+.cmap-act { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--nc) 50%, transparent); color: var(--nc); }
+.cmap-act svg { width: 0.95rem; height: 0.95rem; }
+.cmap-act:hover, .cmap-act:focus-visible { background: color-mix(in srgb, var(--nc) 22%, transparent); }
+@media (max-width: 520px) { .cmap-node { width: 32%; padding: 0.45rem 0.25rem 0.4rem; } .cmap-name { font-size: 0.8rem; } .cmap-stat { font-size: 0.64rem; } }

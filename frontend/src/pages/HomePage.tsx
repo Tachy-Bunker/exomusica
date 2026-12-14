@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ACTIVITY_ICON } from "../components/ActivityIcons";
 import { HomeExplore } from "../components/HomeExplore";
+import { CollectiveMap } from "../components/CollectiveMap";
 import { FeaturedArticles } from "../components/FeaturedArticles";
 import { openDonate } from "../lib/siteActions";
 import { EchoCard, StormBanner } from "../components/Resurface";
@@ -235,23 +236,15 @@ export function HomePage() {
         <header className="home-hero home-hero-guest" data-testid="home-visitor-hero">
           <div className="hero-main" data-tour="hero">
             <h1>Alien sonic worlds</h1>
-            <p className="home-lede">Expand the horizons of music with us.<br />Chat / Listen / Research / Contribute as an Exomusical community.</p>
+            <p className="home-lede">Expand the horizons of music with us.</p>
           </div>
           <div className="hero-side">
             <Link className="btn btn-primary hero-join" to="/join" data-testid="hero-join">Join</Link>
-            <p className="home-stats" data-testid="home-stats" data-tour="stats">
-              {stats ? (
-                <>
-                  <Link to="/members">{stats.members.toLocaleString()} members</Link>
-                  <Link to="/soundbay">{stats.tracks.toLocaleString()} tracks</Link>
-                  <Link to="/xenolab">{stats.studies.toLocaleString()} studies</Link>
-                  <Link to="/soundbay">{stats.branches.toLocaleString()} branches</Link>
-                </>
-              ) : "\u00a0"}
-            </p>
           </div>
         </header>
       )}
+
+      <CollectiveMap stats={stats ?? null} />
 
       {SHOW_CORE_CARD && home && <CoreRoomCard branches={home.branches} />}
 

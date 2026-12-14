@@ -968,3 +968,9 @@ Choices (the owner can change them):
 - Migration `20261212100000_resource_cart_price`: `SampleBankItem.priceCents`.
 - Members: the card shows lifetime messages ("1,234 messages") and studies only when there are some, after the messages. The `MEMBER_LIST_SQL` message count is all time now (it was the last 30 days), so "Most active" sorts by all-time messages and the filter chip reads "Has posted".
 - Open: none of this has been checked in a browser by the assistant. The shop's payment is still manual (no payment provider): the PayPal link carries the order number, and the codes are sent by hand after payment.
+
+## Round 2026-12-14: the tree's lanes, the hand at the left, the collective on the front page
+
+- Tree (`components/TreeReel.tsx`): each column is a lane, the first (branches) on top. The hand starts at the far left, where every lane shows all its chat names (grouped by category, wrapping). Pull the hand right: it has one stop per lane, the lane under it opens and its chats run as a reel (drag, the chat in the middle is in brackets; tap it to open). The other lanes shrink to a heading; tap a heading to open that lane. Pull the hand back left for the overview. Releasing the hand no longer opens a chat. The selected chat's name sits under the bar. Arrow keys move the hand (left/right) and the reel (up/down); Enter opens the bracketed chat.
+- Front page: `components/CollectiveMap.tsx` replaces the guest hero's stats line. Four sections in a loop, clockwise: Soundbay (talk) Telemetry (study) XenoLab (make) Workshop (play) Soundbay. Each section shows its live count and its places as icon links. The guest hero keeps the title and Join, with a shorter lede. The tour's "stats" stop points at the map.
+- Open: not checked in a browser by the assistant (typecheck and build pass). The phone sizes of the map (node width, the verbs on the arcs) and the lane overview need a look. The icons of the places are plain glyphs and may need a second pass.

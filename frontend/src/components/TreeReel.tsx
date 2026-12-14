@@ -5,15 +5,22 @@ import { identityOf, isHexColor } from "../lib/branchIdentity";
 import { type Conversation, type ConversationKind } from "../lib/spaceHubs";
 import { categoryOf, columnOf, useReelLayoutStore, type ReelLayout } from "../lib/reelLayout";
 
-// Every chat as a reel of text, by category, in the columns the admin chose. The middle one is the chat under the hand: drag the reel
-// (anywhere that is not a button) to bring the others past it, or pull the hand along the bar below, and let go to choose the chat in
-// the middle. The chat in the middle is shown in brackets.
+// Every chat as a reel, by category, in the columns the admin chose. Each column is a lane, the first (branches) on top.
+// The hand starts at the far left: there every lane shows all its chat names. Pull the hand right and the lanes split: the lane the
+// hand is in opens and fills the view, its chats run as a reel (drag it, the chat in the middle is shown in brackets and opens on a
+// second tap), and the other lanes shrink to a heading. Pull the hand back left to see all the lanes again.
 
-/** How far the reel bends away from the middle: far rows shrink and fade, so a few chats read at a time. */
 const BEND = 0.0045;
-const HAND_GAIN = 3.2;
+/** The hand's size and the travel it has along the bar (px). */
+const HAND_PX = 44;
+/** The height of a closed lane's heading (px). */
+const HEAD_PX = 34;
+/** The font of the names in the overview (px). */
+const FLOW_PX = 12.5;
 /** The font is as big as the widest name lets it be in one column, within these sizes (px). */
 const MIN_FONT = 11, MAX_FONT = 40;
+/** The reel's own font is kept to a reading size even when a lane is the whole width. */
+const REEL_MIN = 14, REEL_MAX = 26;
 /** Room in a column, in ems, beside the name: the kind icon and its gap, and some air on both sides. */
 const ICON_EM = 1.45, AIR_EM = 2.2;
 
@@ -21,6 +28,8 @@ interface Metrics { row: number; head: number; gap: number }
 interface HeadRow { kind: "head"; key: string; label: string; count: number; col: number; y: number; h: number }
 interface ChatRow { kind: "chat"; key: string; conv: Conversation; color: string; hue: number; col: number; y: number; h: number }
 type Row = HeadRow | ChatRow;
+interface Group { key: string; label: string; count: number; chats: ChatRow[] }
+interface Lane { k: number; rows: Row[]; chats: ChatRow[]; groups: Group[]; label: string; count: number; start: number }
 
 const measurer = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
 
@@ -129,33 +138,68 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
   }, []);
 
   const columns = layout.columns;
-  const fs = useMemo(() => fitFontPx(box.w / columns, conversations.map((c) => c.name), family), [box.w, columns, conversations, family]);
-  const metrics = useMemo<Metrics>(() => ({ row: fs * 1.75, head: fs * 1.6, gap: fs * 1.2 }), [fs]);
+  const names = useMemo(() => conversations.map((c) => c.name), [conversations]);
+  const reelFs = useMemo(() => Math.max(REEL_MIN, Math.min(REEL_MAX, fitFontPx(box.w, names, family))), [box.w, names, family]);
+  const metrics = useMemo<Metrics>(() => ({ row: reelFs * 1.75, head: reelFs * 1.6, gap: reelFs * 1.2 }), [reelFs]);
   const { rows, chats } = useMemo(() => buildReel(conversations, branchColor, layout, metrics), [conversations, branchColor, layout, metrics]);
-  const viewH = box.h;
-  const [pos, setPos] = useState(() => (chats[0] ? chats[0].y + chats[0].h / 2 : 0));
-  const posRef = useRef(pos);
-  posRef.current = pos;
+  const lanes = useMemo<Lane[]>(() => Array.from({ length: columns }, (_, k) => {
+    const laneRows = rows.filter((r) => r.col === k);
+    const laneChats = chats.filter((c) => c.col === k);
+    const groups: Group[] = [];
+    for (const r of laneRows) {
+      if (r.kind === "head") groups.push({ key: r.key, label: r.label, count: r.count, chats: [] });
+      else groups[groups.length - 1]?.chats.push(r);
+    }
+    const first = laneChats.reduce<ChatRow | null>((a, c) => (a === null || c.y < a.y ? c : a), null);
+    return { k, rows: laneRows, chats: laneChats, groups, label: groups.map((g) => g.label).join(" · ") || "Empty", count: laneChats.length, start: first ? first.y + first.h / 2 : 0 };
+  }), [rows, chats, columns]);
+
+  // The hand: from the far left (all lanes) to the right, one stop per lane. Stops are the zones of the bar.
+  const zones = columns + 1;
+  const travel = Math.max(0, barW - HAND_PX);
+  const zoneAt = (x: number) => (travel <= 0 ? 0 : Math.min(columns, Math.floor((x / travel) * zones)));
+  const xOfZone = (z: number) => (z <= 0 ? 0 : ((z + 0.5) / zones) * travel);
+  const [handX, setHandX] = useState(0);
+  const handRef = useRef(0);
+  const [snap, setSnap] = useState(false);
+  const zone = zoneAt(Math.min(handX, travel)); // 0: all lanes; k: lane k - 1 is open
+  const open = zone - 1;
+  const setHand = (x: number) => { handRef.current = x; setHandX(x); };
+  function goZone(z: number) {
+    setSnap(true);
+    setHand(xOfZone(Math.max(0, Math.min(columns, z))));
+  }
+
+  // Each open lane keeps its own place in the reel; the start is its first chat.
+  const [, setPosTick] = useState(0);
+  const posRef = useRef<number[]>([]);
+  const laneAt = (k: number) => posRef.current[k] ?? lanes[k]?.start ?? 0;
+  function setLane(k: number, p: number) {
+    const next = posRef.current.slice();
+    next[k] = p;
+    posRef.current = next;
+    setPosTick((t) => t + 1);
+  }
+
   const drag = useRef<{ y: number; start: number; moved: boolean; lastY: number; lastT: number; v: number } | null>(null);
   const suppressClick = useRef(false);
   const anim = useRef(0);
-  const [handX, setHandX] = useState(0);
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
 
-  /** The chat nearest the middle, and its distance from the middle. */
-  const nearest = (p: number): ChatRow | null => {
+  /** The chat nearest the middle of a lane, at a place in that lane. */
+  const nearest = (k: number, p: number): ChatRow | null => {
     let best: ChatRow | null = null, bd = Infinity;
-    for (const c of chats) { const d = Math.abs(c.y + c.h / 2 - p); if (d < bd) { bd = d; best = c; } }
+    for (const c of lanes[k]?.chats ?? []) { const d = Math.abs(c.y + c.h / 2 - p); if (d < bd) { bd = d; best = c; } }
     return best;
   };
-  const current = nearest(pos);
+  const focus = zone > 0 ? nearest(open, laneAt(open)) : null;
 
-  function glide(to: number, ms: number) {
+  function glide(k: number, to: number, ms: number) {
     cancelAnimationFrame(anim.current);
-    const from = posRef.current, t0 = performance.now();
+    const from = laneAt(k), t0 = performance.now();
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3);
-      setPos(from + (to - from) * e);
+      setLane(k, from + (to - from) * e);
       if (t < 1) anim.current = requestAnimationFrame(step);
     };
     anim.current = requestAnimationFrame(step);
@@ -167,11 +211,13 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
     onPicked?.();
   }
 
-  // Drag the reel: the window follows the finger; a quick flick carries on, then settles on the nearest chat.
+  // Drag the open lane: the reel follows the finger; a quick flick carries on, then settles on the nearest chat.
   function down(e: ReactPointerEvent<HTMLDivElement>) {
-    if ((e.target as Element).closest(".tr-hand,.tr-bar")) return;
+    if (zone === 0) return;
+    if ((e.target as Element).closest("button,.tr-hand")) return;
+    const k = open;
     cancelAnimationFrame(anim.current);
-    drag.current = { y: e.clientY, start: posRef.current, moved: false, lastY: e.clientY, lastT: performance.now(), v: 0 };
+    drag.current = { y: e.clientY, start: laneAt(k), moved: false, lastY: e.clientY, lastT: performance.now(), v: 0 };
     const move = (ev: PointerEvent) => {
       const d = drag.current; if (!d) return;
       const dy = ev.clientY - d.y;
@@ -179,7 +225,7 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
       const now = performance.now();
       d.v = (ev.clientY - d.lastY) / Math.max(1, now - d.lastT);
       d.lastY = ev.clientY; d.lastT = now;
-      if (d.moved) setPos(d.start - dy);
+      if (d.moved) setLane(k, d.start - dy);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -189,14 +235,13 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
       if (!d || !d.moved) return;
       suppressClick.current = true;
       window.setTimeout(() => { suppressClick.current = false; }, 0);
-      // inertia, then settle on the nearest chat
-      let v = d.v * 16, p = posRef.current;
+      let v = d.v * 16, p = laneAt(k);
       const coast = () => {
         v *= 0.92;
         p -= v;
-        setPos(p);
+        setLane(k, p);
         if (Math.abs(v) > 0.2) { anim.current = requestAnimationFrame(coast); }
-        else { const c = nearest(p); if (c) glide(c.y + c.h / 2, 260); }
+        else { const c = nearest(k, p); if (c) glide(k, c.y + c.h / 2, 260); }
       };
       cancelAnimationFrame(anim.current);
       anim.current = requestAnimationFrame(coast);
@@ -206,82 +251,126 @@ export function TreeReel({ conversations, onPicked, variant = "page" }: { conver
     window.addEventListener("pointercancel", up);
   }
 
-  // The hand, on the bar below: pulled along, it moves the reel; let go, and the chat in the middle is chosen.
+  // The hand: pulled along, it moves through the lanes; let go, and it settles on the lane it is in.
   function handDown(e: ReactPointerEvent<HTMLButtonElement>) {
     e.stopPropagation();
-    cancelAnimationFrame(anim.current);
-    const x0 = e.clientX, start = posRef.current, half = Math.max(1, barW / 2);
-    let moved = false;
-    const move = (ev: PointerEvent) => {
-      const dx = ev.clientX - x0;
-      if (Math.abs(dx) > 4) moved = true;
-      setHandX(Math.max(-half, Math.min(half, dx)));
-      setPos(start + dx * HAND_GAIN);
-    };
+    setSnap(false);
+    const x0 = e.clientX, start = handRef.current;
+    const move = (ev: PointerEvent) => setHand(Math.max(0, Math.min(travel, start + ev.clientX - x0)));
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
-      setHandX(0);
-      const c = nearest(posRef.current);
-      if (moved && c) glide(c.y + c.h / 2, 200);
-      choose(c);
+      goZone(zoneAt(handRef.current));
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
   }
 
-  // Up and down stay in the column; left and right go to the neighbouring column at the same height.
+  // A tap on the bar moves the hand to that place.
+  function trackDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if ((e.target as Element).closest(".tr-hand")) return;
+    const left = bar.current?.getBoundingClientRect().left ?? 0;
+    goZone(zoneAt(Math.max(0, Math.min(travel, e.clientX - left - HAND_PX / 2))));
+  }
+
+  // Where each lane sits: all lanes share the view when idle; the open lane takes the room the others leave, and the others are headings.
+  const H = box.h;
+  function laneBox(k: number): { top: number; height: number } {
+    if (zone === 0) return { top: (k * H) / columns, height: H / columns };
+    if (k === open) return { top: open * HEAD_PX, height: Math.max(0, H - (columns - 1) * HEAD_PX) };
+    if (k < open) return { top: k * HEAD_PX, height: HEAD_PX };
+    return { top: H - (columns - k) * HEAD_PX, height: HEAD_PX };
+  }
+
+  // Keys: left and right move the hand; up and down move through the open lane; Enter opens the chat in the middle.
   function key(e: ReactKeyboardEvent) {
-    if (!current) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
-      const inCol = chats.filter((c) => c.col === current.col);
-      const i = inCol.indexOf(current);
-      const next = inCol[Math.max(0, Math.min(inCol.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
-      if (next) glide(next.y + next.h / 2, 160);
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      goZone(zone + (e.key === "ArrowRight" ? 1 : -1));
+    } else if (zone > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
-      const target = current.col + (e.key === "ArrowRight" ? 1 : -1);
-      let best: ChatRow | null = null, bd = Infinity;
-      for (const c of chats) if (c.col === target) { const d = Math.abs(c.y - current.y); if (d < bd) { bd = d; best = c; } }
-      if (best) glide(best.y + best.h / 2, 160);
-    } else if (e.key === "Enter" || e.key === " ") {
+      const list = lanes[open]?.chats ?? [];
+      const cur = nearest(open, laneAt(open));
+      const i = cur ? list.indexOf(cur) : 0;
+      const next = list[Math.max(0, Math.min(list.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+      if (next) glide(open, next.y + next.h / 2, 160);
+    } else if (zone > 0 && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
-      choose(current);
+      choose(focus);
     }
   }
 
-  const middle = viewH / 2;
-  const colW = 100 / columns;
   return (
     <div className={`tr tr-${variant}`} data-testid="tree-reel">
-      <div className="tr-view" ref={view} onPointerDown={down} onDragStart={(e) => e.preventDefault()} tabIndex={0} onKeyDown={key} role="listbox" aria-label="All chats, by category. Drag to browse; pull the hand, or press Enter, to choose the chat in the middle.">
-        {rows.map((r) => {
-          const d = r.y + r.h / 2 - pos;
-          const sy = d / (1 + BEND * Math.abs(d));
-          const s = 1 / (1 + BEND * Math.abs(d));
-          const op = Math.max(0.14, 1 - Math.abs(d) / (fs * 28));
-          const style = { left: `${r.col * colW}%`, width: `${colW}%`, height: r.h, fontSize: fs, transform: `translate3d(0, ${middle + sy - r.h / 2}px, 0) scale(${s})`, opacity: op } as CSSProperties;
-          if (r.kind === "head") return <div key={r.key} className="tr-head" style={style}>{r.label} <span>{r.count}</span></div>;
-          const isCurrent = current?.key === r.key;
+      <div className={`tr-view${zone === 0 ? " idle" : ""}`} ref={view} onPointerDown={down} onDragStart={(e) => e.preventDefault()} tabIndex={0} onKeyDown={key} role="group" aria-label="All chats, by category. Pull the hand right to open a lane; pull it back to the left to see every lane.">
+        {lanes.map((L) => {
+          const b = laneBox(L.k);
+          const style = { top: b.top, height: b.height } as CSSProperties;
+          if (zone === 0) {
+            return (
+              <div key={L.k} className="tr-lane flow" style={style} data-testid="tree-lane" data-lane={L.k}>
+                {L.groups.length === 0 && <p className="tr-empty">Nothing here yet.</p>}
+                {L.groups.map((g) => (
+                  <section key={g.key} className="tr-flow-group">
+                    <h4 className="tr-flow-head">{g.label} <span>{g.count}</span></h4>
+                    <div className="tr-flow">
+                      {g.chats.map((c) => (
+                        <button key={c.key} type="button" className="tr-flow-chat" style={{ ["--c" as string]: c.color } as CSSProperties} data-testid="tree-chat" onClick={() => choose(c)}>
+                          <KindIcon kind={c.conv.kind} color={c.color} level={c.conv.level} />
+                          <span className="tr-name">{c.conv.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            );
+          }
+          if (L.k !== open) {
+            return (
+              <div key={L.k} className="tr-lane tr-lane-closed" style={style} data-testid="tree-lane" data-lane={L.k}>
+                <button type="button" className="tr-lane-head" onClick={() => goZone(L.k + 1)} aria-label={`Open ${L.label}`}>
+                  <span>{L.label}</span> <span className="tr-lane-count">{L.count}</span>
+                </button>
+              </div>
+            );
+          }
+          const middle = b.height / 2;
+          const at = laneAt(L.k);
           return (
-            <div key={r.key} className={`tr-chat${isCurrent ? " on" : ""}`} style={{ ...style, ["--c" as string]: r.color } as CSSProperties}
-              role="option" aria-selected={isCurrent} data-testid="tree-chat"
-              onClick={() => { if (!suppressClick.current) { if (isCurrent) choose(r); else glide(r.y + r.h / 2, 200); } }}>
-              <KindIcon kind={r.conv.kind} color={r.color} level={r.conv.level} />
-              <span className="tr-name">{r.conv.name}</span>
+            <div key={L.k} className="tr-lane open" style={style} data-testid="tree-lane" data-lane={L.k}>
+              {L.rows.map((r) => {
+                const d = r.y + r.h / 2 - at;
+                const sy = d / (1 + BEND * Math.abs(d));
+                const s = 1 / (1 + BEND * Math.abs(d));
+                const op = Math.max(0.14, 1 - Math.abs(d) / (reelFs * 28));
+                const pos = { height: r.h, fontSize: reelFs, transform: `translate3d(0, ${middle + sy - r.h / 2}px, 0) scale(${s})`, opacity: op } as CSSProperties;
+                if (r.kind === "head") return <div key={r.key} className="tr-head" style={pos}>{r.label} <span>{r.count}</span></div>;
+                const isCurrent = focus?.key === r.key;
+                return (
+                  <div key={r.key} className={`tr-chat${isCurrent ? " on" : ""}`} style={{ ...pos, ["--c" as string]: r.color } as CSSProperties}
+                    role="option" aria-selected={isCurrent} data-testid="tree-chat"
+                    onClick={() => { if (!suppressClick.current) { if (isCurrent) choose(r); else glide(L.k, r.y + r.h / 2, 200); } }}>
+                    <KindIcon kind={r.conv.kind} color={r.color} level={r.conv.level} />
+                    <span className="tr-name">{r.conv.name}</span>
+                  </div>
+                );
+              })}
             </div>
           );
         })}
       </div>
-      <div className="tr-bar" ref={bar} aria-hidden="true">
-        <button type="button" className="tr-hand" style={{ transform: `translate(calc(-50% + ${handX}px), -50%)` }} onPointerDown={handDown} aria-label="Pull to choose the chat in the middle" tabIndex={-1}>
+      <div className="tr-bar" ref={bar} aria-hidden="true" onPointerDown={trackDown}>
+        {Array.from({ length: zones }, (_, z) => (
+          <span key={z} className="tr-tick" style={{ left: xOfZone(z) + HAND_PX / 2 }} />
+        ))}
+        <button type="button" className={`tr-hand${snap ? " snap" : ""}`} style={{ left: Math.min(handX, travel) }} onPointerDown={handDown} aria-label="Pull the hand to open a lane" tabIndex={-1}>
           <Hand />
         </button>
-        <span className="tr-current">{current ? current.conv.name : ""}</span>
       </div>
+      <p className="tr-current" aria-live="polite">{zone === 0 ? "All chats" : focus ? focus.conv.name : ""}</p>
     </div>
   );
 }
