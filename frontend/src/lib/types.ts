@@ -55,6 +55,7 @@ export interface Branch {
   fontId?: number | null;
   font?: { familyName: string; fileUrl: string; format: string } | null;
   parentId: number | null;
+  mapEdgeStyle?: "organic" | "corrupted";
   isAnchor?: boolean;
   guideAssetId?: number | null;
   guideAsset?: { id: number; name: string; gifUrl: string } | null;

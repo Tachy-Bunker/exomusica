@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import type { BranchEdgeStyle } from "./branchTreeLayout";
 
 export interface HomeBranch {
   slug: string;
@@ -9,6 +10,7 @@ export interface HomeBranch {
   posX: number;
   posY: number;
   parentSlug: string | null;
+  mapEdgeStyle?: BranchEdgeStyle;
   seed: boolean;
   anchor: boolean;
   color: string | null;

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { followChannelForEveryone, followAllChannelsFor } from "../lib/follows.js";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
@@ -180,6 +181,9 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
       if (!slug || !name) {
         return reply.code(400).send({ error: "slug and name are required" });
       }
+      if (parentId != null && (!Number.isInteger(parentId) || !await prisma.branch.findUnique({ where: { id: parentId }, select: { id: true } }))) {
+        return reply.code(400).send({ error: "Choose an existing parent branch." });
+      }
       const branch = await prisma.$transaction(async (tx) => {
         const created = await tx.branch.create({
           data: { slug, name, description, coverArtUrl, parentId, posX, posY },
@@ -211,6 +215,7 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
       posY: number;
       fontId: number | null;
       parentId: number | null;
+      mapEdgeStyle: "organic" | "corrupted";
       isAnchor: boolean;
       chartHidden: boolean;
       sealedGate: string | null;
@@ -243,6 +248,12 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: "longDescription must be text of at most 4000 characters" });
     }
     const data = { ...(req.body ?? {}) };
+    if (data.mapEdgeStyle !== undefined && data.mapEdgeStyle !== "organic" && data.mapEdgeStyle !== "corrupted") {
+      return reply.code(400).send({ error: "Choose an available limb style." });
+    }
+    if (data.parentId != null && !Number.isInteger(data.parentId)) {
+      return reply.code(400).send({ error: "Choose an existing parent branch." });
+    }
     if (data.chartHidden !== undefined && typeof data.chartHidden !== "boolean") return reply.code(400).send({ error: "chartHidden must be true or false" });
     if (data.sealedGate !== undefined) { // the milestone that opens this sealed room: a real milestone key, or none
       if (data.sealedGate !== null && (typeof data.sealedGate !== "string" || !MILESTONES.some((m) => m.key === data.sealedGate))) return reply.code(400).send({ error: "sealedGate must be a milestone key or null" });
@@ -251,11 +262,37 @@ export async function branchRoutes(app: FastifyInstance): Promise<void> {
     if (typeof data.longDescription === "string") data.longDescription = data.longDescription.trim() || null; // an empty box means none
     if (typeof data.identityColor === "string") data.identityColor = normalizeColor(data.identityColor)!;
     if (typeof data.artColor === "string") data.artColor = normalizeColor(data.artColor)!;
-    const branch = await prisma.branch.update({ where: { id: Number(req.params.id) }, data });
-    await prisma.auditLog.create({
-      data: { actorId: req.user!.id, action: "branch.update", targetType: "Branch", targetId: branch.id, meta: req.body },
-    });
-    return branch;
+    const id = Number(req.params.id);
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        if (data.parentId != null) {
+          const rows = await tx.branch.findMany({ select: { id: true, parentId: true } });
+          const parents = new Map(rows.map((b) => [b.id, b.parentId]));
+          if (!parents.has(data.parentId)) return { error: "Choose an existing parent branch." };
+          if (parents.get(id) !== data.parentId) {
+            const visited = new Set([id]);
+            let ancestor: number | null = data.parentId;
+            while (ancestor !== null) {
+              if (visited.has(ancestor)) return { error: "That parent would create a loop in the branch tree." };
+              visited.add(ancestor);
+              ancestor = parents.get(ancestor) ?? null;
+            }
+          }
+        }
+        const branch = await tx.branch.update({ where: { id }, data });
+        await tx.auditLog.create({
+          data: { actorId: req.user!.id, action: "branch.update", targetType: "Branch", targetId: id, meta: req.body },
+        });
+        return { branch };
+      }, data.parentId !== undefined ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : undefined);
+      if (!result.branch) return reply.code(400).send({ error: result.error });
+      return result.branch;
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+        return reply.code(409).send({ error: "The branch tree changed while you were editing. Try saving again." });
+      }
+      throw err;
+    }
   });
 
   // Cascades to its ForumChannel, every message in it (and their

@@ -180,6 +180,7 @@ model Branch {
   parentId    Int?
   parent      Branch?  @relation("BranchTree", fields: [parentId], references: [id])
   children    Branch[] @relation("BranchTree")
+  mapEdgeStyle String @default("organic") // appearance of the homepage limb into this bulb
   posX        Float? // homepage tree layout hint
   posY        Float?
   createdAt   DateTime @default(now())

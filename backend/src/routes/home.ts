@@ -36,7 +36,7 @@ async function buildHome() {
     prisma.branch.findMany({
       where: NOT_HIDDEN,
       select: {
-        id: true, slug: true, name: true, description: true, longDescription: true, coverArtUrl: true, posX: true, posY: true, visibility: true, isAnchor: true,
+        id: true, slug: true, name: true, description: true, longDescription: true, coverArtUrl: true, posX: true, posY: true, visibility: true, isAnchor: true, mapEdgeStyle: true,
         identityColor: true, identityGlyph: true, identityImageUrl: true, identitySecondaryImageUrl: true, identityBgOpacity: true,
         parent: { select: { slug: true } },
         channel: { select: { id: true, slug: true } },
@@ -116,6 +116,7 @@ async function buildHome() {
     posX: b.posX,
     posY: b.posY,
     parentSlug: b.parent?.slug ?? null,
+    mapEdgeStyle: b.mapEdgeStyle,
     seed: b.visibility === "BABY_CRYSTALS",
     anchor: b.isAnchor,
     color: b.identityColor,

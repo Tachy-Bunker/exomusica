@@ -4,6 +4,7 @@ import { api, ApiError } from "../../lib/api";
 import type { Branch } from "../../lib/types";
 import { loadMilestones, type Milestone } from "../../lib/milestones";
 import { SeoFieldsEditor } from "../../components/SeoFieldsEditor";
+import { BranchTreeEditor } from "./BranchTreeEditor";
 
 interface Font {
   id: number;
@@ -52,6 +53,7 @@ export function BranchesPage() {
   const [form, setForm] = useState({ slug: "", name: "", description: "", parentId: "" });
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
     name: "",
     description: "",
@@ -105,6 +107,7 @@ export function BranchesPage() {
   }
 
   function startEdit(b: Branch) {
+    setEditError(null);
     setEditingId(b.id);
     setEditForm({
       name: b.name,
@@ -196,6 +199,10 @@ export function BranchesPage() {
   return (
     <div>
       <h1>Branches</h1>
+      <BranchTreeEditor branches={sorted} onSaved={(saved) => {
+        setBranchesRaw((current) => current.map((branch) => branch.id === saved.id ? { ...branch, ...saved } : branch));
+        if (editingId === saved.id) setEditForm((current) => ({ ...current, parentId: saved.parentId === null ? "" : String(saved.parentId) }));
+      }} />
       <SoundbayOpeningPick branches={branches} />
 
       <form onSubmit={handleSubmit} style={{ maxWidth: 420, marginBottom: "2rem" }}>
@@ -395,12 +402,16 @@ export function BranchesPage() {
               <td style={{ whiteSpace: "nowrap" }}>
                 {editingId === b.id ? (
                   <>
-                    <button className="btn btn-primary" onClick={() => saveEdit(b.id, b.channel?.id)}>
+                    <button className="btn btn-primary" onClick={() => {
+                      setEditError(null);
+                      void saveEdit(b.id, b.channel?.id).catch((err) => setEditError(err instanceof Error ? err.message : "Couldn't save the branch."));
+                    }}>
                       Save
                     </button>{" "}
                     <button className="btn" onClick={() => setEditingId(null)}>
                       Cancel
                     </button>
+                    {editError && <p role="alert" style={{ whiteSpace: "normal", color: "var(--accent-danger)" }}>{editError}</p>}
                   </>
                 ) : (
                   <>

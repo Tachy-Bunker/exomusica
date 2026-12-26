@@ -1,0 +1,253 @@
+.branch-tree-map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  contain: layout paint;
+  width: 100%;
+  height: clamp(350px, 42vw, 520px);
+  color: #e7f2ef;
+  background:
+    radial-gradient(ellipse at 42% 52%, #183a37a6 0%, transparent 56%),
+    radial-gradient(ellipse at 83% 19%, #24213b8a 0%, transparent 53%),
+    radial-gradient(ellipse at 21% 85%, #1b253b8f 0%, transparent 56%), #080e16;
+  border: 1px solid #45676673;
+  border-radius: var(--radius, 12px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.branch-tree-map::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 23px 36px, #d2efe8b0 0 .7px, transparent 1.3px) 0 0 / 113px 97px,
+    radial-gradient(circle at 40px 69px, #a5b7df88 0 .55px, transparent 1.15px) 0 0 / 83px 109px,
+    radial-gradient(circle at 63px 11px, #8aa8a46e 0 .55px, transparent 1.1px) 0 0 / 131px 143px,
+    radial-gradient(circle at 9px 58px, #dcf4ea 0 .95px, #9cd6b838 1.5px, transparent 3px) 0 0 / 241px 179px;
+  opacity: .63;
+}
+.branch-tree-map[data-dragging] { cursor: grabbing; }
+.branch-tree-map > canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.branch-tree-map:focus-visible { outline: 2px solid #a1e2c6; outline-offset: 3px; }
+.branch-tree-bulb, .branch-tree-arrow, .branch-tree-root {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.branch-tree-bulb, .branch-tree-arrow {
+  border: 0;
+  background: none;
+  color: inherit;
+  appearance: none;
+  padding: 0;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.branch-tree-bulb { animation: branch-tree-arrive .2s ease-out both; }
+.branch-tree-bulb[aria-pressed="true"], .branch-tree-bulb:is(:hover, :focus-visible) { z-index: 3; }
+.branch-tree-light {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  color: var(--bulb);
+  background: radial-gradient(circle at 42% 38%, #fcfff0 0 16%, currentColor 32% 58%, transparent 71%);
+  box-shadow: 0 0 12px currentColor, 0 0 0 4px color-mix(in srgb, currentColor 15%, transparent);
+  transition: box-shadow .18s ease, transform .18s ease;
+}
+.branch-tree-bulb[data-depth="1"] .branch-tree-light { width: 17px; height: 17px; }
+.branch-tree-bulb[data-seed] .branch-tree-light { border-radius: 3px 55% 55%; transform: rotate(45deg); }
+.branch-tree-bulb[data-hidden] .branch-tree-light { opacity: .5; }
+.branch-tree-bulb:is(:hover, :focus-visible, [aria-pressed="true"]) .branch-tree-light {
+  box-shadow: 0 0 19px currentColor, 0 0 0 5px color-mix(in srgb, currentColor 34%, transparent);
+}
+.branch-tree-bulb[data-playing] .branch-tree-light { box-shadow: 0 0 15px #fff, 0 0 0 5px #fff7; }
+.branch-tree-name {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 13px);
+  width: max-content;
+  max-width: 134px;
+  transform: translateX(-50%);
+  color: #dfede9;
+  opacity: var(--label-fade);
+  text-align: center;
+  font-size: .79rem;
+  font-weight: 570;
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-shadow: 0 1px 3px #030910, 0 0 6px #030910, 0 0 14px #030910;
+  pointer-events: none;
+  transition: color .18s ease;
+}
+.branch-tree-bulb:is(:hover, :focus-visible, [aria-pressed="true"]) .branch-tree-name {
+  opacity: 1;
+  color: #fff;
+}
+.branch-tree-name:not([data-placed]) { visibility: hidden; }
+.branch-tree-bulb:is(:hover, :focus-visible, [aria-pressed="true"]) .branch-tree-name { visibility: visible; }
+.branch-tree-root {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.branch-tree-core {
+  width: 38px;
+  height: 38px;
+  border: 1px solid #a1dbc7c0;
+  border-radius: 48% 58% 47% 60%;
+  transform: rotate(-24deg);
+  background: radial-gradient(ellipse at 47% 43%, #ffffe3 3%, #cdeacf 16%, #86c9ace0 31%, #3b746c83 51%, #1b393752 68%);
+  box-shadow: 0 0 12px #a4e8c7a6, 0 0 37px #7ce4ba67, 0 0 0 7px #9bddbc15;
+}
+.branch-tree-root-name {
+  position: absolute;
+  top: 54px;
+  color: #d5f3e5;
+  font-size: .67rem;
+  font-weight: 650;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px #080f14;
+}
+.branch-tree-arrow { width: 42px; height: 42px; z-index: 4; color: var(--bulb); opacity: .5; }
+.branch-tree-arrow span {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 54%, transparent);
+  background: #080f1ac9;
+  transform: rotate(var(--bearing));
+  font-size: .92rem;
+  line-height: 1;
+}
+.branch-tree-arrow[data-playing], .branch-tree-arrow:focus-visible { opacity: 1; }
+.branch-tree-arrow[data-playing] { color: #fff; text-shadow: 0 0 8px #fff; }
+.branch-tree-heading, .branch-tree-navigation {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.branch-tree-heading { top: 0; left: 0; right: 0; justify-content: space-between; padding: 12px 14px; }
+.branch-tree-title {
+  color: #e0ede7;
+  text-shadow: 0 1px 7px #081017;
+  font-size: .91rem;
+  font-weight: 650;
+}
+.branch-tree-navigation { bottom: 11px; right: 12px; gap: 4px; }
+.branch-tree-control {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .42rem;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 .55rem;
+  background: #0c1820ee;
+  color: #dcece7;
+  border: 1px solid #587b7788;
+  border-radius: 7px;
+  font: inherit;
+  font-size: .79rem;
+  cursor: pointer;
+}
+.branch-tree-navigation .branch-tree-control { font-size: 1rem; }
+.branch-tree-control:is(:hover, :focus-visible) { background: #213d40; border-color: #9aced0; }
+.branch-tree-control:disabled { opacity: .5; cursor: default; }
+.branch-tree-dialog {
+  width: min(94vw, 1320px);
+  max-height: calc(96dvh / var(--page-zoom, 1) - var(--player-height, 0px));
+  margin: auto;
+  padding: 12px;
+  overflow: auto;
+  background: var(--bg-elevated, #101921);
+  border: 1px solid var(--border, #456766);
+  color: var(--text, #e7f2ef);
+  border-radius: var(--radius, 12px);
+}
+.branch-tree-dialog::backdrop { background: #02070cdb; }
+.branch-tree-dialog-bar, .branch-tree-dialog-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  flex-wrap: wrap;
+  padding: .2rem .15rem .65rem;
+}
+.branch-tree-dialog-current { padding: .55rem .15rem .1rem; }
+.branch-tree-dialog .branch-tree-map { height: clamp(210px, calc(80dvh / var(--page-zoom, 1) - var(--player-height, 0px)), 820px); }
+.branch-tree-window .branch-tree-map { height: clamp(320px, 41vw, 515px); }
+.branch-tree-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+  padding: .65rem .15rem 0;
+}
+.branch-tree-hint { margin: 0; font-size: .85rem; }
+.branch-tree-branch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  width: 100%;
+}
+.branch-tree-branch-copy { flex: 1 1 16rem; }
+.branch-tree-branch-copy p { margin: 0 0 .2rem; }
+.branch-tree-picker { display: flex; align-items: center; gap: .4rem; margin-left: auto; }
+.branch-tree-picker select, .branch-tree-dialog-bar select, .branch-tree-editor-fields select {
+  min-width: 0;
+  max-width: min(60vw, 18rem);
+  min-height: 36px;
+  padding: .3rem .6rem;
+  font: inherit;
+  font-size: .82rem;
+  color: var(--text, #e7f2ef);
+  border: 1px solid var(--border, #456766);
+  border-radius: var(--radius, 7px);
+  background: var(--bg-elevated, #101921);
+}
+.branch-tree-editor .branch-tree-map { height: clamp(270px, 53dvh, 550px); }
+.branch-tree-editor-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .65rem;
+  margin-top: .75rem;
+}
+.branch-tree-editor-fields label { display: grid; flex: 1 1 10rem; gap: .2rem; }
+.branch-tree-editor-fields select { width: 100%; max-width: none; }
+.branch-tree-editor-fields .btn { flex: 0 1 auto; }
+.branch-tree-editor-status { min-height: 1.4em; margin: .55rem 0 0; }
+@keyframes branch-tree-arrive { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 600px) {
+  .branch-tree-window .branch-tree-map { height: clamp(340px, 58dvh, 405px); }
+  .branch-tree-bulb { width: 40px; height: 40px; }
+  .branch-tree-name { max-width: 106px; font-size: .73rem; }
+  .branch-tree-dialog { width: calc(100% - 12px); padding: 8px; }
+  .branch-tree-dialog .branch-tree-map { height: clamp(180px, calc(75dvh / var(--page-zoom, 1) - var(--player-height, 0px)), 700px); }
+  .branch-tree-control { min-width: 40px; min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .branch-tree-bulb { animation: none; }
+  .branch-tree-light, .branch-tree-name { transition: none; }
+}
