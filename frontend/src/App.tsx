@@ -19,7 +19,6 @@ function RoomGate() {
 }
 const ConversationsPage = lazy(() => import("./pages/ConversationsPage").then((m) => ({ default: m.ConversationsPage })));
 const MembersPage = lazy(() => import("./pages/MembersPage").then((m) => ({ default: m.MembersPage })));
-const LogPage = lazy(() => import("./pages/LogPage").then((m) => ({ default: m.LogPage })));
 const BranchIdentityAdminPage = lazy(() => import("./pages/admin/BranchIdentityAdminPage").then((m) => ({ default: m.BranchIdentityAdminPage })));
 const EmbedPlaylistPage = lazy(() => import("./pages/EmbedPlaylistPage").then((m) => ({ default: m.EmbedPlaylistPage })));
 const EmbedMainSpacemapPage = lazy(() => import("./pages/EmbedMainSpacemapPage").then((m) => ({ default: m.EmbedMainSpacemapPage })));
@@ -132,6 +131,10 @@ const CalendarIndexPage = lazy(() => import("./pages/CalendarIndexPage").then((m
 const VoiceLabPage = lazy(() => import("./pages/VoiceLabPage").then((m) => ({ default: m.VoiceLabPage })));
 
 function OpenCallRedirect() { const { id } = useParams(); return <Navigate to={`/xenolab?tab=open&call=${encodeURIComponent(id ?? "")}`} replace />; }
+function LegacyLogRedirect() {
+  const { pathname } = useLocation();
+  return <Navigate to={`/xenolab?log=${encodeURIComponent(pathname === "/log" || pathname === "/about" ? "/wiki" : pathname)}`} replace />;
+}
 
 export default function App() {
   const isDesktop = useIsDesktop();
@@ -159,8 +162,8 @@ export default function App() {
                 <Route path="calendar/:slug" element={<Suspense fallback={null}><CalendarPage /></Suspense>} />
                 <Route path="login" element={<LoginPage />} />
             <Route path="join" element={<JoinPage />} />
-            <Route path="about" element={<Navigate to="/wiki" replace />} />
-            <Route path="wiki" element={<LogPage />} />
+            <Route path="about" element={<LegacyLogRedirect />} />
+            <Route path="wiki" element={<LegacyLogRedirect />} />
             <Route path="capsule" element={<CapsulePage />} />
             <Route path="field-log" element={<FieldLogPage />} />
             <Route path="chart" element={<ChartPage />} />
@@ -189,12 +192,12 @@ export default function App() {
               <Route path="telemetry" element={<ConversationsPage />} />
               <Route path="conversations" element={<ConversationsRedirect />} />
               <Route path="members" element={<MembersPage />} />
-              <Route path="log" element={<Navigate to="/wiki" replace />} />
+              <Route path="log" element={<LegacyLogRedirect />} />
             <Route path="submit" element={<SubmitWorkPage />} />
             <Route path="study/:slug" element={<StudyPage />} />
-            <Route path="wiki/:slug" element={<LogPage />} />
-            <Route path="news" element={<LogPage />} />
-            <Route path="news/:slug" element={<LogPage />} />
+            <Route path="wiki/:slug" element={<LegacyLogRedirect />} />
+            <Route path="news" element={<LegacyLogRedirect />} />
+            <Route path="news/:slug" element={<LegacyLogRedirect />} />
             <Route path="discussion" element={<DiscussionIndexPage />} />
             <Route path="discussion/map" element={<ForumMapPage />} />
             <Route path="branch/:slug" element={<BranchPage />} />

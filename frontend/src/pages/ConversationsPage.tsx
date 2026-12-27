@@ -8,6 +8,7 @@ import { ScopePanel } from "../components/ScopePanel";
 import { SignalBars, SpaceGlyph } from "../components/SpaceGlyph";
 import { api } from "../lib/api";
 import { useHome } from "../lib/home";
+import { branchChatAppearance } from "../lib/branchBiomes";
 import { loadConversations, useLoaded } from "../lib/hubs";
 import { usePresenceStore } from "../lib/presenceStore";
 import { timeAgo } from "../lib/relativeTime";
@@ -76,8 +77,10 @@ export function ConversationsPage() {
   const { home } = useHome();
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
   useEffect(() => { api<{ categoryOrder: string[] | null }>("/api/site-settings").then((s) => setCategoryOrder(s.categoryOrder ?? [])).catch(() => {}); }, []);
-  const seedChats = useMemo(() => new Set((home?.branches ?? []).filter((b) => b.seed && b.chatSlug).map((b) => b.chatSlug!)), [home]);
-  const groups = useMemo(() => groupForList(filterConversations(all, "all", query), categoryOrder, seedChats), [all, query, categoryOrder, seedChats]);
+  const appearances = useMemo(() => branchChatAppearance(home?.branches ?? []), [home]);
+  const groups = useMemo(() => groupForList(filterConversations(all, kind, query), categoryOrder, new Set()).map((group) => group.key === "branches" ? {
+    ...group, items: [...group.items].sort((a, b) => (appearances.get(a.branch?.slug ?? "")?.order ?? 99) - (appearances.get(b.branch?.slug ?? "")?.order ?? 99) || a.name.localeCompare(b.name)),
+  } : group), [all, kind, query, categoryOrder, appearances]);
   const hereNow = useMemo(() => [...viewers.values()].reduce((n, v) => n + v.length, 0), [viewers]);
   const now = tick;
 
@@ -149,7 +152,7 @@ export function ConversationsPage() {
                         <li key={c.slug} className="tlist-row sig-card" data-kind={c.kind} data-slug={c.slug}>
                           <span className="sig-glyph"><SpaceGlyph kind={c.kind} /></span>
                           <span className="tlist-main">
-                            <Link className="sig-link" data-no-door to={c.href} onClick={(e) => onOpen(e, { slug: c.slug, name: c.name, branchSlug: c.branch?.slug })}>{c.name}</Link>
+                            <Link className="sig-link" data-no-door to={c.href} style={{ color: c.branch ? appearances.get(c.branch.slug)?.color : undefined }} onClick={(e) => onOpen(e, { slug: c.slug, name: c.name, branchSlug: c.branch?.slug })}>{c.name}</Link>
                             <span className="tlist-desc home-dim" data-testid="conv-desc">{c.blurb}{c.kind === "study" && c.studies[0] ? c.studies[0].title : ""}</span>
                           </span>
                           <span className="tlist-side home-dim">

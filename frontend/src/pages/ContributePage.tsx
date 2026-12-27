@@ -34,7 +34,7 @@ function nextAction(loggedIn: boolean, b: ContributeBranch): { head: string; sub
 }
 
 export function ContributePage({ embedded = false }: { embedded?: boolean } = {}) {
-  useDocumentTitle(embedded ? "XenoLab" : "Contribute");
+  useDocumentTitle("Contribute", !embedded);
   const { user } = useAuth();
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();

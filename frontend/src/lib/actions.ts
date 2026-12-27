@@ -40,16 +40,15 @@ export const PLACES: { names: string[]; to: string; label: string }[] = [
   { names: ["soundbay", "bay"], to: "/soundbay", label: "Soundbay" },
   { names: ["xenolab", "lab"], to: "/xenolab", label: "XenoLab" },
   { names: ["studies"], to: "/xenolab?tab=studies", label: "Studies" },
-  { names: ["contribute"], to: "/xenolab?tab=contribute", label: "Contribute" },
-  { names: ["resources", "samples"], to: "/xenolab?tab=resources", label: "Resources" },
+  { names: ["submit", "contribute"], to: "/xenolab?tab=contribute", label: "Submit Music" },
+  { names: ["workshop", "resources", "samples", "merch"], to: "/workshop", label: "Workshop" },
   { names: ["analyze", "analyzer"], to: "/xenolab?tab=analyze", label: "Analyze" },
   { names: ["effects", "voicelab"], to: "/xenolab?tab=effects", label: "Effects" },
   { names: ["calls", "open-calls"], to: "/xenolab?tab=open", label: "Open calls" },
   { names: ["telemetry"], to: "/telemetry", label: "Telemetry" },
   { names: ["members"], to: "/members", label: "Members" },
-  { names: ["log"], to: "/wiki", label: "Log" },
-  { names: ["wiki"], to: "/wiki", label: "Wiki" },
-  { names: ["news"], to: "/news", label: "News" },
+  { names: ["log", "wiki"], to: "/xenolab?log=/wiki", label: "Log" },
+  { names: ["news"], to: "/xenolab?log=/news", label: "News" },
   { names: ["topics", "discussion", "forum"], to: "/discussion", label: "Topics" },
   { names: ["post", "messages", "pms", "letters", "mail"], to: "/pms", label: "Post" },
   { names: ["hypotheses", "basket", "hyp"], to: "/hypotheses", label: "Hypotheses" },
@@ -62,6 +61,11 @@ export const PLACES: { names: string[]; to: string; label: string }[] = [
 export const ADMIN_PAGES = ["join-requests", "branches", "channels", "users", "albums", "wiki", "all-tracks", "studies", "resources", "featured", "rewards", "signal", "signal-studio", "submissions", "contributor-points", "blog", "emoji", "email-templates", "audit-log", "about", "fonts", "fx-settings", "newsletter", "discord-import", "storage", "discord-bridge", "collaborators", "embeds", "icon-library", "forum-map", "notifications", "guide-assets", "community-spotlight"];
 
 const placeFor = (name: string) => PLACES.find((p) => p.names.includes(name.toLowerCase()));
+const goPlaces = (user: Who) => PLACES.filter((p) => user || (p.to !== "/account" && p.to !== "/pms"));
+export const terminalPath = (href: string): string => {
+  const branch = /^\/branch\/([^/?#]+)$/.exec(href);
+  return branch ? `/soundbay?open=${encodeURIComponent(branch[1])}` : href;
+};
 const peeks = (rows: Entity[], note?: (e: Entity) => string | undefined): Out[] => rows.map((e) => ({ kind: "peek", peek: peekOf(e), note: note?.(e) }));
 const asType = (w: string): EntityType | undefined => (ENTITY_TYPES as readonly string[]).includes(w.toLowerCase()) ? (w.toLowerCase() as EntityType) : undefined;
 
@@ -74,11 +78,13 @@ function goOrList(q: string, ctx: ActionCtx): Out[] | void {
   const top = fuzzyScore(q, found[0].title);
   const rival = found[1] ? fuzzyScore(q, found[1].title) : -1;
   if (found.length === 1 || (top >= 80 && rival < 80)) { ctx.go(peekOf(found[0]).href); return [{ kind: "text", text: `→ ${found[0].title}` }]; }
-  return [{ kind: "text", text: `${found.length} close matches:` }, ...peeks(found)];
+  return [{ kind: "text", text: `${found.length} close matches:` }, ...peeks(found).map((out) => (
+    out.kind === "peek" ? { ...out, peek: { ...out.peek, href: terminalPath(out.peek.href) } } : out
+  ))];
 }
 
 export const ACTIONS: Action[] = [
-  { id: "go", verbs: ["go", "goto", "open", "cd"], summary: "Jump to a place or a thing by name.", usage: "go <name>   e.g. go beating tones, go soundbay", run: (rest, ctx) => (rest ? goOrList(rest, ctx) : [{ kind: "text", text: "Go where? Give a name, e.g. go soundbay." }]) },
+  { id: "go", verbs: ["go", "goto", "open", "cd"], summary: "Jump to a place or a thing by name.", usage: "go <name>   e.g. go beating tones, go soundbay", run: (rest, ctx) => rest ? goOrList(rest, ctx) : goPlaces(ctx.user).map((p) => ({ kind: "link", to: p.to, text: p.label })) },
   {
     id: "find", verbs: ["find", "search", "ls"], summary: "List what matches, without going anywhere.", usage: "find <words>   (or: find study <words>)",
     run: (rest, ctx) => {
@@ -259,10 +265,16 @@ export function suggest(input: string, parsed: { verb: string; rest: string }, i
   const t = input.trim();
   if (!t || t.startsWith("@")) return [];
   const known = byVerb.has(parsed.verb) || parsed.verb === "?" || parsed.verb === "help";
+  const going = byVerb.get(parsed.verb)?.id === "go";
+  const places = goPlaces(user);
+  if (going && !parsed.rest) {
+    const destinations = [...index].filter((e) => e.type !== "link").sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title));
+    return [...places.map((p): Suggestion => ({ kind: "place", label: p.label, to: p.to })), ...destinations.map((entity): Suggestion => ({ kind: "entity", entity }))];
+  }
   if (known && !(SEARCHY.has(parsed.verb) && parsed.rest)) return [];
   const q = known ? parsed.rest : t;
   const out: Suggestion[] = [];
-  if (!known) for (const p of PLACES) if (p.names.some((n) => n.startsWith(q.toLowerCase())) && q.length >= 2) out.push({ kind: "place", label: p.label, to: p.to });
+  if (going || !known) for (const p of places) if (p.names.some((n) => n.startsWith(q.toLowerCase())) && (going || q.length >= 2)) out.push({ kind: "place", label: p.label, to: p.to });
   if (!known && !/\s/.test(t)) for (const a of ACTIONS) if (allowed(a, user) && a.verbs.some((v) => v.startsWith(t.toLowerCase()) && v !== t.toLowerCase())) out.push({ kind: "verb", verb: a.verbs.find((v) => v.startsWith(t.toLowerCase()))!, summary: a.summary });
   for (const e of searchEntities(index, q, limit)) out.push({ kind: "entity", entity: e });
   return out.slice(0, limit);

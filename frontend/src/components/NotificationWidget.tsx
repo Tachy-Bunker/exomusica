@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { useChatDockStore } from "../lib/chatDockStore";
 import { useVolumeMixerStore } from "../lib/volumeMixerStore";
+import { DigestCard, useActivityDigest } from "./DigestCard";
 
 function playNotificationSound(url: string) {
   const audio = new Audio(url);
@@ -39,15 +40,6 @@ interface SoundPref {
 
 const POLL_MS = 20000;
 
-// Shared by the widget's own click-to-jump and by ChannelPage's - a message
-// still on today's UTC date is still in the live feed, not yet archived,
-// so jumping to it should land in live mode, not force a day-archive view.
-function jumpUrl(channelSlug: string, unixTimestamp: number, messageId: number): string {
-  const day = new Date(unixTimestamp * 1000).toISOString().slice(0, 10);
-  const today = new Date().toISOString().slice(0, 10);
-  return day === today ? `/topic/${channelSlug}#m-${messageId}` : `/topic/${channelSlug}?day=${day}#m-${messageId}`;
-}
-
 export function NotificationWidget({ offsetRight = 0, inline = false }: { offsetRight?: number; inline?: boolean }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -55,6 +47,9 @@ export function NotificationWidget({ offsetRight = 0, inline = false }: { offset
   const isDesktop = useIsDesktop();
   const isHomepage = location.pathname === "/";
   const [open, setOpen] = useState(false);
+  const { digest, last, close } = useActivityDigest();
+  const [digestSeen, setDigestSeen] = useState(false);
+  const [activitySeenThrough, setActivitySeenThrough] = useState<number | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [recent, setRecent] = useState<RecentMessage[]>([]);
   const seenNotificationIds = useRef<Set<number>>(new Set());
@@ -81,7 +76,10 @@ export function NotificationWidget({ offsetRight = 0, inline = false }: { offset
         // Logged out: only the public recent-activity feed applies - no
         // personal notifications, no per-user sound preferences to honor.
         const recentList = await api<RecentMessage[]>("/api/recent-messages?limit=3");
-        if (!cancelled) setRecent(recentList);
+        if (!cancelled) {
+          setRecent(recentList);
+          setActivitySeenThrough((previous) => previous ?? recentList[0]?.id ?? null);
+        }
         return;
       }
       const username = user.username;
@@ -116,10 +114,12 @@ export function NotificationWidget({ offsetRight = 0, inline = false }: { offset
       hasLoadedOnce.current = true;
       setNotifications(notifList);
       setRecent(recentList);
+      setActivitySeenThrough((previous) => previous ?? recentList[0]?.id ?? null);
     }
 
-    poll();
-    const interval = setInterval(poll, POLL_MS);
+    const refresh = () => { void poll().catch(() => undefined); };
+    refresh();
+    const interval = setInterval(refresh, POLL_MS);
     return () => {
       cancelled = true;
       clearInterval(interval);
@@ -127,26 +127,28 @@ export function NotificationWidget({ offsetRight = 0, inline = false }: { offset
   }, [user]);
 
   const unread = notifications.filter((n) => !n.read).length;
+  const hasNewActivity = !!digest && !digestSeen
+    || recent.some((message) => activitySeenThrough !== null && message.id > activitySeenThrough && message.authorUsername !== user?.username);
 
   async function handleOpen() {
     setOpen((v) => !v);
+    if (!open) {
+      if (digest) setDigestSeen(true);
+      setActivitySeenThrough(recent[0]?.id ?? null);
+    }
     if (!open && unread > 0) {
-      await api("/api/notifications/read-all", { method: "POST" });
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      const readIds = new Set(notifications.map((n) => n.id));
+      await api("/api/notifications/read-all", { method: "POST" }).then(() => {
+        setNotifications((prev) => prev.map((n) => readIds.has(n.id) ? { ...n, read: true } : n));
+      }).catch(() => undefined);
     }
   }
 
-  // On desktop a topic message opens in the chat dock (live toggle + composer available) without leaving the page;
-  // elsewhere, and for post (PM) notifications, it goes to the page as before.
   function openMessage(slug: string, name: string | undefined, unix: number, id: number) {
-    if (isDesktop) {
-      const iso = new Date(unix * 1000).toISOString().slice(0, 10);
-      const today = new Date().toISOString().slice(0, 10);
-      const known = useChatDockStore.getState().recents.find((r) => r.slug === slug);
-      useChatDockStore.getState().jumpTo({ slug, name: name ?? known?.name ?? slug, branchSlug: known?.branchSlug }, id, iso === today ? null : iso);
-      return;
-    }
-    navigate(jumpUrl(slug, unix, id));
+    const iso = new Date(unix * 1000).toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    const known = useChatDockStore.getState().recents.find((r) => r.slug === slug);
+    useChatDockStore.getState().jumpTo({ slug, name: name ?? known?.name ?? slug, branchSlug: known?.branchSlug }, id, iso === today ? null : iso);
   }
 
   function handleNotificationClick(n: Notification) {
@@ -187,7 +189,7 @@ export function NotificationWidget({ offsetRight = 0, inline = false }: { offset
       }
     >
       <button
-        className={`btn btn-primary notif-bell ${unread > 0 ? "notif-bell-active" : ""}`}
+        className={`btn notif-bell ${!open && (unread > 0 || hasNewActivity) ? "notif-bell-active" : ""}`}
         onClick={handleOpen}
         style={{
           borderRadius: "50%",
@@ -200,39 +202,30 @@ export function NotificationWidget({ offsetRight = 0, inline = false }: { offset
           justifyContent: "center",
         }}
         title="Notifications"
+        aria-label={unread ? `Notifications, ${unread} unread` : hasNewActivity ? "Notifications, new activity" : "Notifications"}
+        aria-expanded={open}
       >
         <svg width="33" height="33" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
           <path d="M10,20h4a2,2,0,0,1-4,0Zm8-4V10a6,6,0,0,0-5-5.91V3a1,1,0,0,0-2,0V4.09A6,6,0,0,0,6,10v6L4,18H20Z" />
         </svg>
-        {unread > 0 && (
-          <span
-            style={{
-              position: "absolute",
-              top: -4,
-              right: -4,
-              background: "var(--accent-danger)",
-              borderRadius: "50%",
-              width: 18,
-              height: 18,
-              fontSize: "0.65rem",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {unread}
+        {(unread > 0 || hasNewActivity) && (
+          <span className={`notif-badge${unread > 0 ? " notif-badge-count" : ""}`} aria-hidden="true">
+            {unread > 0 ? (unread > 99 ? "99+" : unread) : null}
           </span>
         )}
       </button>
       {open && (
         <div
+          onClick={(event) => {
+            if ((event.target as Element).closest("a")) setOpen(false);
+          }}
           style={{
             position: "absolute",
             right: 0,
             zIndex: 47,
             ...(inline ? { top: "calc(100% + 0.5rem)" } : isHomepage && isDesktop ? { bottom: "calc(100% + 0.5rem)" } : { top: "calc(100% + 0.5rem)" }),
-            width: 300,
-            maxHeight: 420,
+            width: "min(340px, calc(100vw - 2rem))",
+            maxHeight: "min(480px, 70dvh)",
             overflowY: "auto",
             background: "var(--bg-elevated)",
             border: "1px solid var(--border)",
@@ -243,7 +236,8 @@ export function NotificationWidget({ offsetRight = 0, inline = false }: { offset
           <div style={{ padding: "0.5rem 0.7rem", borderBottom: "1px solid var(--border)" }}>
             <strong style={{ fontSize: "0.85rem" }}>Notifications</strong>
           </div>
-          {user && notifications.length === 0 && <p style={{ padding: "0.7rem 0.7rem 0.3rem", fontSize: "0.8rem", color: "var(--text-dim)" }}>Nothing yet.</p>}
+          {digest && <DigestCard digest={digest} last={last} close={close} />}
+          {user && !digest && notifications.length === 0 && recent.length === 0 && <p style={{ padding: "0.7rem 0.7rem 0.3rem", fontSize: "0.8rem", color: "var(--text-dim)" }}>Nothing yet.</p>}
           {user &&
             (() => {
             const priorityKeys = new Set(["mention", "message_followed_topic"]);

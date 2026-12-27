@@ -1,5 +1,4 @@
 import { WelcomeCard } from "../components/WelcomeCard";
-import { DigestCard } from "../components/DigestCard";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ACTIVITY_ICON } from "../components/ActivityIcons";
@@ -43,10 +42,13 @@ function ActivityRow({ a }: { a: HomeActivity }) {
 function CrewStrip({ crew }: { crew: HomeCrew[] }) {
   const [open, setOpen] = useState<string | null>(null);
   if (crew.length === 0) return <p className="home-dim">Everyone aboard, and how to reach them.</p>;
+  const member = crew.find((m) => m.username === open);
+  const roleOf = (m: HomeCrew) => m.organiser && m.performer ? "Organiser and performer" : m.organiser ? "Organiser" : m.performer ? "Performer" : "Member";
   return (
+    <>
     <ul className="crew-strip" aria-label="The crew">
       {crew.map((m) => {
-        const role = m.organiser && m.performer ? "Organiser and performer" : m.organiser ? "Organiser" : m.performer ? "Performer" : "Member";
+        const role = roleOf(m);
         const shown = open === m.username;
         return (
           <li key={m.username} className="crew-item">
@@ -59,17 +61,16 @@ function CrewStrip({ crew }: { crew: HomeCrew[] }) {
                 </span>
               )}
             </button>
-            {shown && (
-              <div className="crew-card">
-                <Username name={m.username} />
-                <span className="home-dim">{role}</span>
-                <Link to={`/u/${encodeURIComponent(m.username)}`}>Profile</Link>
-              </div>
-            )}
           </li>
         );
       })}
     </ul>
+    {member && <div className="crew-selected">
+      <Username name={member.username} />
+      <span className="home-dim">{roleOf(member)}</span>
+      <Link to={`/u/${encodeURIComponent(member.username)}`}>Profile</Link>
+    </div>}
+    </>
   );
 }
 
@@ -221,10 +222,14 @@ export function HomePage() {
   return (
     <div className="home-page" data-testid="home-page">
       <TourGuide />
+      <div data-tour="branches">{home ? (
+        <HomeExplore branches={home.branches} openFull={params.get("map") === "full"} initialSlug={params.get("branch")} initialAlbum={params.get("album")} />
+      ) : (
+        <section className="home-section"><h2 className="sr-only">Explore the branches</h2><div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the branches. Reload to try again." : "Loading…"}</div></section>
+      )}</div>
       {user ? (
         <header className="home-hero" data-testid="home-member-hero" data-tour="hero">
           <h1>Welcome back, {user.username}</h1>
-          <DigestCard />
           <WelcomeCard />
           {hasUnreadPms && (
             <div className="home-chips">
@@ -244,17 +249,7 @@ export function HomePage() {
         </header>
       )}
 
-      <CollectiveMap stats={stats ?? null} />
-
       {SHOW_CORE_CARD && home && <CoreRoomCard branches={home.branches} />}
-
-      <div data-tour="branches">{home ? (
-        <HomeExplore branches={home.branches} openFull={params.get("map") === "full"} initialSlug={params.get("branch")} />
-      ) : (
-        <section className="home-section"><h2 className="sr-only">Explore the branches</h2><div className="home-placeholder" aria-busy={!failed}>{failed ? "Couldn't load the branches. Reload to try again." : "Loading…"}</div></section>
-      )}
-
-      </div>
 
       <div className="home-support" data-testid="home-support">
         <button type="button" className="btn nav-donate home-support-btn" onClick={() => openDonate("Homepage")}>💛 Donate</button>
@@ -281,6 +276,7 @@ export function HomePage() {
       </section>
 
       {home && <StormBanner />}
+      <CollectiveMap stats={stats ?? null} />
       {home && <EchoCard />}
 
       {user ? (

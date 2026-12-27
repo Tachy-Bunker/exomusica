@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ExpandIcon } from "./Icons";
+import { branchBiomeIndices, hasBranchMusic } from "../lib/branchBiomes";
+import { paintBranchBiomes } from "../lib/branchBiomeArt";
 import { curvePoint, inside, intersects, layoutBranchTree, type Bounds, type Point, type TreeBranch, type TreeBulb, type TreeLimb } from "../lib/branchTreeLayout";
 import "./branch-tree-map.css";
 
@@ -11,7 +13,7 @@ const DEFAULT_VIEW = { width: 800, height: 440 };
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const limit = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const initialZoom = (width: number) => limit(width / 670, 0.62, 1.16);
-const origin = ({ width, height }: Viewport) => ({ x: width / 2, y: height * 0.61 });
+const origin = ({ width, height }: Viewport) => ({ x: width / 2, y: height / 2 });
 
 function project(point: Point, camera: Camera, view: Viewport): Point {
   const center = origin(view);
@@ -107,12 +109,14 @@ function trace(ctx: CanvasRenderingContext2D, [a, b, c, d]: TreeLimb["curve"]) {
   ctx.bezierCurveTo(b.x, b.y, c.x, c.y, d.x, d.y);
 }
 
-function drawLimb(ctx: CanvasRenderingContext2D, limb: TreeLimb, opacity: number, time: number) {
+function drawLimb(ctx: CanvasRenderingContext2D, limb: TreeLimb, opacity: number, time = 0) {
   const [a, , , b] = limb.curve;
   const gradient = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
   gradient.addColorStop(0, limb.parentColor);
   gradient.addColorStop(1, limb.corrupted ? "#f08599" : limb.color);
-  trace(ctx, limb.curve);
+  const [, c1, c2] = limb.curve;
+  const sway = time ? Math.sin(time / 1550 + limb.phase) * 6 : 0;
+  trace(ctx, [a, { x: c1.x + sway, y: c1.y - sway }, { x: c2.x - sway, y: c2.y + sway }, b]);
   ctx.strokeStyle = gradient;
   ctx.globalAlpha = opacity * 0.10;
   ctx.lineWidth = limb.width + 6;
@@ -157,12 +161,17 @@ interface TreeMapProps {
   onExpand?: () => void;
   heading?: string;
   paused?: boolean;
+  quiet?: boolean;
+  shake?: number;
 }
 
-export function BranchTreeMap({ branches, selected, onSelect, playing = null, initialSlug, focusRequest, onExpand, heading = "Branch map", paused = false }: TreeMapProps) {
-  const tree = useMemo(() => layoutBranchTree(branches), [branches]);
+export function BranchTreeMap({ branches, selected, onSelect, playing = null, initialSlug, focusRequest, onExpand, heading = "Branch map", paused = false, quiet = false, shake = 0 }: TreeMapProps) {
+  const tree = useMemo(() => layoutBranchTree(branches, true), [branches]);
+  const biomes = useMemo(() => branchBiomeIndices(branches), [branches]);
+  const focusedBiome = selected ? biomes.get(selected) ?? null : null;
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const background = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState(DEFAULT_VIEW);
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const cameraRef = useRef(camera);
@@ -204,36 +213,44 @@ export function BranchTreeMap({ branches, selected, onSelect, playing = null, in
     cameraFrame.current = requestAnimationFrame(step);
   }
 
+  function fit(width: number, height: number) {
+    const { bounds } = tree;
+    return Math.max(.22, Math.min(initialZoom(width), (width - 51) / (Math.max(-bounds.left, bounds.right, 20) * 2), (height - 51) / (Math.max(-bounds.top, bounds.bottom, 20) * 2)));
+  }
+
   function focusOn(slug: string | null) {
     const p = slug ? tree.bySlug.get(slug) : null;
-    const zoom = Math.max(cameraRef.current.zoom, initialZoom(view.width));
-    if (p) move({ x: p.x, y: p.y + view.height * 0.11 / zoom, zoom }, true);
-    else move({ x: 0, y: 0, zoom: initialZoom(view.width) }, true);
+    const zoom = Math.max(cameraRef.current.zoom, fit(view.width, view.height));
+    if (p) move({ x: p.x, y: p.y, zoom }, true);
+    else move({ x: 0, y: 0, zoom: fit(view.width, view.height) }, true);
   }
 
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
     let previousWidth = 0;
+    let previousHeight = 0;
     const measure = () => {
       const width = el.clientWidth;
       const height = el.clientHeight;
       if (!width || !height) return;
       setView((prev) => prev.width === width && prev.height === height ? prev : { width, height });
       if (previousWidth === 0) {
-        const zoom = initialZoom(width);
+        const zoom = fit(width, height);
         const p = initial.current ? tree.bySlug.get(initial.current) : null;
-        const next = p ? { x: p.x, y: p.y + height * 0.11 / zoom, zoom } : { x: 0, y: 0, zoom };
+        const next = p && !inside(project(p, { x: 0, y: 0, zoom }, { width, height }), { left: 20, right: width - 20, top: 20, bottom: height - 20 })
+          ? { x: p.x, y: p.y, zoom } : { x: 0, y: 0, zoom };
         cameraRef.current = next;
         setCamera(next);
-      } else if (width !== previousWidth) {
+      } else if (width !== previousWidth || height !== previousHeight) {
         cancelAnimationFrame(cameraFrame.current);
         const current = cameraRef.current;
-        const zoom = limit(current.zoom * initialZoom(width) / initialZoom(previousWidth), 0.36, 2.25);
+        const zoom = limit(current.zoom * fit(width, height) / fit(previousWidth, previousHeight), .22, 2.25);
         cameraRef.current = { ...current, zoom };
         setCamera(cameraRef.current);
       }
       previousWidth = width;
+      previousHeight = height;
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -275,6 +292,15 @@ export function BranchTreeMap({ branches, selected, onSelect, playing = null, in
   const labels = placeLabels(markers, indicators, root, view, selected, playing);
 
   useLayoutEffect(() => {
+    const layer = background.current;
+    const ctx = layer?.getContext("2d");
+    if (!layer || !ctx || !inView || paused) return;
+    layer.width = view.width;
+    layer.height = view.height;
+    paintBranchBiomes(ctx, view.width, view.height, root, focusedBiome);
+  }, [view, root.x, root.y, focusedBiome, inView, paused]);
+
+  useLayoutEffect(() => {
     const layer = canvas.current;
     const ctx = layer?.getContext("2d", { alpha: true });
     if (!layer || !ctx || !inView || paused) return;
@@ -297,10 +323,13 @@ export function BranchTreeMap({ branches, selected, onSelect, playing = null, in
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       let repaint = false;
-      for (const limb of visible.limbs) {
+      const rotating = Math.floor(time / 9000) % Math.max(1, visible.limbs.length);
+      for (let index = 0; index < visible.limbs.length; index++) {
+        const limb = visible.limbs[index];
         const opacity = motion ? limit((time - entries.get(limb.slug)!) / 190, 0, 1) : 1;
-        drawLimb(ctx, limb, opacity, motion ? time : 0);
-        repaint ||= motion && (opacity < 1 || limb.corrupted);
+        const animated = motion && (index === rotating || index === (rotating + 1) % visible.limbs.length);
+        drawLimb(ctx, limb, opacity, animated ? time : 0);
+        repaint ||= animated || (motion && opacity < 1);
       }
       if (repaint) frame = requestAnimationFrame(tick);
     };
@@ -334,7 +363,7 @@ export function BranchTreeMap({ branches, selected, onSelect, playing = null, in
     pointers.current.set(e.pointerId, at);
     if (other) {
       const distance = Math.hypot(previous.x - other.x, previous.y - other.y);
-      const zoom = limit(current.zoom * Math.hypot(at.x - other.x, at.y - other.y) / Math.max(distance, 1), 0.36, 2.25);
+      const zoom = limit(current.zoom * Math.hypot(at.x - other.x, at.y - other.y) / Math.max(distance, 1), .22, 2.25);
       const world = unproject({ x: (previous.x + other.x) / 2, y: (previous.y + other.y) / 2 }, current, view);
       const center = origin(view);
       move({ x: world.x - ((at.x + other.x) / 2 - center.x) / zoom, y: world.y - ((at.y + other.y) / 2 - center.y) / zoom, zoom });
@@ -350,7 +379,7 @@ export function BranchTreeMap({ branches, selected, onSelect, playing = null, in
 
   function zoomBy(factor: number) {
     const current = cameraRef.current;
-    const zoom = limit(current.zoom * factor, 0.36, 2.25);
+    const zoom = limit(current.zoom * factor, .22, 2.25);
     const anchor = (view.height / 2 - origin(view).y);
     move({ x: current.x, y: current.y + anchor / current.zoom - anchor / zoom, zoom }, true);
   }
@@ -377,24 +406,28 @@ export function BranchTreeMap({ branches, selected, onSelect, playing = null, in
       className="branch-tree-map" data-dragging={dragging || undefined} data-testid="branch-tree-map"
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd}
       onLostPointerCapture={pointerEnd} onKeyDown={handleKeys}>
+      <canvas ref={background} aria-hidden="true" />
       <canvas ref={canvas} aria-hidden="true" />
       {inside(root, { left: -20, right: view.width + 20, top: -20, bottom: view.height + 20 }) && (
         <div className="branch-tree-root" aria-hidden="true" style={{ left: root.x, top: root.y }}>
-          <span className="branch-tree-core" /><span className="branch-tree-root-name">Exomusica</span>
+          <span className="branch-tree-core" />
         </div>
       )}
       {markers.map(({ bulb, at: { x, y } }) => {
         const edge = limit(Math.min(x, view.width - x, y + 8, view.height - y) / 83, 0, 1);
         const active = selected === bulb.slug;
         const live = playing === bulb.slug;
+        const dormant = bulb.tracks !== undefined && !hasBranchMusic(bulb);
+        const nearby = focusedBiome === null || biomes.get(bulb.slug) === focusedBiome;
         const label = labels.get(bulb.slug);
         return (
           <button key={bulb.slug} className="branch-tree-bulb" type="button" aria-label={bulb.name}
             title={bulb.name}
-            style={{ left: x, top: y, "--bulb": bulb.color, "--label-fade": edge ** (active || live ? 0.75 : 1.75) } as CSSProperties}
+            style={{ left: x, top: y, "--bulb": bulb.color, "--label-fade": edge ** (active || live ? 0.75 : 1.9) * (nearby ? 1 : .29) * (dormant ? .6 : 1) } as CSSProperties}
             data-playing={live || undefined} data-seed={bulb.seed || undefined} data-hidden={bulb.hidden || undefined}
+            data-dormant={dormant || undefined}
             data-depth={bulb.depth} aria-pressed={active} onClick={() => onSelect(bulb.slug)}>
-            <span className="branch-tree-light" aria-hidden="true" />
+            <span className="branch-tree-light" key={active && dormant ? shake : 0} data-shake={active && dormant && shake > 0 || undefined} aria-hidden="true" />
             <span className="branch-tree-name" data-placed={label ? "" : undefined} aria-hidden="true"
               style={{ left: `calc(50% + ${label?.x ?? limit(x, 58, view.width - 58) - x}px)`, top: `calc(50% + ${label?.y ?? 13}px)` }}>{bulb.name}</span>
           </button>
@@ -407,13 +440,12 @@ export function BranchTreeMap({ branches, selected, onSelect, playing = null, in
           data-playing={live || undefined} style={{ left: at.x, top: at.y, "--bulb": bulb.color, "--bearing": `${angle}rad` } as CSSProperties}
           onClick={() => { onSelect(bulb.slug); focusOn(bulb.slug); }}><span aria-hidden="true">➤</span></button>;
       })}
-      <div className="branch-tree-heading">
-        <span className="branch-tree-title">{heading}</span>
-        {onExpand && <button className="branch-tree-control" type="button" onClick={onExpand} title="Expand map" aria-label="Expand map"><ExpandIcon size={16} /><span>Expand</span></button>}
-      </div>
+      {(!quiet || onExpand) && <div className="branch-tree-heading">
+        {!quiet && <span className="branch-tree-title">{heading}</span>}
+        {onExpand && <button className="branch-tree-control" type="button" onClick={onExpand} title="Expand map" aria-label="Expand map"><ExpandIcon size={16} /></button>}
+      </div>}
       <div className="branch-tree-navigation" role="group" aria-label="Map controls">
-        <button className="branch-tree-control" type="button" onClick={() => focusOn(null)} aria-label="Back to the root" title="Back to the root">◎</button>
-        <button className="branch-tree-control" type="button" onClick={() => zoomBy(0.8)} aria-label="Zoom out" title="Zoom out" disabled={camera.zoom <= 0.36}>−</button>
+        <button className="branch-tree-control" type="button" onClick={() => zoomBy(0.8)} aria-label="Zoom out" title="Zoom out" disabled={camera.zoom <= .22}>−</button>
         <button className="branch-tree-control" type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in" title="Zoom in" disabled={camera.zoom >= 2.25}>+</button>
       </div>
     </div>

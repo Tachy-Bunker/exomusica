@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useChatDockStore } from "../lib/chatDockStore";
 import { useHome } from "../lib/home";
-import { identityOf, isHexColor } from "../lib/branchIdentity";
+import { identityOf } from "../lib/branchIdentity";
+import { branchChatAppearance } from "../lib/branchBiomes";
 import { type Conversation, type ConversationKind } from "../lib/spaceHubs";
-import { categoryOf, columnOf, useReelLayoutStore, type ReelLayout } from "../lib/reelLayout";
+import { categoryOf, columnOf, orderByName, useReelLayoutStore, type ReelLayout } from "../lib/reelLayout";
 
 // Every chat as a reel, by category, in the columns the admin chose. Each column is a lane, the first (branches) on top.
 // The hand starts at the far left: there every lane shows all its chat names. Pull the hand right and the lanes split: the lane the
@@ -58,7 +59,7 @@ export function fitFontPx(columnWidth: number, names: string[], family: string):
 }
 
 /** The rows of the reel: each category's heading, then its chats in colour order, in the column the layout gives the category. */
-export function buildReel(list: Conversation[], branchColor: Map<string, string | null>, layout: ReelLayout, m: Metrics): { rows: Row[]; chats: ChatRow[] } {
+export function buildReel(list: Conversation[], branchColor: ReturnType<typeof branchChatAppearance>, layout: ReelLayout, m: Metrics): { rows: Row[]; chats: ChatRow[] } {
   const groups = new Map<string, Conversation[]>();
   for (const c of list) {
     const k = categoryOf(c);
@@ -66,15 +67,18 @@ export function buildReel(list: Conversation[], branchColor: Map<string, string 
     bucket.push(c);
     groups.set(k, bucket);
   }
-  const names = [...groups.keys()].sort((a, b) => (a === "Branches" ? -1 : b === "Branches" ? 1 : a.localeCompare(b)));
+  const categoryOrder = orderByName(layout.categoryOrder);
+  const topicOrder = orderByName(layout.topicOrder);
+  const names = [...groups.keys()].sort((a, b) => categoryOrder(a, b) || (a === "Branches" ? -1 : b === "Branches" ? 1 : a.localeCompare(b)));
   const ys = Array.from({ length: layout.columns }, () => 0);
   const rows: Row[] = [];
   for (const name of names) {
     const col = columnOf(name, layout);
     const chats = (groups.get(name) ?? []).map((c) => {
-      const color = identityOf({ slug: c.branch?.slug ?? c.slug, color: c.branch ? branchColor.get(c.branch.slug) ?? null : null, glyph: null, seed: false }).color;
-      return { conv: c, color, hue: hueOf(color) };
-    }).sort((a, b) => a.hue - b.hue || a.conv.name.localeCompare(b.conv.name));
+      const style = c.branch ? branchColor.get(c.branch.slug) : undefined;
+      const color = style?.color ?? identityOf({ slug: c.branch?.slug ?? c.slug }).color;
+      return { conv: c, color, hue: hueOf(color), biome: style?.order ?? 99 };
+    }).sort((a, b) => a.biome - b.biome || topicOrder(a.conv.slug, b.conv.slug) || (name === "Branches" ? 0 : a.hue - b.hue) || a.conv.name.localeCompare(b.conv.name));
     rows.push({ kind: "head", key: `h:${name}`, label: name, count: chats.length, col, y: ys[col], h: m.head });
     ys[col] += m.head;
     for (const ch of chats) {
@@ -109,7 +113,7 @@ function Hand() {
 export function TreeReel({ conversations, onPicked, variant = "page" }: { conversations: Conversation[]; onPicked?: () => void; variant?: "page" | "overlay" | "dock" }) {
   const { home } = useHome();
   const layout = useReelLayoutStore((s) => s.layout);
-  const branchColor = useMemo(() => new Map((home?.branches ?? []).map((b) => [b.slug, isHexColor(b.color) ? b.color : null])), [home]);
+  const branchColor = useMemo(() => branchChatAppearance(home?.branches ?? []), [home]);
   const view = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });

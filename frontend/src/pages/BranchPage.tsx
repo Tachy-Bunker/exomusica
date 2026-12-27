@@ -1,14 +1,11 @@
 import { GAME_RELEASED, roomsFirst, setRoomsFirst } from "../lib/roomFirst";
 import { FeedLink } from "../components/FeedLink";
 import { useHeaderTheme } from "../lib/headerTheme";
-import { ChatSheet } from "../components/ChatSheet";
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAudioStore } from "../lib/audioStore";
 import type { Branch, BranchAlbum, PlayableTrackDTO } from "../lib/types";
-import { ChannelPage } from "./ChannelPage";
-import { RootDivider } from "../components/RootDivider";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { useCustomFont } from "../lib/useCustomFont";
 import { useChatDockStore } from "../lib/chatDockStore";
@@ -32,13 +29,6 @@ export function BranchPage() {
   const [showIntro, setShowIntro] = useState(false);
   const [pendingPlayAlbumSlug, setPendingPlayAlbumSlug] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isDesktop && branch?.channel) {
-      openChat(branch.channel.slug, branch.name, branch.slug);
-    }
-    // Deliberately not closing on unmount - the dock is meant to persist
-    // across navigation until the user closes it themselves.
-  }, [isDesktop, branch?.channel, branch?.name, openChat]);
 
   async function queueAlbum(albumSlug: string) {
     const full = await api<{ tracks: PlayableTrackDTO[] }>(`/api/albums/${albumSlug}`);
@@ -117,10 +107,10 @@ export function BranchPage() {
         {branch.description && <p style={{ color: "var(--text-dim)", maxWidth: 640 }}>{glossNodes(branch.description, "branch")}</p>}
       </div>
 
-      {!isDesktop && branch.channel && (
-        <ChatSheet title={`Chat · ${branch.name}`}>
-          <ChannelPage channelSlug={branch.channel.slug} parentControlsHeight />
-        </ChatSheet>
+      {branch.channel && (
+        <button type="button" className="btn" onClick={() => openChat(branch.channel!.slug, branch.name, branch.slug)}>
+          Discussion
+        </button>
       )}
 
       <div style={isDesktop ? {} : { flexShrink: 0 }}>
@@ -177,17 +167,8 @@ export function BranchPage() {
           </div>
         )}
 
-        {isDesktop && <RootDivider />}
-        {isDesktop && <h2 style={{ fontSize: "1.1rem", color: "var(--accent-forum)" }}>Forum</h2>}
       </div>
 
-      {isDesktop &&
-        (!branch.channel ? (
-          <p>No topic yet.</p>
-        ) : (
-          <p style={{ color: "var(--text-dim)", fontSize: "0.9rem" }}>This topic's chat is open in the dock → (E)</p>
-        ))}
-      {!isDesktop && !branch.channel && <p style={{ color: "var(--text-dim)" }}>No topic yet.</p>}
 
       {showIntro && branch.guideAsset && (
         <BranchIntroOverlay

@@ -1,4 +1,5 @@
 import { identityOf } from "./branchIdentity";
+import { BIOME_SECTOR, BRANCH_BIOMES, IN_PROGRESS_COLOR, biomeAngle, branchBiomeIndices, hasBranchMusic } from "./branchBiomes";
 
 export type BranchEdgeStyle = "organic" | "corrupted";
 export type Point = { x: number; y: number };
@@ -12,6 +13,8 @@ export interface TreeBranch {
   color?: string | null;
   seed?: boolean;
   hidden?: boolean;
+  tracks?: number;
+  albums?: number;
   mapEdgeStyle?: BranchEdgeStyle | null;
 }
 
@@ -98,7 +101,7 @@ function spatialIndex<T>(items: T[], boundsFor: (item: T) => Bounds) {
 }
 
 /** Existing parents determine the limbs. Missing parents and cycles from older data attach to the root. */
-export function layoutBranchTree(branches: TreeBranch[]) {
+export function layoutBranchTree(branches: TreeBranch[], useBiomes = false) {
   const ordered = [...branches].sort((a, b) => a.slug.localeCompare(b.slug, "en"));
   const slugs = new Set(ordered.map((b) => b.slug));
   const parentOf = new Map(ordered.map((b) => [
@@ -150,21 +153,41 @@ export function layoutBranchTree(branches: TreeBranch[]) {
   const bulbs: TreeBulb[] = [];
   const limbs: TreeLimb[] = [];
   const rootRadius = Math.min(230, Math.max(168, roots.length * 17));
+  const biomes = useBiomes ? branchBiomeIndices(ordered) : new Map<string, number>();
+  const regionalRows = new Map<string, { angle: number; radius: number }>();
+  if (useBiomes) {
+    const groups = BRANCH_BIOMES.map((_, i) => breadthFirst.filter((b) => biomes.get(b.slug) === i));
+    const unassigned = breadthFirst.filter((b) => !regionalRows.has(b.slug) && (biomes.get(b.slug) ?? BRANCH_BIOMES.length) >= BRANCH_BIOMES.length && b.slug !== "core");
+    unassigned.forEach((b, i) => groups[i % groups.length].push(b));
+    groups.forEach((group, i) => group.forEach((b, j) => {
+      const band = Math.floor(j / 3);
+      const start = band * 3;
+      const count = Math.min(3, group.length - start);
+      const step = (j - start + .5) / count - .5;
+      const jitter = branchMapHash(b.slug) % 17 - 8;
+      regionalRows.set(b.slug, { angle: biomeAngle(i) + step * BIOME_SECTOR * .84 + jitter * .002, radius: 158 + band * 135 + jitter * 2 });
+    }));
+    if (biomes.has("core")) regionalRows.set("core", { angle: Math.PI / 2, radius: 76 });
+  }
   for (let i = 0; i < pending.length; i++) {
     const { b, start, end, depth, parent, parentAngle, color: parentColor } = pending[i];
     const hash = branchMapHash(b.slug);
     const bend = (hash % 25 - 12) / 80;
-    const angle = (start + end) / 2 + bend * Math.min(end - start, 1);
+    const region = regionalRows.get(b.slug);
+    const angle = region?.angle ?? (start + end) / 2 + bend * Math.min(end - start, 1);
     const rootBand = roots.length > 16 ? i % 3 * 82 : 0;
     const radius = depth === 1 ? rootRadius + rootBand : Math.max(rootRadius + (depth - 1) * 144, Math.hypot(parent.x, parent.y) + 129);
-    const p = pointAt(ROOT, angle, radius + hash % 53 - 26);
-    const color = identityOf(b).color;
+    const p = pointAt(ROOT, angle, region?.radius ?? radius + hash % 53 - 26);
+    const color = useBiomes && !hasBranchMusic(b) && (b.tracks !== undefined || b.albums !== undefined) ? IN_PROGRESS_COLOR : identityOf(b).color;
     const bulb = { ...b, ...p, color, depth };
     bulbs.push(bulb);
 
     const length = Math.hypot(p.x - parent.x, p.y - parent.y);
     const incoming = depth === 1 ? angle - bend * 3 : parentAngle + (angle - parentAngle) * 0.50;
-    const curve: Curve = [parent, pointAt(parent, incoming, length * 0.46), pointAt(p, angle + Math.PI + bend * 2, length * 0.26), p];
+    const bearing = Math.atan2(p.y - parent.y, p.x - parent.x);
+    const curve: Curve = useBiomes
+      ? [parent, pointAt(parent, bearing - .73 + bend * 1.8, length * .56), pointAt(p, bearing + Math.PI + .53 + bend, length * .41), p]
+      : [parent, pointAt(parent, incoming, length * 0.46), pointAt(p, angle + Math.PI + bend * 2, length * 0.26), p];
     const siblings = children.get(b.slug) ?? [];
     const shoots: Curve[] = [];
     const side = hash % 2 === 0 ? 1 : -1;

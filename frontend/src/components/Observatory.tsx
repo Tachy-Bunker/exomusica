@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { BranchChatSheet } from "./BranchChatSheet";
 import { Joystick } from "./Joystick";
 import { api } from "../lib/api";
 import { hash } from "../lib/branchGrid";
@@ -103,7 +102,6 @@ export function Observatory({ controls }: { controls?: ReactNode } = {}) {
   const zoomRef = useRef(1); // the keys and the wheel read the zoom as it is now, not as it was when they were set up
   zoomRef.current = zoom;
   const [gliding, setGliding] = useState(false); // a recentre glides; a drag or a key press moves at once
-  const [chatOpen, setChatOpen] = useState(false);
   const [following, setFollowing] = useState(false);
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
   const justDragged = useRef(false);
@@ -219,8 +217,7 @@ export function Observatory({ controls }: { controls?: ReactNode } = {}) {
 
   const openChat = () => {
     if (!focused?.chatSlug) return;
-    if (isDesktop) useChatDockStore.getState().openChat(focused.chatSlug, focused.name, focused.slug);
-    else setChatOpen(true);
+    useChatDockStore.getState().openChat(focused.chatSlug, focused.name, focused.slug);
   };
   async function toggleFollow() {
     if (!focusChat) return;
@@ -308,7 +305,6 @@ export function Observatory({ controls }: { controls?: ReactNode } = {}) {
         {controls && <div className="obs-controls">{controls}</div>}
       </div>
 
-      <BranchChatSheet open={chatOpen && chatReady} channelSlug={focusChat} name={focused?.name ?? ""} onClose={() => setChatOpen(false)} />
     </section>
   );
 }

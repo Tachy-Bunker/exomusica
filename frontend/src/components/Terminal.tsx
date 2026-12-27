@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { parseCommand, peekOf, type Entity } from "../lib/atlas";
-import { menu, runCommand, suggest, type Out, type Suggestion } from "../lib/actions";
+import { menu, runCommand, suggest, terminalPath, type Out, type Suggestion } from "../lib/actions";
 import { operator } from "../lib/operator";
 import { setArrival } from "../lib/arrive";
 import { usePocketStore } from "../lib/pocketStore";
@@ -36,6 +36,7 @@ export function Terminal({ focus }: { focus: Entity | null }) {
   const [hist, setHist] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const outRef = useRef<HTMLDivElement>(null);
+  const suggestionsRef = useRef<HTMLUListElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
 
   // Ctrl/Cmd+K anywhere; ` or : when not typing in a field.
@@ -68,10 +69,14 @@ export function Terminal({ focus }: { focus: Entity | null }) {
   const top = suggestions[sel >= 0 ? sel : 0];
   const ghost = value && top ? (fillOf(top).toLowerCase().startsWith(value.toLowerCase()) ? fillOf(top).slice(value.length) : null) : null;
   useEffect(() => setSel(-1), [value]);
+  useEffect(() => {
+    if (sel >= 0) suggestionsRef.current?.children[sel]?.scrollIntoView({ block: "nearest" });
+    else suggestionsRef.current?.scrollTo({ top: 0 });
+  }, [sel]);
 
   if (!open) return null;
 
-  function go(to: string) { setArrival("top"); navigate(to); hide(); }
+  function go(to: string) { setArrival("top"); navigate(terminalPath(to)); hide(); }
   function submit() {
     const input = value.trim();
     if (!input) return;
@@ -81,10 +86,11 @@ export function Terminal({ focus }: { focus: Entity | null }) {
       go(s.kind === "place" ? s.to : peekOf(s.entity).href);
       return;
     }
+    if (!parsed.rest && ["go", "goto", "open", "cd"].includes(parsed.verb) && suggestions.length) return;
     past = [input, ...past.filter((x) => x !== input)].slice(0, 40);
     let navigated = false;
     const out = runCommand(input, parseCommand(input), {
-      go: (to) => { navigated = true; setArrival("top"); navigate(to); },
+      go: (to) => { navigated = true; setArrival("top"); navigate(terminalPath(to)); },
       back: () => { navigated = true; navigate(-1); },
       user: user ? { username: user.username, isAdmin: user.isAdmin } : null,
       index,
@@ -137,7 +143,7 @@ export function Terminal({ focus }: { focus: Entity | null }) {
           </div>
         )}
         {suggestions.length > 0 && (
-          <ul className="term-sugg" role="listbox" aria-label="Suggestions" data-testid="terminal-suggestions">
+          <ul ref={suggestionsRef} className="term-sugg" role="listbox" aria-label="Suggestions" data-testid="terminal-suggestions">
             {suggestions.map((s, i) => (
               <li key={s.kind === "place" ? `p-${s.to}` : s.kind === "verb" ? `v-${s.verb}` : `e-${s.entity.type}-${s.entity.id}`} role="option" aria-selected={i === sel} className={i === sel ? "on" : ""}
                 onMouseDown={(e) => { e.preventDefault(); if (s.kind === "verb") { setValue(fillOf(s)); inputRef.current?.focus(); } else go(s.kind === "place" ? s.to : peekOf(s.entity).href); }}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { BranchIndexList } from "../components/BranchIndexList";
 import { CollaboratorIndexList } from "../components/CollaboratorIndexList";
 import { api } from "../lib/api";
@@ -10,7 +10,6 @@ import { RandomFragment } from "../components/Resurface";
 import { LogTree } from "../components/LogTree";
 import { useContentScaleStore } from "../lib/contentScaleStore";
 import { useCustomFont, type FontInfo } from "../lib/useCustomFont";
-import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { buildGlossary, useGlossaryData } from "../lib/glossary";
 import { useTrailStore } from "../lib/trailStore";
@@ -47,13 +46,12 @@ function NewsletterForm() {
  * The Log: the wiki's pages and the news in one explorer. News is a folder of posts; wiki pages nest to any depth.
  * Addresses are unchanged (/wiki/<page>, /news, /news/<post>), so every existing link keeps working.
  */
-export function LogPage() {
-  const { slug } = useParams<{ slug?: string }>();
-  const location = useLocation();
+export function LogPage({ logPath, onRead }: { logPath: string; onRead: (path: string) => void }) {
+  const slug = logPath.split("/")[2];
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
   const scale = useContentScaleStore((s) => (isDesktop ? s.desktop : s.mobile));
-  const isNews = location.pathname.startsWith("/news");
+  const isNews = logPath.startsWith("/news");
   const { data: pages } = useLoaded(loadWikiPages);
   const { data: posts } = useLoaded(loadPosts);
   const { data: studies } = useLoaded(loadStudies);
@@ -63,7 +61,10 @@ export function LogPage() {
   const [page, setPage] = useState<WikiFull | null>(null);
   const [post, setPost] = useState<PostFull | null>(null);
   const font = useCustomFont((isNews ? post : page)?.font);
-  useDocumentTitle(isNews ? (post?.title ?? "News") : (page?.title ?? "Log"));
+  const go = (to: string) => {
+    if (/^\/(?:wiki|news)(?:\/|$)/.test(to)) onRead(to);
+    else navigate(to);
+  };
 
   // The Log records the page itself as soon as it loads, so a study opened from here always knows where it came from.
   // (AtlasShell records visits too, but only after an async lookup, which can miss child articles.)
@@ -75,15 +76,23 @@ export function LogPage() {
 
   useEffect(() => { // /wiki on its own opens the site's default page, as it always has
     if (isNews || slug) return;
-    api<{ defaultWikiPage: { slug: string } | null }>("/api/site-settings").then((s) => { if (s.defaultWikiPage) navigate(`/wiki/${s.defaultWikiPage.slug}`, { replace: true }); }).catch(() => {});
-  }, [isNews, slug, navigate]);
+    let active = true;
+    api<{ defaultWikiPage: { slug: string } | null }>("/api/site-settings").then((s) => {
+      if (active && s.defaultWikiPage) onRead(`/wiki/${s.defaultWikiPage.slug}`);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isNews, slug, onRead]);
   useEffect(() => {
     setPage(null);
-    if (!isNews && slug) api<WikiFull>(`/api/wiki/${slug}`).then(setPage).catch(() => {});
+    let active = true;
+    if (!isNews && slug) api<WikiFull>(`/api/wiki/${slug}`).then((row) => { if (active) setPage(row); }).catch(() => {});
+    return () => { active = false; };
   }, [isNews, slug]);
   useEffect(() => {
     setPost(null);
-    if (isNews && slug) api<PostFull>(`/api/blog/${slug}`).then(setPost).catch(() => {});
+    let active = true;
+    if (isNews && slug) api<PostFull>(`/api/blog/${slug}`).then((row) => { if (active) setPost(row); }).catch(() => {});
+    return () => { active = false; };
   }, [isNews, slug]);
 
   const total = (pages?.length ?? 0) + (posts?.length ?? 0) + (studies?.length ?? 0);
@@ -115,7 +124,7 @@ export function LogPage() {
               <h1>{post.title}</h1>
               <p className="mono home-dim">{new Date(post.publishedAt).toLocaleDateString()}</p>
               {user?.isAdmin && <p><Link className="home-dim" to={`/admin/blog?edit=${post.slug}`} data-testid="log-edit">Edit this post</Link></p>}
-              {renderArticle(post.contentMarkdown, navigate, glossary)}<ArticleCredits credits={post.credits} />
+              {renderArticle(post.contentMarkdown, go, glossary)}<ArticleCredits credits={post.credits} />
             </>
           )}
         </>
@@ -147,27 +156,26 @@ export function LogPage() {
             {/* An Album Release shows its album (the album carries its own title); any other page starts with its title. */}
             {page.albumRelease ? <AlbumReleaseCard slug={page.albumRelease.slug} /> : <h1>{page.title}</h1>}
             {user?.isAdmin && <p><Link className="home-dim" to={`/admin/wiki?edit=${page.slug}`} data-testid="log-edit">Edit this page</Link></p>}
-            {renderArticle(page.contentMarkdown, navigate, glossary)}<ArticleCredits credits={page.credits} />
+            {renderArticle(page.contentMarkdown, go, glossary)}<ArticleCredits credits={page.credits} />
           </>
       )}
     </div>
   );
 
-  if (!isDesktop) {
-    return (
-      <div data-testid="log-page">
-        <details className="log-browse" open={!slug}>
-          <summary>Browse the Log <span className="home-dim">({total} articles)</span></summary>
-          <LogTree current={logCurrent} />
-        </details>
-        {content}
-      </div>
-    );
-  }
   return (
-    <div className="log-layout" data-testid="log-page">
-      <aside><h2 className="log-tree-title">Log</h2><LogTree current={logCurrent} /></aside>
-      <div className="log-main">{content}</div>
+    <div data-testid="log-page" onClickCapture={(event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const href = (event.target as Element).closest("a")?.getAttribute("href");
+      if (!href || !/^\/(?:wiki|news)(?:\/|$)/.test(href)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onRead(href);
+    }}>
+      <details className="log-browse" open={!slug}>
+        <summary>Browse the Log <span className="home-dim">({total} articles)</span></summary>
+        <LogTree current={logCurrent} embedded />
+      </details>
+      {content}
     </div>
   );
 }

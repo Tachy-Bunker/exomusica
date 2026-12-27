@@ -59,6 +59,7 @@ import { useIsDesktop } from "../lib/useIsDesktop";
 import { ChatDock } from "./ChatDock";
 import { ChatBubble } from "./ChatBubble";
 import { NotificationWidget } from "./NotificationWidget";
+import { LogWidget } from "./LogWidget";
 import { OnlineOrbs } from "./OnlineOrbs";
 import { useGuestOnline } from "../lib/useGuestOnline";
 import { PlayerBar } from "./PlayerBar";
@@ -489,6 +490,7 @@ export function Layout() {
       <TrackPreloader />
       <ChatDock />
       <ChatBubble />
+      <LogWidget />
       <GlossPopover />
       {(isDesktop || location.pathname === "/" || location.pathname.startsWith("/playlist/") || location.pathname.startsWith("/discussion")) && (
         <div className="crt-overlay" />

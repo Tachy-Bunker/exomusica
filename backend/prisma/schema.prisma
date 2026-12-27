@@ -83,6 +83,7 @@ model User {
   notifyWeeklySummary   Boolean      @default(true)
   notifyDailySummary    Boolean      @default(false)
   notifyFollowedReplies Boolean      @default(true)
+  lastTopicActivityDigestAt DateTime? // scheduled cutoff claimed for the latest New Activity email
   notifyPrivateMessage  Boolean      @default(true)
   discordUsername             String?  // for the bot to DM - matched against the bot's shared-server member list, not a stored user ID
   discordUserId               String?  @unique // preferred over discordUsername - a direct fetch by snowflake ID, more reliable than searching guild members by name

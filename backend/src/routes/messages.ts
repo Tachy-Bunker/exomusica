@@ -6,7 +6,6 @@ import { requireAuth, verifyToken } from "../lib/auth.js";
 import { toDayKey } from "../lib/dayKey.js";
 import { toMessageDTO, toMessageDTOs } from "../lib/messageDto.js";
 import { broadcast } from "../lib/chatHub.js";
-import { sendTemplatedMail } from "../lib/emailTemplates.js";
 import { createNotification } from "../lib/notify.js";
 import { resolveMentions, toDiscordMentions } from "../lib/mentions.js";
 import { parseSearchQuery } from "../lib/searchQuery.js";
@@ -263,8 +262,8 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
         });
       }
 
-      // Posting in a topic implies interest in it - auto-follow so replies
-      // trigger the normal email/notification path. upsert rather than
+      // Posting in a topic implies interest in it - auto-follow so future
+      // activity is included in notifications. upsert rather than
       // create so this is a no-op if they already follow it.
       await prisma.channelFollow.upsert({
         where: { userId_channelId: { userId: req.user!.id, channelId: channel.id } },
@@ -307,9 +306,7 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
         if (discordMessageId) return prisma.message.update({ where: { id: message.id }, data: { discordMessageId } });
       }).catch((err) => app.log.error(err, "Discord forward failed"));
 
-      // Fire-and-forget: followers who want replies on this specific topic
-      // (global notifyFollowedReplies AND this follow's own notifyOnReply,
-      // both default true), excluding whoever just posted.
+      // Keep site and Discord notifications immediate. Email is sent by the daily digest.
       void (async () => {
         const followers = await prisma.channelFollow.findMany({
           where: { channelId: channel.id, notifyOnReply: true, userId: { not: req.user!.id } },
@@ -324,14 +321,6 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
             `${full.author.username}: ${contentRaw.slice(0, 120)}`,
             { channelSlug: channel.slug, messageId: message.id },
           ).catch((err) => app.log.error(err, "createNotification failed"));
-          if (f.user.notifyFollowedReplies && f.user.email) {
-            void sendTemplatedMail("TOPIC_REPLY", f.user.email, f.user.username, {
-              channelName: channel.name,
-              authorUsername: full.author.username,
-              messageExcerpt: contentRaw.slice(0, 200),
-              messageUrl: `https://exomusica.com/topic/${channel.slug}#m-${message.id}`,
-            }).catch((err) => app.log.error(err, "sendTemplatedMail failed"));
-          }
           if (f.user.notifyDiscordFollowedReplies && (f.user.discordUserId || f.user.discordUsername)) {
             void sendDiscordDM(
               { discordUserId: f.user.discordUserId, discordUsername: f.user.discordUsername },

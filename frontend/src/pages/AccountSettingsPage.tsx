@@ -433,7 +433,7 @@ export function AccountSettingsPage() {
       <h2 style={{ fontSize: "1rem" }}>Email notifications</h2>
       {checkbox("notifyWeeklySummary", "Weekly activity summary")}
       {checkbox("notifyDailySummary", "Daily activity summary")}
-      {checkbox("notifyFollowedReplies", "Replies on topics I follow")}
+      {checkbox("notifyFollowedReplies", "New activity in topics I follow (daily at 9:00 a.m. Paris time)")}
       {me.notifyFollowedReplies && me.followedChannels.length > 0 && (
         <div style={{ marginLeft: "1.2rem", marginBottom: "0.5rem" }}>
           {me.followedChannels.map((c) => (

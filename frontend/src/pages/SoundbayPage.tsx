@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CyclicStrip } from "../components/CyclicStrip";
-import { BranchChatEdge, BranchChatSheet } from "../components/BranchChatSheet";
+import { BranchMapIcon } from "../components/BranchMapIcon";
 import { BranchEmblem } from "../components/BranchEmblem";
 import { GalleryLightbox } from "../components/GalleryLightbox";
 import { ShareAutoplay } from "../components/ShareAutoplay";
@@ -55,8 +55,6 @@ interface AlbumDetail {
 }
 
 const FADE_MS = 200;
-/** The shuffle-everything button is hidden for now. Set to true to show it again. */
-const SHOW_SHUFFLE = false;
 /** The Contribute button is hidden for now. Set to true to show it again. */
 const SHOW_CONTRIBUTE = false;
 /** How many albums the number column shows at once; the buttons shrink to fit the cover's height. */
@@ -124,12 +122,14 @@ function SoundbayView() {
   const nowAlbum = useAudioStore((s) => s.currentTrack?.albumSlug ?? null);
   const nowTrackId = useAudioStore((s) => s.currentTrack?.id ?? null);
   const playingBranch = useAudioStore((s) => s.currentTrack?.branchSlug ?? null);
+  const officialPlayback = useAudioStore((s) => s.currentTrack?.source === "official");
   const openChat = useChatDockStore((s) => s.openChat);
   // The description's width: the buttons, the release line and the links centre themselves on its middle (desktop).
   const [descEl, setDescEl] = useState<HTMLElement | null>(null);
   const descW = useWidthOf(descEl);
-  const [chatOpen, setChatOpen] = useState(false);
-  const closeChat = () => setChatOpen(false);
+  const [shuffling, setShuffling] = useState(false);
+  const shuffleRun = useRef(0);
+  useEffect(() => () => { shuffleRun.current++; }, []);
 
   // The branch the owner chose to be centred when the page opens with nothing chosen (admin: Branches).
   const [openingSlug, setOpeningSlug] = useState<string | null>(null);
@@ -253,12 +253,33 @@ function SoundbayView() {
     playAt(first, at);
     addToQueue(rest);
   };
-  const shuffleAll = async () => {
-    const tracks = await api<PlayableTrackDTO[]>("/api/tracks/shuffle").catch(() => []);
-    const [first, ...rest] = tracks;
-    if (!first) return;
-    play(first);
-    addToQueue(rest);
+  const shuffleBranch = async () => {
+    if (shuffling || everyBranch.length === 0) return;
+    setShuffling(true);
+    const request = ++shuffleRun.current;
+    const token = ++queueToken;
+    const candidates = everyBranch.slice();
+    try {
+      while (candidates.length) {
+        const [branch] = candidates.splice(Math.floor(Math.random() * candidates.length), 1);
+        const list = await api<AlbumLite[]>(`/api/branches/${encodeURIComponent(branch.slug)}/albums`).catch(() => []);
+        if (request !== shuffleRun.current || token !== queueToken) return;
+        const album = list.find((a) => (a.trackCount ?? 0) > 0);
+        if (!album) continue;
+        const info = await api<AlbumDetail>(`/api/albums/${encodeURIComponent(album.slug)}`).catch(() => null);
+        if (request !== shuffleRun.current || token !== queueToken) return;
+        const [first, ...rest] = [...(info?.tracks ?? [])].sort((a, b) => a.position - b.position);
+        if (!first) continue;
+        clearQueue();
+        play(first);
+        addToQueue(rest);
+        navigate(`/soundbay?${new URLSearchParams({ open: branch.slug, album: album.slug })}`, { replace: true });
+        return;
+      }
+      useToastStore.getState().showToast("Couldn't find a playable album.");
+    } finally {
+      if (request === shuffleRun.current) setShuffling(false);
+    }
   };
   function copyLink() {
     navigator.clipboard?.writeText(window.location.href).then(
@@ -267,13 +288,13 @@ function SoundbayView() {
     );
   }
 
-  // ---- chat: the dock on a desktop, the sheet on a phone
   const discuss = () => {
     if (!selected?.chatSlug) return;
-    if (isDesktop) openChat(selected.chatSlug, selected.name, selected.slug);
-    else setChatOpen(true);
+    openChat(selected.chatSlug, selected.name, selected.slug);
   };
-  const chatSlugNow = selected?.chatSlug ?? null;
+  const mapBranch = officialPlayback && playingBranch ? playingBranch : selectedSlug;
+  const mapAlbum = officialPlayback && playingBranch ? nowAlbum : albumSlug;
+  const mapHref = mapBranch ? `/?${new URLSearchParams({ branch: mapBranch, ...(mapAlbum ? { album: mapAlbum } : {}) })}` : null;
 
   // ---- share links: album=...&play=1 and open=<branch>&play=1 start the music, as they always have
   const autoplayRequest = parseAutoplay(params);
@@ -350,11 +371,6 @@ function SoundbayView() {
   return (
     <div className="home-page space-page sbv2-page" data-testid="soundbay-page" data-open={selected ? 1 : 0}>
       <h1 className="sr-only">Soundbay</h1>
-      {SHOW_SHUFFLE && (
-        <div className="sbv2-head">
-          <button type="button" className="btn btn-primary icon-btn title-btn" onClick={shuffleAll} aria-label="Shuffle everything" title="Shuffle everything" data-testid="shuffle-all"><PlayIcon size={18} /></button>
-        </div>
-      )}
 
       <div className={`sbv2${branchColor ? " branch-tint" : ""}`} data-idle={idle ? 1 : 0} style={rootStyle}>
         {/* The left column: on a desktop, the album's title and "in" over the cover, the album numbers beside it, and the tracklist below. */}
@@ -419,6 +435,7 @@ function SoundbayView() {
                     {selected?.blurb && <p className="sbv2-branch-blurb">{selected.blurb}</p>}
                     <div className="sbv2-branch-actions" style={centreW}>
                       {selected?.chatSlug && <button type="button" className="btn sbv2-discuss" onClick={discuss} data-testid="sbv2-discuss"><ChatIcon size={20} /> Discussion</button>}
+                      {mapHref && <Link className="btn sbv2-discuss sbv2-find-map" to={mapHref} aria-label="Find in Map" title="Find in Map"><BranchMapIcon size={21} /></Link>}
                       {SHOW_CONTRIBUTE && <Link className="btn sbv2-discuss" to={`/xenolab?tab=contribute&branch=${encodeURIComponent(selected?.slug ?? "")}`} data-testid="sbv2-contribute">Contribute</Link>}
                       <button type="button" className="btn nav-donate sbv2-discuss" onClick={() => openDonate("Soundbay")} title="Donate" data-testid="sbv2-donate">
                         {isDesktop ? <>💛<span className="sbv2-donate-text"> Donate</span></> : <><span className="sbv2-donate-text">Donate </span>💛</>}
@@ -468,12 +485,9 @@ function SoundbayView() {
         {/* The dock: on a desktop it is pinned to the foot of the window (and, before a branch is chosen, sits big in the middle); a phone shows it in the flow. */}
         <div className="sbv2-dock">
           {/* Before any branch is chosen: a cue next to the branch row, pointing at it (above on a phone, just above the ring on a desktop). */}
-          <div className="sbv2-area sbv2-area-cue" aria-hidden={!idle}>
-            {idle && (
-              <p className={`sbv2-cue${isDesktop ? " below" : ""}`} data-testid="sbv2-cue">
-                {isDesktop ? <><span className="sbv2-cue-text">Tap a branch below</span><CueArrow up={false} /></> : <><CueArrow up /><span className="sbv2-cue-text">Tap a branch above</span></>}
-              </p>
-            )}
+          <div className="sbv2-area sbv2-area-cue">
+            {idle && everyBranch.length > 0 && <button type="button" className="btn sbv2-shuffle" onClick={() => void shuffleBranch()}
+              disabled={shuffling} aria-label="Play an album from a random branch" title="Shuffle branch" data-testid="shuffle-branch"><PlayIcon size={29} /></button>}
           </div>
 
           {/* Branches: the ring. Centred is the branch the ring opens on (always shown at full size); chosen is the one whose albums are shown. */}
@@ -498,9 +512,6 @@ function SoundbayView() {
       </div>
 
       {galleryAt !== null && <GalleryLightbox images={galleryImages.map((g) => ({ url: g.url }))} index={galleryAt} onClose={() => setGalleryAt(null)} onNavigate={setGalleryAt} />}
-
-      <BranchChatEdge channelSlug={chatSlugNow} name={selected?.name ?? ""} onOpen={() => setChatOpen(true)} />
-      <BranchChatSheet open={chatOpen && !!chatSlugNow} channelSlug={chatSlugNow} name={selected?.name ?? ""} onClose={closeChat} />
 
       {linkedBranch && linkedBranch.length > 0 && (
         <ShareAutoplay ready tracks={linkedBranch.map((t) => ({ id: t.id, source: t.source, title: t.title, composer: t.composer }))} request={autoplayRequest} start={startFrom(linkedBranch)} />
@@ -605,14 +616,6 @@ function Credits({ people, centred = false }: { people: CreditRow[]; centred?: b
   );
 }
 
-/** The arrow of the cue: up when the branches are above it, down when they are below. */
-function CueArrow({ up }: { up: boolean }) {
-  return (
-    <svg className="sbv2-cue-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {up ? <path d="M12 20V5M5 11l7-7 7 7" /> : <path d="M12 4v15M5 13l7 7 7-7" />}
-    </svg>
-  );
-}
 
 /** The chain-link icon of the legacy Soundbay's copy-link button. */
 function CopyLinkIcon({ size }: { size: number }) {

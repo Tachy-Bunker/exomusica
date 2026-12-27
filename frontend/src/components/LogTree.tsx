@@ -12,7 +12,7 @@ type DropZone = "before" | "inside" | "after";
 export type LogCurrent = { kind: "page" | "news" | "study"; slug?: string };
 
 /** The Log's tree: wiki pages, news and studies. Admins can drag a page onto another to nest it, or onto the top or bottom edge of a row to place it beside that row. */
-export function LogTree({ current }: { current: LogCurrent }) {
+export function LogTree({ current, embedded = false }: { current: LogCurrent; embedded?: boolean }) {
   const { user } = useAuth();
   const isDesktop = useIsDesktop();
   const navigate = useNavigate();
@@ -49,7 +49,7 @@ export function LogTree({ current }: { current: LogCurrent }) {
   useEffect(() => { if (currentKey) setSelectedKey(currentKey); }, [currentKey]);
 
   useEffect(() => { // ↑ ↓ move through what's drawn; Enter (or T) opens it
-    if (!isDesktop) return;
+    if (!isDesktop || embedded) return;
     function onKeyDown(e: KeyboardEvent) {
       if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       const i = rows.findIndex((r) => r.key === selectedKey);
@@ -59,7 +59,7 @@ export function LogTree({ current }: { current: LogCurrent }) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isDesktop, rows, selectedKey, navigate]);
+  }, [isDesktop, embedded, rows, selectedKey, navigate]);
 
   const toggle = (r: Row) => (r.kind === "news-folder" ? setNewsOpen((v) => !v) : r.kind === "studies" ? setStudiesOpen((v) => !v) : setOpen((o) => { const n = new Set(o); if (n.has(r.id!)) n.delete(r.id!); else n.add(r.id!); return n; }));
   const searching = query.trim().length > 0;

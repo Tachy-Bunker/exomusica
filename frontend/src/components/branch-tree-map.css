@@ -106,21 +106,19 @@
 .branch-tree-core {
   width: 38px;
   height: 38px;
-  border: 1px solid #a1dbc7c0;
-  border-radius: 48% 58% 47% 60%;
+  border: 1px solid #f4aacbc0;
+  border-radius: 50%;
   transform: rotate(-24deg);
-  background: radial-gradient(ellipse at 47% 43%, #ffffe3 3%, #cdeacf 16%, #86c9ace0 31%, #3b746c83 51%, #1b393752 68%);
-  box-shadow: 0 0 12px #a4e8c7a6, 0 0 37px #7ce4ba67, 0 0 0 7px #9bddbc15;
+  background: #080b19;
+  box-shadow: 0 0 12px #ef9dcc9a, 0 0 39px #a579f279, 0 0 0 6px #f0abc527;
 }
-.branch-tree-root-name {
+.branch-tree-core::after {
+  content: "";
   position: absolute;
-  top: 54px;
-  color: #d5f3e5;
-  font-size: .67rem;
-  font-weight: 650;
-  letter-spacing: .22em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 6px #080f14;
+  inset: 9px -21px;
+  border: 1px solid #ffdbb0b2;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px #f9b9d847, 0 0 0 10px #d599f12e;
 }
 .branch-tree-arrow { width: 42px; height: 42px; z-index: 4; color: var(--bulb); opacity: .5; }
 .branch-tree-arrow span {
@@ -145,6 +143,28 @@
   pointer-events: none;
 }
 .branch-tree-heading { top: 0; left: 0; right: 0; justify-content: space-between; padding: 12px 14px; }
+.branch-tree-heading > :only-child { margin-left: auto; }
+.branch-tree-bulb[data-dormant] .branch-tree-light { box-shadow: 0 0 7px #b3b6c353; opacity: .7; }
+.branch-tree-bulb[data-dormant] .branch-tree-light[data-shake] { animation: map-progress-shake .38s ease; }
+.branch-tree-progress { animation: map-progress-shake .38s ease; }
+@keyframes map-progress-shake {
+  25%, 75% { translate: -4px 0; }
+  50% { translate: 4px 0; }
+}
+.branch-tree-details {
+  margin-top: .35rem;
+  padding: .65rem .8rem;
+  border-radius: var(--radius, 8px);
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--biome, #ac9be4) 18%, transparent), transparent 82%);
+}
+.branch-map-albums { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: .55rem; margin: .65rem 0; }
+.branch-map-albums li { min-width: 90px; max-width: 126px; }
+.branch-map-albums a { display: grid; gap: .17rem; padding: .25rem; border-radius: var(--radius, 6px); font-size: .83rem; }
+.branch-map-albums [data-map-playing] a { outline: 1px solid var(--biome, #ac9be4); }
+.branch-map-albums img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius, 6px); }
+@media (prefers-reduced-motion: reduce) {
+  .branch-tree-bulb[data-dormant] .branch-tree-light[data-shake], .branch-tree-progress { animation: none; }
+}
 .branch-tree-title {
   color: #e0ede7;
   text-shadow: 0 1px 7px #081017;

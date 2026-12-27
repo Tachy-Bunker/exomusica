@@ -76,7 +76,9 @@ export function ChatDock() {
         data-testid="chat-sheet"
         onClick={(e) => {
           const href = (e.target as Element).closest?.("a")?.getAttribute("href") ?? "";
-          if (href.startsWith("/") && !href.startsWith("//")) useChatDockStore.getState().toggleCollapse();
+          if (!e.defaultPrevented && href.startsWith("/") && !href.startsWith("//") && !href.startsWith("/topic/")) {
+            useChatDockStore.getState().toggleCollapse();
+          }
         }}
         style={{
           position: "fixed",

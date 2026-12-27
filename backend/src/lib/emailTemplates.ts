@@ -23,7 +23,7 @@ interface TemplateContent {
 export const TEMPLATE_TOKENS: Record<EmailType, string[]> = {
   WEEKLY_SUMMARY: ["username", "date", "summary"],
   DAILY_SUMMARY: ["username", "date", "summary"],
-  TOPIC_REPLY: ["username", "date", "channelName", "authorUsername", "messageExcerpt", "messageUrl"],
+  TOPIC_REPLY: ["username", "date", "summary", "channelName", "authorUsername", "messageExcerpt", "messageUrl"],
   PRIVATE_MESSAGE: ["username", "date", "senderUsername", "messageExcerpt"],
   JOIN_APPROVED: ["username", "date"],
   NEWS: ["username", "date", "postTitle", "postExcerpt"],
@@ -42,9 +42,9 @@ export const DEFAULT_TEMPLATES: Record<EmailType, TemplateContent> = {
     bodyHtml: "<p>Hi {{username}},</p><p>{{summary}}</p>",
   },
   TOPIC_REPLY: {
-    subject: "New activity in {{channelName}}",
+    subject: "New activity on Exomusica",
     bodyHtml:
-      "<p>Hi {{username}},</p><p>{{authorUsername}} posted in a topic you follow:</p><blockquote>{{messageExcerpt}}</blockquote><p><a href=\"{{messageUrl}}\">View it</a></p>",
+      "<p>Hi {{username}},</p><p>Here’s the latest activity in the topics you follow.</p>{{summary}}",
   },
   PRIVATE_MESSAGE: {
     subject: "New message from {{senderUsername}} on Exomusica",
@@ -94,7 +94,11 @@ export async function sendTemplatedMail(
   vars: Record<string, string> = {},
 ): Promise<void> {
   const template = await getTemplate(type);
-  const { subject, bodyHtml } = renderTemplate(template, {
+  // Keep older custom templates usable while including all topics in the digest.
+  const bodyTemplate = type === "TOPIC_REPLY" && vars.summary && !template.bodyHtml.includes("{{summary}}")
+    ? `${template.bodyHtml}{{summary}}`
+    : template.bodyHtml;
+  const { subject, bodyHtml } = renderTemplate({ ...template, bodyHtml: bodyTemplate }, {
     username,
     date: new Date().toLocaleDateString(),
     ...vars,

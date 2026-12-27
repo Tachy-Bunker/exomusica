@@ -21,6 +21,7 @@ import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import { uploadHeaders } from "./lib/uploadHeaders.js";
 import { prisma } from "./lib/prisma.js";
+import { scheduleTopicActivityDigest } from "./lib/topicActivityDigest.js";
 import { readCookie, SESSION_COOKIE, refreshAllAccounts, sessionSecret } from "./lib/auth.js";
 import { redactUrl } from "./lib/redact.js";
 import { UPLOADS_DIR } from "./lib/storage.js";
@@ -272,6 +273,7 @@ setInterval(() => {
 }, 30_000).unref();
 
 const port = Number(process.env.PORT ?? 3001);
+scheduleTopicActivityDigest(app);
 app.listen({ port, host: "0.0.0.0" }).catch((err) => {
   app.log.error(err);
   process.exit(1);

@@ -3,8 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { awayLabel, markVisit, readLastVisit, worthShowing, type Digest } from "../lib/digest";
 
-/** On Home, after being away a while: one compact card of what happened. The visit is stamped when the card is closed or the page is left, so a reload doesn't swallow it. */
-export function DigestCard() {
+export function useActivityDigest() {
   const [d, setD] = useState<Digest | null>(null);
   const [last] = useState(() => readLastVisit());
   const [closed, setClosed] = useState(false);
@@ -16,9 +15,11 @@ export function DigestCard() {
     else markVisit();
     return () => window.removeEventListener("pagehide", stamp);
   }, [last]);
-  if (closed || !worthShowing(last, d)) return null;
-  const x = d!;
   const close = () => { markVisit(); setClosed(true); };
+  return { digest: !closed && worthShowing(last, d) ? d : null, last, close };
+}
+
+export function DigestCard({ digest: x, last, close }: { digest: Digest; last: number | null; close: () => void }) {
   return (
     <aside className="digest" data-testid="digest-card" aria-label="Since you were last here">
       <div className="digest-head"><b>Since you left {last ? `(${awayLabel(Date.now() - last)} ago)` : ""}</b><button type="button" className="btn" onClick={close} aria-label="Dismiss" data-testid="digest-close">✕</button></div>

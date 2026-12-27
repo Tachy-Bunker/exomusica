@@ -15,7 +15,6 @@ import { isTypingTarget } from "../lib/isTypingTarget";
 import type { PlayableTrackDTO } from "../lib/types";
 import { AddToPlaylistControl } from "../components/AddToPlaylistControl";
 import { ShareAutoplay } from "../components/ShareAutoplay";
-import { BranchChatEdge, BranchChatSheet } from "../components/BranchChatSheet";
 import { OfflineButton } from "../components/OfflineButton";
 import { ShareModal } from "../components/ShareModal";
 import { parseAutoplay } from "../lib/shareState";
@@ -23,7 +22,7 @@ import { releaseLine } from "../lib/albumRelease";
 import { identityOf } from "../lib/branchIdentity";
 import { AlbumRelease, type ReleasePage } from "../components/AlbumRelease";
 import { DiscussedIn, type Discussed } from "../components/DiscussedIn";
-import { BranchChatInline } from "../components/BranchChatInline";
+import { useChatDockStore } from "../lib/chatDockStore";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 import { useAuth } from "../lib/auth";
@@ -62,7 +61,6 @@ export function AlbumPage() {
   const isDesktop = useIsDesktop();
   const lightbox = useLightbox();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
-  const [chatOpen, setChatOpen] = useState(false); // a phone opens the branch's chat from the grab bars on the right edge
   const { user } = useAuth();
   useHeaderTheme(album?.branch?.slug);
   const play = useAudioStore((s) => s.play);
@@ -317,10 +315,12 @@ export function AlbumPage() {
         />
         </div>
       )}
-      {!isDesktop && album.branch.chatSlug && <BranchChatInline channelSlug={album.branch.chatSlug} name={album.branch.name} />}
+      {album.branch.chatSlug && (
+        <button type="button" className="btn" onClick={() => useChatDockStore.getState().openChat(album.branch.chatSlug!, album.branch.name, album.branch.slug)}>
+          Discussion
+        </button>
+      )}
       {discussed.length > 0 && <DiscussedIn items={discussed} isAdmin={!!user?.isAdmin} onChanged={loadDiscussed} />}
-      <BranchChatEdge channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onOpen={() => setChatOpen(true)} />
-      <BranchChatSheet open={chatOpen} channelSlug={album.branch.chatSlug ?? null} name={album.branch.name} onClose={() => setChatOpen(false)} />
     </div>
   );
 }
